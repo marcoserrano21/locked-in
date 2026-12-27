@@ -1,10 +1,10 @@
-import playbookDefault from "../content/freelance.playbook.json";
-import { challengeDayNumber } from "./challenge.js";
+import { challengeProgress } from "./challenge.js";
 import { todayKey } from "./dates.js";
 import { completionForDate, streakAtRisk } from "./streaks.js";
 import { resolveBlocksForDate } from "./work.js";
 import { totalMiles } from "./uber.js";
 import { copy } from "./copy/voice.js";
+import { mergePlaybookFor } from "./hustle-playbook.js";
 
 function isWorkoutBlock(block) {
   if (!block) return false;
@@ -17,18 +17,22 @@ function isWorkoutBlock(block) {
  * Rule-based Coach Brain. Deterministic, on-device, no cloud ML.
  */
 export function coachHints(state, opts = {}) {
-  const playbook = opts.playbook || playbookDefault;
+  const playbook = opts.playbook || mergePlaybookFor(state);
   const hints = [];
   const today = todayKey();
   const isToday = true;
   const dow = new Date().getDay();
   const blocks = resolveBlocksForDate(state, today);
   const completion = completionForDate(state, today);
-  const dayNum = state.challenge ? challengeDayNumber(state.challenge) : 0;
+  const progress = challengeProgress(state.challenge);
+  const dayNum = progress.dayNumber;
+  const lengthDays = progress.lengthDays;
   const soft = Number(state.settings?.uberSoftStop || 400);
   const used = totalMiles(state);
   const hour = new Date().getHours();
   const focusBlock = opts.focusBlock || null;
+  const isMiles = state?.preset === "marco";
+  const isFull = state?.settings?.appMode === "full";
 
   const emptyWeek = Object.values(state.schedule || {}).every((day) => !(day || []).length);
   if (emptyWeek && !state.settings?.setupWizardCompleted && state.preset === "blank") {
@@ -75,12 +79,12 @@ export function coachHints(state, opts = {}) {
     });
   }
 
-  if (soft > 0 && used >= soft * 0.9) {
+  if (isFull && soft > 0 && used >= soft * 0.9) {
     hints.push({
       id: "miles-soft",
-      message: copy.coach.milesSoft(Math.round((used / soft) * 100)),
+      message: copy.coach.moneySoft(Math.round((used / soft) * 100), isMiles),
       action: "open-miles",
-      actionLabel: "Open Miles",
+      actionLabel: isMiles ? "Open Miles" : "Open Money",
     });
   }
 
@@ -91,19 +95,19 @@ export function coachHints(state, opts = {}) {
   for (let i = 0; i < qCount; i++) {
     if (!answers[`q${i}`]?.status) unanswered += 1;
   }
-  if (dayNum >= 21 && unanswered > 0) {
+  if (progress.nearEnd && unanswered > 0) {
     hints.push({
       id: "day30-early",
-      message: copy.coach.day30Early(dayNum, unanswered),
+      message: copy.coach.reviewEarly(dayNum, lengthDays, unanswered),
       action: "set-tab",
       actionLabel: "Open Proof",
       tab: "proof",
     });
   }
-  if (dayNum >= 25 && unanswered / qCount >= 0.5) {
+  if (progress.lateEnd && unanswered / qCount >= 0.5) {
     hints.push({
       id: "day30-late",
-      message: copy.coach.day30Late(dayNum),
+      message: copy.coach.reviewLate(dayNum, lengthDays),
       action: "set-tab",
       actionLabel: "Open Proof",
       tab: "proof",

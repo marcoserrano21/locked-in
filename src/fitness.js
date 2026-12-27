@@ -1,4 +1,4 @@
-import exercisesSeed from "../content/exercises.seed.json";
+import exercisesSeed from "../content/exercises.seed.json" with { type: "json" };
 import { todayKey } from "./dates.js";
 import { uid } from "./schedule.js";
 
@@ -90,7 +90,7 @@ export const SESSION_DURATIONS = [
 ];
 
 export const EXPERIENCE_LEVELS = [
-  { id: "beginner", label: "Beginner", detail: "Shorter end of session band" },
+  { id: "beginner", label: "Beginner", detail: "5-6 exercises default" },
   { id: "intermediate", label: "Intermediate", detail: "Mid session band" },
   { id: "expert", label: "Expert", detail: "Fuller end of session band" },
 ];
@@ -141,12 +141,60 @@ export function migrateTrainWhyIds(trainWhy = []) {
   return out;
 }
 
+export const PRIMARY_LOAD_GEAR = new Set([
+  "barbell",
+  "dumbbell",
+  "cable",
+  "machine",
+  "kettlebell",
+  "smith",
+  "band",
+  "rings",
+  "parallettes",
+  "battle_rope",
+]);
+
+export const REQUIRED_APPARATUS = new Set(["machine", "rings", "parallettes", "bench"]);
+
+/**
+ * Strict equipment match:
+ * - Bodyweight-only mode returns ONLY pure bodyweight exercises (no dumbbell/machine/bench/rings/parallettes).
+ * - Multi-equipment bodyweight moves that require apparatus (bench/machine/rings/parallettes) need that apparatus too.
+ * - Non-bodyweight moves require at least one primary load gear item (bench alone won't match Barbell Bench Press).
+ */
+export function exerciseMatchesEquipment(exercise, available = []) {
+  const eq = (exercise?.equipment || []).map((e) => String(e).toLowerCase());
+  const avail = new Set((available || []).map((e) => String(e).toLowerCase()));
+  if (!avail.size) return false;
+  if (!eq.length) return true;
+  if (avail.size === 1 && avail.has("bodyweight")) {
+    return eq.every((e) => e === "bodyweight");
+  }
+  if (eq.includes("bodyweight")) {
+    if (eq.some((e) => REQUIRED_APPARATUS.has(e))) {
+      return eq.every((e) => (e === "bodyweight" ? avail.has("bodyweight") : avail.has(e)));
+    }
+    return eq.some((e) => avail.has(e));
+  }
+  const primary = eq.filter((e) => PRIMARY_LOAD_GEAR.has(e));
+  if (primary.length) {
+    return primary.some((e) => avail.has(e));
+  }
+  return eq.some((e) => avail.has(e));
+}
+
+export function effectiveRestSeconds(exercise, set, settings = {}) {
+  const exRest = Number(exercise?.restSeconds);
+  if (Number.isFinite(exRest) && exRest > 0) return exRest;
+  const setRest = Number(set?.restSeconds);
+  if (Number.isFinite(setRest) && setRest > 0) return setRest;
+  const prefRest = Number(settings?.restSeconds);
+  if (Number.isFinite(prefRest) && prefRest > 0) return prefRest;
+  return restSecondsForGoal(settings?.goal || "build_muscle");
+}
+
 export function countExercisesForEquipment(equipmentAvailable = []) {
-  const available = new Set(equipmentAvailable || []);
-  return exercisesSeed.filter((ex) => {
-    const eq = ex.equipment || [];
-    return !eq.length || eq.some((e) => available.has(e));
-  }).length;
+  return exercisesSeed.filter((ex) => exerciseMatchesEquipment(ex, equipmentAvailable)).length;
 }
 
 export function trainWhyLine(trainWhy = []) {
@@ -548,8 +596,7 @@ export function filterExercises(query = "", muscleGroup = "all", opts = {}) {
     const exGroup = normalizeMuscleGroup(ex.muscleGroup);
     if (group !== "all" && exGroup !== group) return false;
     if (equipment && Array.isArray(equipment)) {
-      const eq = ex.equipment || [];
-      if (eq.length && !eq.some((e) => equipment.includes(e))) return false;
+      if (!exerciseMatchesEquipment(ex, equipment)) return false;
     }
     if (listFilter === "favorites" && !favorites.has(nameKey)) return false;
     if (listFilter === "recent" && !recent.includes(nameKey)) return false;

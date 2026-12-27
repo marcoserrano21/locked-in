@@ -1,5 +1,5 @@
 import { CHALLENGE_META } from "../schedule.js";
-import { challengeDayNumber, isChallengeUnlocked } from "../challenge.js";
+import { challengeProgress } from "../challenge.js";
 import {
   computeStreak,
   dayCompletion,
@@ -15,8 +15,9 @@ import {
   workoutStreak,
   defaultFitnessSettings,
 } from "../fitness.js";
-import { formatDisplayDate, weekDates, todayKey } from "../dates.js";
+import { formatDisplayDate, weekDates, todayKey, parseTimeToMinutes, nowMinutes } from "../dates.js";
 import { completionForDate } from "../streaks.js";
+import { resolveBlocksForDate } from "../work.js";
 import { escapeHtml, icon, pctLabel } from "./dom.js";
 import { copy } from "../copy/voice.js";
 
@@ -122,7 +123,13 @@ function proofInsights(state, log, weekCount) {
   else lines.push(`${weekCount} workouts this week. Momentum is real.`);
 
   const coreToday = dayCompletion(state, 0);
-  if (coreToday.coreCount > 0 && coreToday.doneCore / coreToday.coreCount < 0.5) {
+  const coreStarts = resolveBlocksForDate(state, todayKey())
+    .filter((b) => !b.soft)
+    .map((b) => parseTimeToMinutes(b.time))
+    .filter((n) => n != null);
+  const earliestStart = coreStarts.length ? Math.min(...coreStarts) : 12 * 60;
+  const hasStartedDay = nowMinutes() >= earliestStart;
+  if (hasStartedDay && coreToday.coreCount > 0 && coreToday.doneCore / coreToday.coreCount < 0.5) {
     lines.push("Core completion lagging today. Close the open blocks.");
   } else if (computeStreak(state) === 0) {
     lines.push("Day streak reset. Protect tomorrow's first block.");
@@ -140,9 +147,10 @@ export function renderProof(state, ui) {
   const streak = computeStreak(state);
   const longest = longestStreak(state);
   const split = weekSplit(state);
-  const dayNum = state.challenge ? challengeDayNumber(state.challenge) : 0;
-  const lengthDays = state.challenge?.lengthDays || state.settings?.challengeLength || 30;
-  const unlocked = isChallengeUnlocked(state.challenge);
+  const progress = challengeProgress(state.challenge);
+  const dayNum = progress.dayNumber;
+  const lengthDays = progress.lengthDays;
+  const unlocked = progress.unlocked;
   const edits = state.scheduleEdits?.length || 0;
   const answers = state.day30Answers || {};
   const questions =
@@ -152,11 +160,10 @@ export function renderProof(state, ui) {
   const openId = ui.day30Open || null;
   const showCoach = Boolean(ui.day30Coach);
   const summary = summarizeAnswers(answers, questions.length);
-  const nearEnd = dayNum >= Math.ceil(lengthDays * 0.7);
+  const nearEnd = progress.nearEnd;
   const earlyNudge = nearEnd && !unlocked;
   const sectionOpen =
     ui.day30SectionOpen != null ? Boolean(ui.day30SectionOpen) : unlocked || nearEnd;
-  const isEarlyProof = dayNum <= 7;
   const coachNotes = state.preset === "marco" ? COACH_MARCO : COACH_GENERIC;
 
   const log = state.fitnessLog || [];
@@ -167,6 +174,14 @@ export function renderProof(state, ui) {
   const weekVol = weekFitnessVolume(log, unit);
   const insights = proofInsights(state, log, weekCount);
   const lastWeek = lastWeekRecap(state, log, unit);
+  const isEarlyProof =
+    lengthDays > 7 &&
+    dayNum > 0 &&
+    dayNum <= 3 &&
+    !nearEnd &&
+    !unlocked &&
+    streak === 0 &&
+    weekCount === 0;
 
   const spark = [];
   for (let i = 13; i >= 0; i--) {
@@ -202,10 +217,13 @@ export function renderProof(state, ui) {
                         `<button type="button" class="chip ${status === s.id ? "chip-build" : ""}" data-action="day30-status" data-id="${id}" data-status="${s.id}" aria-pressed="${status === s.id}">${s.label}</button>`
                     ).join("")}
                   </div>
-                  <form class="mt-2" data-action="day30-note" data-id="${id}">
-                    <label class="sr-only" for="note-${id}">Note</label>
-                    <input class="input" id="note-${id}" name="note" placeholder="One-line note (optional)" value="${escapeHtml(ans.note || "")}" />
-                    <button class="btn mt-2 w-full" type="submit">Save note</button>
+                  <form class="mt-2 space-y-2" data-action="day30-note" data-id="${id}">
+                    <div class="flex items-center justify-between gap-2">
+                      <label class="block help-text" for="note-${id}">Note (optional)</label>
+                      <span class="field-counter" data-counter-for="note-${id}">${String(ans.note || "").length}/200</span>
+                    </div>
+                    <input class="input" id="note-${id}" name="note" maxlength="200" placeholder="One-line proof or lesson" value="${escapeHtml(ans.note || "")}" />
+                    <button class="btn w-full" type="submit">Save note</button>
                   </form>
                 </div>`
               : ""
@@ -253,8 +271,8 @@ export function renderProof(state, ui) {
   return `
     <section class="screen">
       <header class="page-header">
-        <p class="eyebrow">Proof</p>
-        <h1 class="display">Numbers only</h1>
+        <p class="eyebrow">Numbers only</p>
+        <h1 class="display">Proof</h1>
         <p class="serif-accent mt-2 text-xl" style="color:var(--mute)">Momentum you can audit.</p>
       </header>
 
@@ -276,6 +294,7 @@ export function renderProof(state, ui) {
         <section class="proof-tile proof-tile-span-4">
           <p class="proof-tile-label">Last ${heatCount} days</p>
           <div class="mt-3 grid grid-cols-10 justify-items-center gap-1.5" aria-hidden="true">${heatCells.join("")}</div>
+          <p class="mt-2 help-text">Empty = 0% · Dim = partial · Green = all core done</p>
         </section>`
             : `
         <section class="proof-tile proof-tile-span-4" aria-label="Last week recap">
@@ -328,11 +347,16 @@ export function renderProof(state, ui) {
               <span>Plan edits: ${edits}</span>
             </div>
             <div class="space-y-2">${board}</div>
-            <button type="button" class="btn btn-primary mt-4 w-full" data-action="day30-coach" aria-expanded="${showCoach}">
+            <button type="button" class="btn btn-primary mt-4 w-full" data-action="day30-coach" aria-expanded="${showCoach}" ${summary.atRisk === 0 ? "disabled" : ""}>
               ${showCoach ? "Hide adjust notes" : "Generate adjust notes"}
             </button>
             ${
-              showCoach
+              summary.atRisk === 0
+                ? `<p class="form-missing-hint text-center mt-2">Mark any answer Partial or No to generate adjust notes.</p>`
+                : ""
+            }
+            ${
+              showCoach && summary.atRisk > 0
                 ? `<div class="mt-3 rounded-2xl px-3 py-3" style="background:var(--bg-elev)">
                     <p class="eyebrow mb-2">Adjust notes</p>
                     ${

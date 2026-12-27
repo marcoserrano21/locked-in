@@ -82,6 +82,7 @@ export function renderWorkoutBuilderModal(ui, state) {
           <button type="button" class="btn btn-primary w-full !min-h-11" data-action="save-workout-plan" ${count ? "" : "disabled"}>
             Save${count ? ` · ${count}` : ""}
           </button>
+          ${!count ? `<p class="form-missing-hint text-center">Pick at least one muscle group to build.</p>` : ""}
           <button type="button" class="w-full text-center text-xs font-semibold py-2" style="color:var(--mute)" data-action="open-add-exercise-empty">Add single exercise instead</button>
         </div>
       </div>

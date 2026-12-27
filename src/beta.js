@@ -1,4 +1,6 @@
 /** Beta guest slots: isolated localStorage per ?guest=beta-01…beta-10 */
+import { completedSessions } from "./fitness.js";
+import { countSealedDays, countDaysWithChecks, computeStreak, longestStreak } from "./streaks.js";
 
 export const BETA_GUEST_IDS = Array.from({ length: 10 }, (_, i) => `beta-${String(i + 1).padStart(2, "0")}`);
 
@@ -54,17 +56,18 @@ export function listBetaGuestLinks(base = betaShareBaseUrl()) {
  */
 export function computeBetaInsights(state) {
   const fitnessLog = state?.fitnessLog || [];
-  const completedWorkouts = fitnessLog.filter((s) => s.completedAt).length;
-  const sealedDays = Object.keys(state?.celebrations || {}).length;
-  const completions = state?.completions || {};
-  const daysWithChecks = Object.keys(completions).filter((k) =>
-    Object.values(completions[k] || {}).some(Boolean)
-  ).length;
+  const completedWorkouts = completedSessions(fitnessLog).length;
+  const sealedDays = countSealedDays(state);
+  const daysWithChecks = countDaysWithChecks(state);
+  const streak = computeStreak(state);
+  const longest = longestStreak(state);
   return {
     guestId: activeGuestId,
     completedWorkouts,
     sealedDays,
     daysWithChecks,
+    streak,
+    longestStreak: longest,
     displayName: state?.settings?.displayName || "Guest",
   };
 }

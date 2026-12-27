@@ -5,6 +5,7 @@ import { BLANK_DAY30 } from "./constants.js";
 import {
   activeSessionForDate,
   defaultFitnessSettings,
+  exerciseMatchesEquipment,
   findExerciseCatalog,
   makeExercise,
   makeSet,
@@ -22,6 +23,8 @@ import { BLOCK_PRESETS } from "./setup-presets.js";
 import { startChallenge, resolveChallengeLength } from "./challenge.js";
 import { resolveBlocksForDate } from "./work.js";
 import { storeKeyForGuest, activeGuestId } from "./beta.js";
+import { safePersist, loadRawStore, quarantineCorruptStore, recoveryKeyFor } from "./storage.js";
+import { completionForDate } from "./streaks.js";
 
 const STORE_KEY = storeKeyForGuest();
 const LEGACY_V3 = "marco-tracker-v3";
@@ -35,6 +38,26 @@ const listeners = new Set();
 
 /** @type {null | { version: number, activeProfileId: string, profiles: Record<string, object> }} */
 let appRoot = null;
+
+/** @type {null | { kind: "save-failed" | "corrupt-store", message: string, error?: string, recoveryKey?: string }} */
+let storageAlert = null;
+
+export function getStorageAlert() {
+  return storageAlert;
+}
+
+export function dismissStorageAlert() {
+  storageAlert = null;
+  listeners.forEach((fn) => fn());
+}
+
+export function getRecoveryData() {
+  try {
+    return localStorage.getItem(recoveryKeyFor(STORE_KEY));
+  } catch {
+    return null;
+  }
+}
 
 export let state = null;
 export let needsWelcome = false;
@@ -360,13 +383,19 @@ function migrateCompletions(raw) {
   return out;
 }
 
-function normalizeProfileData(parsed = {}) {
-  const base = defaultProfileData();
+function normalizeProfileData(parsed = {}, preset = null) {
+  const effectivePreset =
+    preset ||
+    parsed.preset ||
+    (parsed?.settings?.portfolioUrl?.includes("marco-serrano") ? "marco" : "blank");
+  const isMarco = effectivePreset === "marco";
+  const base = isMarco ? defaultProfileData() : blankProfileData(parsed?.settings?.displayName || "");
+  const emptySchedule = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
   const merged = {
     ...base,
     ...parsed,
     completions: migrateCompletions(parsed.completions),
-    schedule: parsed.schedule || cloneSeedSchedule(),
+    schedule: parsed.schedule || (isMarco ? cloneSeedSchedule() : emptySchedule),
     dateSchedules: parsed.dateSchedules || {},
     workOverrides: { ...(parsed.workOverrides || {}) },
     outreachLog: Array.isArray(parsed.outreachLog) ? parsed.outreachLog : [],
@@ -377,7 +406,9 @@ function normalizeProfileData(parsed = {}) {
     day30Questions:
       Array.isArray(parsed.day30Questions) && parsed.day30Questions.length
         ? parsed.day30Questions
-        : [...(CHALLENGE_META.reviewQuestions || [])],
+        : isMarco
+          ? [...(CHALLENGE_META.reviewQuestions || [])]
+          : [...BLANK_DAY30],
     scheduleEdits: Array.isArray(parsed.scheduleEdits) ? parsed.scheduleEdits : [],
     fitnessLog: Array.isArray(parsed.fitnessLog) ? parsed.fitnessLog : [],
     fitnessSettings: {
@@ -396,13 +427,16 @@ function normalizeProfileData(parsed = {}) {
 function makeProfile(preset, displayName, data) {
   const id = uid("profile");
   return {
-    ...normalizeProfileData({
-      ...data,
-      settings: {
-        ...(data?.settings || {}),
-        displayName: displayName || (preset === "marco" ? "Marco" : "New track"),
+    ...normalizeProfileData(
+      {
+        ...data,
+        settings: {
+          ...(data?.settings || {}),
+          displayName: displayName || (preset === "marco" ? "Sample profile" : "New track"),
+        },
       },
-    }),
+      preset
+    ),
     id,
     preset,
     createdAt: new Date().toISOString(),
@@ -420,12 +454,27 @@ function writeActiveIntoRoot() {
 }
 
 function persist() {
-  try {
-    writeActiveIntoRoot();
-    localStorage.setItem(STORE_KEY, JSON.stringify(appRoot));
-  } catch (error) {
-    console.warn("save failed", error);
+  writeActiveIntoRoot();
+  const res = safePersist(localStorage, STORE_KEY, appRoot);
+  if (!res.ok) {
+    console.warn("save failed", res.error);
+    const prev = storageAlert;
+    storageAlert = {
+      kind: "save-failed",
+      message:
+        "Could not save changes to this device. Storage may be full or restricted. Export a JSON backup now.",
+      error: res.error,
+    };
+    if (prev?.kind !== "save-failed" || prev?.error !== res.error) {
+      listeners.forEach((fn) => fn());
+    }
+    return false;
   }
+  if (storageAlert?.kind === "save-failed") {
+    storageAlert = null;
+    listeners.forEach((fn) => fn());
+  }
+  return true;
 }
 
 let persistTimer = null;
@@ -463,65 +512,90 @@ function bootFromV3(parsed) {
 }
 
 export function loadState() {
-  try {
-    const rawV4 = localStorage.getItem(STORE_KEY);
-    if (rawV4) {
-      const parsed = JSON.parse(rawV4);
-      if (parsed?.profiles && parsed.activeProfileId) {
-        appRoot = {
-          version: 4,
-          activeProfileId: parsed.activeProfileId,
-          profiles: Object.fromEntries(
-            Object.entries(parsed.profiles).map(([id, p]) => [
-              id,
-              { ...normalizeProfileData(p), id: p.id || id, preset: p.preset || "marco", createdAt: p.createdAt || new Date().toISOString() },
-            ])
-          ),
-        };
-        if (!appRoot.profiles[appRoot.activeProfileId]) {
-          appRoot.activeProfileId = Object.keys(appRoot.profiles)[0];
-        }
-        syncActiveFromRoot();
-        if (state) {
-          persist();
-          return state;
-        }
-        console.warn("Invalid v4 profile store (no active profile), reinitializing");
-      }
+  const rawLoad = loadRawStore(localStorage, STORE_KEY);
+  if (rawLoad.status === "ok") {
+    const parsed = rawLoad.parsed;
+    appRoot = {
+      version: 4,
+      activeProfileId: parsed.activeProfileId,
+      profiles: Object.fromEntries(
+        Object.entries(parsed.profiles).map(([id, p]) => {
+          const preset =
+            p?.preset || (p?.settings?.portfolioUrl?.includes("marco-serrano") ? "marco" : "blank");
+          return [
+            id,
+            {
+              ...normalizeProfileData(p, preset),
+              id: p.id || id,
+              preset,
+              createdAt: p.createdAt || new Date().toISOString(),
+            },
+          ];
+        })
+      ),
+    };
+    if (!appRoot.profiles[appRoot.activeProfileId]) {
+      appRoot.activeProfileId = Object.keys(appRoot.profiles)[0];
     }
+    syncActiveFromRoot();
+    if (state) {
+      persist();
+      return state;
+    }
+  } else if (rawLoad.status === "corrupt") {
+    console.warn("Corrupt store quarantined:", rawLoad.reason, rawLoad.recoveryKey);
+    storageAlert = {
+      kind: "corrupt-store",
+      recoveryKey: rawLoad.recoveryKey,
+      message:
+        "Saved data on this device was unreadable and was moved to a recovery slot before starting fresh. Download recovery data or import a backup.",
+    };
+  }
 
-    // Legacy keys only apply to the default (non-guest) store.
-    if (!activeGuestId) {
+  // Legacy keys only apply to the default (non-guest) store.
+  if (!activeGuestId && rawLoad.status === "empty") {
+    try {
       const rawV3 = localStorage.getItem(LEGACY_V3) || localStorage.getItem(LEGACY_V2);
       if (rawV3) {
-        bootFromV3(JSON.parse(rawV3));
-        persist();
-        return state;
+        try {
+          bootFromV3(JSON.parse(rawV3));
+          persist();
+          return state;
+        } catch {
+          const legacyKey = localStorage.getItem(LEGACY_V3) ? LEGACY_V3 : LEGACY_V2;
+          quarantineCorruptStore(localStorage, legacyKey, rawV3, "Corrupt legacy v2/v3 backup");
+        }
       }
 
       const legacy = localStorage.getItem(LEGACY_V1);
       if (legacy) {
-        const parsed = JSON.parse(legacy);
-        bootFromV3({
-          completions: parsed.completions,
-          uberLog: (parsed.uberLog || []).map((e) => ({
-            id: e.id || uid("uber"),
-            date: e.date,
-            miles: Number(e.miles) || 0,
-            earnings: Number(e.earnings) || 0,
-          })),
-        });
-        persist();
-        return state;
+        try {
+          const parsed = JSON.parse(legacy);
+          bootFromV3({
+            completions: parsed.completions,
+            uberLog: (parsed.uberLog || []).map((e) => ({
+              id: e.id || uid("uber"),
+              date: e.date,
+              miles: Number(e.miles) || 0,
+              earnings: Number(e.earnings) || 0,
+            })),
+          });
+          persist();
+          return state;
+        } catch {
+          quarantineCorruptStore(localStorage, LEGACY_V1, legacy, "Corrupt legacy v1 backup");
+        }
       }
+    } catch (error) {
+      console.warn("legacy load failed", error);
     }
-  } catch (error) {
-    console.warn("load failed", error);
   }
 
-  const isDemo = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("demo") === "marco";
+  const isDemo =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("demo") === "marco";
   if (isDemo && !activeGuestId) {
-    const profile = makeProfile("marco", "Marco", defaultProfileData());
+    const profile = makeProfile("marco", "Sample day", defaultProfileData());
     appRoot = { version: 4, activeProfileId: profile.id, profiles: { [profile.id]: profile } };
     syncActiveFromRoot();
     persist();
@@ -573,9 +647,10 @@ export function createProfile(kind = "blank", displayName = "") {
   if (!appRoot?.profiles) return null;
   if (Object.keys(appRoot.profiles).length >= MAX_PROFILES) return null;
   writeActiveIntoRoot();
-  const name = displayName.trim() || (kind === "marco" ? "Marco" : "New track");
-  const data = kind === "marco" ? defaultProfileData() : blankProfileData(name);
-  const profile = makeProfile(kind === "marco" ? "marco" : "blank", name, data);
+  const isSample = kind === "marco";
+  const name = displayName.trim() || (isSample ? "Sample profile" : "New track");
+  const data = isSample ? defaultProfileData() : blankProfileData(name);
+  const profile = makeProfile(isSample ? "marco" : "blank", name, data);
   appRoot.profiles[profile.id] = profile;
   appRoot.activeProfileId = profile.id;
   syncActiveFromRoot();
@@ -583,6 +658,31 @@ export function createProfile(kind = "blank", displayName = "") {
   setUi({ tab: "today", todayMode: kind === "blank" ? "edit" : "track", flash: null });
   notify();
   return profile.id;
+}
+
+export function getProfileSnapshot(id) {
+  const p = appRoot?.profiles?.[id];
+  if (!p) return null;
+  try {
+    return JSON.parse(JSON.stringify(p));
+  } catch {
+    return { ...p };
+  }
+}
+
+export function restoreProfile(profileObj, makeActive = false) {
+  if (!appRoot?.profiles || !profileObj?.id) return false;
+  if (!appRoot.profiles[profileObj.id] && Object.keys(appRoot.profiles).length >= MAX_PROFILES) {
+    return false;
+  }
+  writeActiveIntoRoot();
+  appRoot.profiles[profileObj.id] = profileObj;
+  if (makeActive) {
+    appRoot.activeProfileId = profileObj.id;
+    syncActiveFromRoot();
+  }
+  notify();
+  return true;
 }
 
 export function renameProfile(id, displayName) {
@@ -627,10 +727,16 @@ export function toggleBlock(date, blockId) {
     const day = { ...(s.completions[date] || {}) };
     if (day[blockId]) delete day[blockId];
     else day[blockId] = true;
-    return {
-      ...s,
-      completions: { ...s.completions, [date]: day },
-    };
+    const completions = { ...s.completions };
+    if (Object.keys(day).length === 0) delete completions[date];
+    else completions[date] = day;
+    const next = { ...s, completions };
+    if (next.celebrations?.[date] && !completionForDate(next, date).complete) {
+      const celebrations = { ...next.celebrations };
+      delete celebrations[date];
+      next.celebrations = celebrations;
+    }
+    return next;
   });
 }
 
@@ -670,6 +776,17 @@ export function deleteUberEntry(id) {
   }));
 }
 
+export function restoreUberEntry(entry, index = -1) {
+  if (!entry?.id) return;
+  patchState((s) => {
+    if ((s.uberLog || []).some((e) => e.id === entry.id)) return s;
+    const next = [...(s.uberLog || [])];
+    if (index >= 0 && index <= next.length) next.splice(index, 0, entry);
+    else next.push(entry);
+    return { ...s, uberLog: next };
+  });
+}
+
 export function addOutreach(entry) {
   patchState((s) => ({
     ...s,
@@ -699,6 +816,17 @@ export function deleteOutreach(id) {
     ...s,
     outreachLog: s.outreachLog.filter((e) => e.id !== id),
   }));
+}
+
+export function restoreOutreach(entry, index = -1) {
+  if (!entry?.id) return;
+  patchState((s) => {
+    if ((s.outreachLog || []).some((e) => e.id === entry.id)) return s;
+    const next = [...(s.outreachLog || [])];
+    if (index >= 0 && index <= next.length) next.splice(index, 0, entry);
+    else next.unshift(entry);
+    return { ...s, outreachLog: next };
+  });
 }
 
 export function setWorkOverride(date, override) {
@@ -759,17 +887,24 @@ export function importBackup(jsonText) {
       version: 4,
       activeProfileId: parsed.activeProfileId,
       profiles: Object.fromEntries(
-        Object.entries(parsed.profiles).map(([id, p]) => [
-          id,
-          {
-            ...normalizeProfileData(p),
-            id: p.id || id,
-            preset: p.preset || "marco",
-            createdAt: p.createdAt || new Date().toISOString(),
-          },
-        ])
+        Object.entries(parsed.profiles).map(([id, p]) => {
+          const preset =
+            p?.preset || (p?.settings?.portfolioUrl?.includes("marco-serrano") ? "marco" : "blank");
+          return [
+            id,
+            {
+              ...normalizeProfileData(p, preset),
+              id: p.id || id,
+              preset,
+              createdAt: p.createdAt || new Date().toISOString(),
+            },
+          ];
+        })
       ),
     };
+    if (!appRoot.profiles[appRoot.activeProfileId]) {
+      appRoot.activeProfileId = Object.keys(appRoot.profiles)[0];
+    }
     syncActiveFromRoot();
   } else {
     bootFromV3(parsed);
@@ -778,15 +913,37 @@ export function importBackup(jsonText) {
 }
 
 export function resetScheduleToSeed() {
-  patchState((s) => ({
-    ...s,
-    schedule: cloneSeedSchedule(),
-    dateSchedules: {},
-    scheduleEdits: [
-      ...s.scheduleEdits,
-      { at: new Date().toISOString(), note: "Reset schedule to seed" },
-    ],
-  }));
+  patchState((s) => {
+    if (s.preset === "marco") {
+      return {
+        ...s,
+        schedule: cloneSeedSchedule(),
+        dateSchedules: {},
+        scheduleEdits: [
+          ...s.scheduleEdits,
+          { at: new Date().toISOString(), note: "Reset schedule to sample template" },
+        ],
+      };
+    }
+    const presetBlocks = BLOCK_PRESETS.morning;
+    const schedule = {};
+    for (let d = 0; d < 7; d++) {
+      schedule[String(d)] = presetBlocks.map((b) => ({
+        ...b,
+        id: uid("blk"),
+        tags: b.tags ? b.tags.map((t) => ({ ...t })) : [],
+      }));
+    }
+    return {
+      ...s,
+      schedule,
+      dateSchedules: {},
+      scheduleEdits: [
+        ...s.scheduleEdits,
+        { at: new Date().toISOString(), note: "Reset schedule to starter template" },
+      ],
+    };
+  });
 }
 
 export function setThemeSetting(theme) {
@@ -1147,6 +1304,12 @@ export function restartFromOnboarding() {
     welcomeName: "",
     welcomeFocus: null,
     welcomeAppMode: "simple",
+    welcomeFitnessGoal: null,
+    welcomeFitnessStyle: null,
+    welcomeFitnessLevel: null,
+    welcomeEquipment: null,
+    welcomeTrainWhy: [],
+    welcomeChallengeLength: 30,
     editingBlock: null,
     editingEvent: null,
     celebrate: null,
@@ -1158,7 +1321,7 @@ export function restartFromOnboarding() {
 }
 
 export function loadMarcoDemo() {
-  const profile = makeProfile("marco", "Marco", defaultProfileData());
+  const profile = makeProfile("marco", "Sample day", defaultProfileData());
   appRoot = { version: 4, activeProfileId: profile.id, profiles: { [profile.id]: profile } };
   syncActiveFromRoot();
   needsWelcome = false;
@@ -1751,6 +1914,17 @@ export function deleteWorkout(sessionId) {
   }));
 }
 
+export function restoreWorkout(session, index = -1) {
+  if (!session?.id) return;
+  patchState((s) => {
+    if ((s.fitnessLog || []).some((w) => w.id === session.id)) return s;
+    const next = [...(s.fitnessLog || [])];
+    if (index >= 0 && index <= next.length) next.splice(index, 0, session);
+    else next.unshift(session);
+    return { ...s, fitnessLog: next };
+  });
+}
+
 export function setEquipmentAvailable(list) {
   const next = Array.isArray(list) ? list.map(String) : [];
   patchState((s) => ({
@@ -1777,7 +1951,7 @@ export function toggleEquipment(id) {
     if (session?.exercises?.length) {
       affected = session.exercises.filter((ex) => {
         const eq = findExerciseCatalog(ex.name)?.equipment || [];
-        return eq.length && !eq.some((item) => available.has(item));
+        return eq.length && !exerciseMatchesEquipment({ equipment: eq }, equipmentAvailable);
       }).length;
     }
     return {
@@ -1902,34 +2076,5 @@ export function updateHustlePlaybook(patch) {
 }
 
 export function resetApp() {
-  try {
-    localStorage.removeItem(STORE_KEY);
-    localStorage.removeItem(LEGACY_V3);
-    localStorage.removeItem(LEGACY_V2);
-    localStorage.removeItem(LEGACY_V1);
-  } catch (error) {
-    console.warn("reset clear failed", error);
-  }
-  const profile = makeProfile("marco", "Marco", defaultProfileData());
-  appRoot = { version: 4, activeProfileId: profile.id, profiles: { [profile.id]: profile } };
-  syncActiveFromRoot();
-  needsWelcome = false;
-  setUi({
-    tab: "today",
-    todayMode: "track",
-    hustleView: "fitness",
-    hustleTab: "flow",
-    fitnessTab: "today",
-    selectedDay: new Date().getDay(),
-    selectedDate: todayKey(),
-    overrideDate: todayKey(),
-    shiftWeekOffset: 0,
-    modal: null,
-    editingBlock: null,
-    editingEvent: null,
-    celebrate: null,
-    planMode: "date",
-    flash: null,
-  });
-  notify();
+  restartFromOnboarding();
 }

@@ -15,6 +15,8 @@ import {
   previousPerformance,
   progressiveOverloadHint,
   restPresetsForGoal,
+  restSecondsForGoal,
+  effectiveRestSeconds,
   sessionVolume,
   sessionsThisWeek,
   workoutStreak,
@@ -71,8 +73,8 @@ function setFieldValue(set, field) {
   return String(n);
 }
 
-function renderSetRow(set, exercise, sessionId, unit, { bodyweight = false } = {}) {
-  const restSec = Number(exercise?.restSeconds) || Number(set?.restSeconds) || 90;
+function renderSetRow(set, exercise, sessionId, unit, { bodyweight = false, settings = {} } = {}) {
+  const restSec = effectiveRestSeconds(exercise, set, settings);
   const timed = set?.duration != null || isTimedExercise(exercise);
   const loadFields = timed
     ? `${bodyweight ? `<span class="text-xs shrink-0 font-semibold" style="color:var(--mute)">BW</span>` : `<input class="input !min-h-11 !w-16 shrink-0 text-center" type="text" inputmode="decimal" pattern="[0-9]*" value="${escapeHtml(setFieldValue(set, "weight"))}" placeholder="0" data-action="fitness-set-field" data-field="weight" data-session="${escapeHtml(sessionId)}" data-exercise="${escapeHtml(exercise.id)}" data-set="${escapeHtml(set.id)}" aria-label="Weight" />
@@ -100,7 +102,7 @@ function renderSetRow(set, exercise, sessionId, unit, { bodyweight = false } = {
   `;
 }
 
-function renderRestTimerBar(ui) {
+function renderRestTimerBar(ui, settings = {}) {
   const timer = ui.restTimer;
   if (!timer) return "";
   if (timer.phase === "done") {
@@ -110,24 +112,28 @@ function renderRestTimerBar(ui) {
         <p class="rest-timer-done-title">Rest done. Next set.</p>
         <p class="text-xs" style="color:var(--text-soft)">Clock's back. Hit the next round.</p>
       </div>
-      <button type="button" class="btn !min-h-10 !px-3 !text-xs" data-action="clear-rest-timer">Got it</button>
+      <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="clear-rest-timer">Got it</button>
     </div>`;
   }
   if (!timer.endsAt) return "";
   const left = Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000));
   const mm = String(Math.floor(left / 60)).padStart(1, "0");
   const ss = String(left % 60).padStart(2, "0");
+  const presets = [...new Set(restPresetsForGoal(settings?.goal || "build_muscle"))];
   return `
     <div class="rest-timer-bar" role="status" aria-live="polite">
       <div>
-        <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Rest</p>
+        <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Rest · ${Number(timer.seconds) || left}s</p>
         <p class="rest-timer-count">${mm}:${ss}</p>
       </div>
       <div class="flex gap-1">
-        <button type="button" class="btn !min-h-10 !px-3 !text-xs" data-action="start-rest-timer" data-seconds="60">60</button>
-        <button type="button" class="btn !min-h-10 !px-3 !text-xs" data-action="start-rest-timer" data-seconds="90">90</button>
-        <button type="button" class="btn !min-h-10 !px-3 !text-xs" data-action="start-rest-timer" data-seconds="120">120</button>
-        <button type="button" class="btn !min-h-10 !px-3 !text-xs" data-action="clear-rest-timer">Skip</button>
+        ${presets
+          .map(
+            (sec) =>
+              `<button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="start-rest-timer" data-seconds="${sec}">${sec}</button>`
+          )
+          .join("")}
+        <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="clear-rest-timer">Skip</button>
       </div>
     </div>`;
 }
@@ -265,7 +271,7 @@ function renderExerciseCard(exercise, session, settings, log, { open = false, hi
           <div class="mt-3 space-y-2">
             <p class="help-text">${escapeHtml(prevLine)}</p>
             ${overload ? `<p class="text-xs" style="color:var(--build)">${escapeHtml(overload)}</p>` : ""}
-            ${sets.map((set) => renderSetRow(set, exercise, session.id, unit, { bodyweight })).join("")}
+            ${sets.map((set) => renderSetRow(set, exercise, session.id, unit, { bodyweight, settings })).join("")}
             <button type="button" class="btn mt-1 w-full !min-h-11 !text-xs" data-action="add-fitness-set" data-session="${escapeHtml(session.id)}" data-exercise="${escapeHtml(exercise.id)}">
               ${icon("plus", "h-4 w-4")} Add set
             </button>
@@ -389,6 +395,7 @@ function renderTodayPanel(state, ui) {
   const focusText = focusGroups.length ? focusGroups.join("/") : "Custom";
   const sessionMenuOpen = ui.fitnessSessionMenuOpen;
   const focusLift = normalizeFocusExercise(settings.focusExercise);
+  const defaultRestSec = Number(settings.restSeconds) || restSecondsForGoal(settings.goal || "build_muscle");
 
   return `
     <div class="fitness-today-stack">
@@ -406,7 +413,7 @@ function renderTodayPanel(state, ui) {
               ? `<div class="fitness-session-menu" role="menu">
             <button type="button" role="menuitem" data-action="rebuild-workout" data-session="${escapeHtml(session.id)}">Rebuild workout</button>
             <button type="button" role="menuitem" data-action="open-fitness-prefs">Adjust gear</button>
-            <button type="button" role="menuitem" data-action="open-rest-presets">Rest timer</button>
+            <button type="button" role="menuitem" data-action="open-rest-presets">Rest timer (${defaultRestSec}s)</button>
           </div>`
               : ""
           }
@@ -414,20 +421,20 @@ function renderTodayPanel(state, ui) {
       </div>
       ${renderWarmupStrip(session, ui)}
       ${renderSessionTimerBar(session)}
-      ${renderRestTimerBar(ui)}
+      ${renderRestTimerBar(ui, settings)}
       ${
         focusLift
-          ? `<p class="text-[11px] font-semibold" style="color:var(--build)">Focus · Week ${focusLift.weekIndex} · ${escapeHtml(focusLift.name)}</p>`
+          ? `<p class="text-xs font-semibold" style="color:var(--build)">Focus · Week ${focusLift.weekIndex} · ${escapeHtml(focusLift.name)}</p>`
           : ""
       }
-      <p class="text-[11px]" style="color:var(--mute)">Start the clock when you begin. Log every set. Rest between moves. Complete when done.</p>
+      <p class="text-xs" style="color:var(--mute)">Start the clock when you begin. Log every set. Rest between moves (${defaultRestSec}s default). Complete when done.</p>
       ${
         ui.fitnessRestPresetsOpen
           ? `<div class="flex gap-1">
         ${restPresetsForGoal(settings.goal || "build_muscle")
           .map(
             (sec) =>
-              `<button type="button" class="btn flex-1 !min-h-10 !text-xs" data-action="start-rest-timer" data-seconds="${sec}">Rest ${restPresetLabel(sec)}</button>`
+              `<button type="button" class="btn flex-1 !min-h-11 !text-xs" data-action="start-rest-timer" data-seconds="${sec}">Rest ${restPresetLabel(sec)}</button>`
           )
           .join("")}
       </div>`
@@ -461,21 +468,21 @@ function renderTodayPanel(state, ui) {
     </div>
 
     <div class="fitness-session-actions">
-      <button type="button" class="btn w-full gap-2 !min-h-11" data-action="open-add-exercise" data-session="${escapeHtml(session.id)}">
-        ${icon("plus", "h-4 w-4")} Add exercise
-      </button>
       ${
         exercises.length
           ? `<button type="button" class="btn btn-primary w-full !min-h-12 !text-sm font-semibold" data-action="complete-workout" data-complete-gate data-session="${escapeHtml(session.id)}" ${gate.ok ? "" : "disabled"} title="${escapeHtml(gate.reason || "")}">Complete</button>`
-          : `<button type="button" class="btn btn-primary w-full !min-h-11" disabled>Complete</button>`
+          : `<button type="button" class="btn btn-primary w-full !min-h-12" disabled>Complete</button>`
       }
+      ${exercises.length && !gate.ok ? `<p class="form-missing-hint text-center" data-complete-help>${escapeHtml(gate.reason || "Fill weight and reps on every set")}</p>` : ""}
+      <button type="button" class="btn w-full gap-2 !min-h-11" data-action="open-add-exercise" data-session="${escapeHtml(session.id)}">
+        ${icon("plus", "h-4 w-4")} Add exercise
+      </button>
     </div>
     ${
       exercises.length
-        ? `<button type="button" class="session-text-link session-end-link" data-action="end-workout-session" data-session="${escapeHtml(session.id)}">End session</button>`
+        ? `<button type="button" class="session-text-link session-end-link" data-action="end-workout-session" data-session="${escapeHtml(session.id)}">End session early</button>`
         : ""
     }
-    ${exercises.length && !gate.ok ? `<p class="help-text text-center" data-complete-help>${escapeHtml(gate.reason || "Fill weight and reps on every set")}</p>` : ""}
     </div>
   `;
 }
@@ -680,12 +687,12 @@ export function patchFitnessSetCommit(root, state) {
   if (!gate.ok) {
     const reason = gate.reason || "Fill weight and reps on every set";
     if (help) help.textContent = reason;
-    else if (actions) {
+    else if (btn) {
       help = document.createElement("p");
-      help.className = "help-text text-center";
+      help.className = "form-missing-hint text-center";
       help.dataset.completeHelp = "";
       help.textContent = reason;
-      actions.insertAdjacentElement("afterend", help);
+      btn.insertAdjacentElement("afterend", help);
     }
   } else if (help) {
     help.remove();

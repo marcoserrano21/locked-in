@@ -1,7 +1,7 @@
 {
-  "name": "Marco Locked-In",
+  "name": "Locked-In",
   "short_name": "Locked-In",
-  "description": "30-day locked-in schedule. Next block. Proof over vibes.",
+  "description": "Daily lock-in schedule and training tracker. Next block. Proof over vibes.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#070A10",

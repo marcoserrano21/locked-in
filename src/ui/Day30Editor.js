@@ -6,6 +6,7 @@ export { BLANK_DAY30 };
 
 export function renderDay30Editor(state, opts = {}) {
   const embedded = Boolean(opts.embedded);
+  const lengthDays = Number(opts.lengthDays || state.challenge?.lengthDays || state.settings?.challengeLength || 30);
   const questions = state.day30Questions || [];
   const rows = questions
     .map(
@@ -26,7 +27,7 @@ export function renderDay30Editor(state, opts = {}) {
 
   const body = `
       ${embedded ? "" : `<div class="flex items-center justify-between gap-2">
-        <p class="eyebrow mb-0">Day 30 review</p>
+        <p class="eyebrow mb-0">Day ${lengthDays} review</p>
         <button type="button" class="btn !min-h-11 !text-xs" data-action="set-tab" data-tab="proof">Answer on Proof</button>
       </div>`}
       ${embedded ? `<button type="button" class="btn w-full !min-h-11 !text-xs mb-2" data-action="set-tab" data-tab="proof">Answer on Proof</button>` : ""}
@@ -34,7 +35,7 @@ export function renderDay30Editor(state, opts = {}) {
       ${
         questions.length < 12
           ? `<form class="flex gap-2" data-action="day30-add">
-              <input class="input flex-1" name="question" placeholder="Add a review question" required />
+              <input class="input flex-1" name="question" maxlength="160" placeholder="Add a review question" required />
               <button type="submit" class="btn btn-primary shrink-0 !min-h-tap">Add</button>
             </form>`
           : `<p class="text-xs" style="color:var(--mute)">Max 12 questions.</p>`

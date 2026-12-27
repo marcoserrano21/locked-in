@@ -1,4 +1,4 @@
-import seed from "../content/freelance.playbook.json";
+import seed from "../content/freelance.playbook.json" with { type: "json" };
 
 export function getSeedPlaybook() {
   return seed;

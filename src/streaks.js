@@ -1,4 +1,4 @@
-import { dateKey } from "./dates.js";
+import { dateKey, parseDateKey, todayKey } from "./dates.js";
 import { resolveBlocksForDate } from "./work.js";
 import { dayType } from "./schedule.js";
 
@@ -15,9 +15,8 @@ export function isDone(state, date, blockId) {
   return Boolean(doneMap(state, date)[blockId]);
 }
 
-export function dayCompletion(state, dayOffset) {
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
+export function dayCompletion(state, dayOffset, refDateKey = todayKey()) {
+  const d = parseDateKey(refDateKey);
   d.setDate(d.getDate() - dayOffset);
   const key = dateKey(d);
   const blocks = resolveBlocksForDate(state, key);
@@ -33,6 +32,42 @@ export function dayCompletion(state, dayOffset) {
     coreCount: core.length,
     complete: core.length > 0 && doneCore === core.length,
   };
+}
+
+export function countBlocksDone(state, key) {
+  const blocks = resolveBlocksForDate(state, key);
+  const core = blocks.filter((b) => !b.soft);
+  const done = doneMap(state, key);
+  const doneCore = core.filter((b) => done[b.id]).length;
+  const doneTotal = blocks.filter((b) => done[b.id]).length;
+  return {
+    doneCore,
+    coreCount: core.length,
+    doneTotal,
+    totalCount: blocks.length,
+    corePct: core.length ? doneCore / core.length : 0,
+    complete: core.length > 0 && doneCore === core.length,
+  };
+}
+
+export function countSealedDays(state) {
+  const keys = Object.keys(state?.completions || {});
+  let sealed = 0;
+  for (const key of keys) {
+    if (completionForDate(state, key).complete) sealed += 1;
+  }
+  return sealed;
+}
+
+export function countDaysWithChecks(state) {
+  const keys = Object.keys(state?.completions || {});
+  let count = 0;
+  for (const key of keys) {
+    const blocks = resolveBlocksForDate(state, key);
+    const done = doneMap(state, key);
+    if (blocks.some((b) => done[b.id])) count += 1;
+  }
+  return count;
 }
 
 export function completionForDate(state, key) {
@@ -51,10 +86,10 @@ export function completionForDate(state, key) {
   };
 }
 
-export function computeStreak(state) {
+export function computeStreak(state, refDateKey = todayKey()) {
   let streak = 0;
   for (let i = 0; i < 365; i++) {
-    const c = dayCompletion(state, i);
+    const c = dayCompletion(state, i, refDateKey);
     if (i === 0 && !c.complete) continue;
     if (c.complete) streak++;
     else break;
@@ -62,11 +97,11 @@ export function computeStreak(state) {
   return streak;
 }
 
-export function longestStreak(state) {
+export function longestStreak(state, refDateKey = todayKey()) {
   let max = 0;
   let cur = 0;
   for (let i = 364; i >= 0; i--) {
-    const c = dayCompletion(state, i);
+    const c = dayCompletion(state, i, refDateKey);
     if (c.complete) {
       cur++;
       max = Math.max(max, cur);
@@ -84,14 +119,14 @@ export function heatShade(pct) {
   return "var(--build)";
 }
 
-export function weekSplit(state) {
+export function weekSplit(state, refDateKey = todayKey()) {
   let buildDone = 0;
   let buildTotal = 0;
   let maintainDone = 0;
   let maintainTotal = 0;
   for (let i = 0; i < 7; i++) {
-    const c = dayCompletion(state, i);
-    if (c.dow <= 2) {
+    const c = dayCompletion(state, i, refDateKey);
+    if (c.type === "foundation") {
       buildDone += c.doneCore;
       buildTotal += c.coreCount;
     } else {
@@ -105,8 +140,8 @@ export function weekSplit(state) {
   };
 }
 
-export function streakAtRisk(state) {
-  const c = dayCompletion(state, 0);
+export function streakAtRisk(state, refDateKey = todayKey()) {
+  const c = dayCompletion(state, 0, refDateKey);
   if (c.complete || c.coreCount === 0) return false;
   const hour = new Date().getHours();
   return hour >= 20 && c.pct < 1;

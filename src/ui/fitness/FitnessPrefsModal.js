@@ -32,7 +32,11 @@ export function renderFitnessPrefsModal(ui, state) {
     : 60;
   const matchCount = countExercisesForEquipment(settings.equipmentAvailable || []);
   const whyAtMax = trainWhy.length >= 3;
-  const canContinue = Boolean(goal) && trainWhy.length > 0 && available.size > 0;
+  const missing = [];
+  if (!available.size) missing.push("equipment");
+  if (!goal) missing.push("an outcome");
+  if (!trainWhy.length) missing.push("at least 1 why");
+  const canContinue = missing.length === 0;
 
   const outcomeTiles = FITNESS_GOALS.map((g) => {
     const selected = goal === g.id;
@@ -62,7 +66,7 @@ export function renderFitnessPrefsModal(ui, state) {
 
         <div class="modal-scroll-inner scroll-touch mt-5 space-y-6">
           <div>
-            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Body weight</p>
+            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Body weight (optional)</p>
             <div class="flex items-center gap-2 pr-2">
               <div class="segment segment-sm shrink-0" role="group" aria-label="Weight unit">
                 <button type="button" class="segment-btn ${unit === "lb" ? "is-active accent" : ""}" data-action="set-fitness-unit" data-unit="lb">LB</button>
@@ -74,10 +78,10 @@ export function renderFitnessPrefsModal(ui, state) {
                 id="fitness-body-weight"
                 type="text"
                 inputmode="decimal"
-                pattern="[0-9]*"
+                pattern="[0-9.]*"
                 value="${bodyWeight}"
                 data-action="set-body-weight"
-                placeholder=""
+                placeholder="${unit === "kg" ? "e.g. 75" : "e.g. 165"}"
                 autocomplete="off"
               />
             </div>
@@ -106,13 +110,19 @@ export function renderFitnessPrefsModal(ui, state) {
           </div>
 
           <div>
-            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Equipment</p>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Equipment <span class="field-req" aria-hidden="true">*</span></p>
+              <div class="flex gap-1.5">
+                <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="fitness-equipment-preset" data-preset="bodyweight">Bodyweight only</button>
+                <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="fitness-equipment-preset" data-preset="all">Full gym</button>
+              </div>
+            </div>
             <div class="flex flex-wrap gap-1.5">${equipmentChips}</div>
             <p class="mt-2 help-text">${available.size} selected · ${matchCount} exercises match</p>
           </div>
 
           <div>
-            <p class="text-xs font-semibold uppercase tracking-wide mb-1" style="color:var(--mute)">${copy.fitness.outcomeTitle}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide mb-1" style="color:var(--mute)">${copy.fitness.outcomeTitle} <span class="field-req" aria-hidden="true">*</span></p>
             <p class="help-text mb-2">${copy.fitness.outcomeSubtitle}</p>
             <div class="prefs-grid" role="group" aria-label="Training outcome">
               ${outcomeTiles}
@@ -120,7 +130,7 @@ export function renderFitnessPrefsModal(ui, state) {
           </div>
 
           <div>
-            <p class="text-xs font-semibold uppercase tracking-wide mb-1" style="color:var(--mute)">${copy.fitness.whyTitle}</p>
+            <p class="text-xs font-semibold uppercase tracking-wide mb-1" style="color:var(--mute)">${copy.fitness.whyTitle} <span class="field-req" aria-hidden="true">*</span></p>
             <p class="help-text mb-2">${copy.fitness.whySubtitle}</p>
             <div class="prefs-grid" role="group" aria-label="Why you train">
               ${whyTiles}
@@ -152,10 +162,11 @@ export function renderFitnessPrefsModal(ui, state) {
           </div>
         </div>
 
-        <div class="shrink-0 pt-4 pb-1 border-t mt-4" style="border-color:var(--rail)">
+        <div class="shrink-0 pt-4 pb-1 border-t mt-4 space-y-2" style="border-color:var(--rail)">
           <button type="button" class="btn btn-primary w-full !min-h-11" data-action="workout-setup-continue" ${canContinue ? "" : "disabled"}>
             ${mode === "edit" ? "Save setup" : "Continue"}
           </button>
+          ${!canContinue ? `<p class="form-missing-hint text-center">Select ${escapeHtml(missing.join(", "))} to continue.</p>` : ""}
         </div>
       </div>
     </div>

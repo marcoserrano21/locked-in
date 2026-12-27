@@ -3,7 +3,11 @@ import { themeKeyForGuest } from "./beta.js";
 const THEME_KEY = themeKeyForGuest();
 
 export function getStoredTheme() {
-  return localStorage.getItem(THEME_KEY) || "dark";
+  try {
+    return localStorage.getItem(THEME_KEY) || "dark";
+  } catch {
+    return "dark";
+  }
 }
 
 export function normalizeTextSize(value) {
@@ -23,7 +27,11 @@ export function applyTheme(theme, opts = {}) {
   const current = document.documentElement.getAttribute("data-theme");
   if (current === next && !opts.force) return next;
   document.documentElement.setAttribute("data-theme", next);
-  localStorage.setItem(THEME_KEY, next);
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch {
+    /* ignore restricted storage */
+  }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
     meta.setAttribute(

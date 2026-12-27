@@ -118,6 +118,7 @@ export function renderPlan(state, ui, opts = {}) {
             </section>
             <section class="panel">
               <p class="mb-1 text-sm font-semibold">${formatDisplayDate(selectedDate)}</p>
+              <p class="help-text mb-2">Sorted chronologically by time.</p>
               ${renderBlockTimeline(blocks, { mode: "date", day, date: selectedDate, openBlockMenuIndex: ui.openBlockMenuIndex })}
               <button type="button" class="btn btn-primary mt-4 w-full gap-2" data-action="add-block" data-mode="date" data-day="${day}" data-date="${selectedDate}">
                 ${icon("plus", "h-5 w-5")} Add block
@@ -130,7 +131,8 @@ export function renderPlan(state, ui, opts = {}) {
         mode === "template"
           ? `<section class="panel">
               <div class="mb-3 day-pill-grid" role="group" aria-label="Weekday templates">${pillsHtml}</div>
-              <p class="mb-3 text-sm font-semibold">${DAY_NAMES[day]} · ${dayType(day) === "foundation" ? "build template" : "work template"}</p>
+              <p class="mb-1 text-sm font-semibold">${DAY_NAMES[day]} · ${dayType(day) === "foundation" ? "build template" : "work template"}</p>
+              <p class="help-text mb-2">Sorted chronologically by time.</p>
               ${renderBlockTimeline(blocks, { mode: "template", day, date: selectedDate, openBlockMenuIndex: ui.openBlockMenuIndex, onEmpty: "No blocks. Add one below." })}
               <button type="button" class="btn btn-primary mt-4 w-full gap-2" data-action="add-block" data-mode="template" data-day="${day}" data-date="${selectedDate}">
                 ${icon("plus", "h-5 w-5")} Add block
@@ -181,26 +183,33 @@ export function renderBlockEditorModal(ui) {
           <input type="hidden" name="mode" value="${draft.mode || "template"}" />
           <input type="hidden" name="index" value="${draft.index ?? -1}" />
           <div>
-            <label class="mb-1 block text-xs" style="color:var(--mute)" for="block-label">Title</label>
-            <input class="input" id="block-label" name="label" required value="${escapeHtml(draft.label || "")}" />
+            <div class="mb-1 flex items-center justify-between gap-2">
+              <label class="block help-text" for="block-label">Title <span class="field-req" aria-hidden="true">*</span></label>
+              <span class="field-counter" data-counter-for="block-label">${String(draft.label || "").length}/80</span>
+            </div>
+            <input class="input" id="block-label" name="label" required maxlength="80" placeholder="e.g. Deep work" value="${escapeHtml(draft.label || "")}" />
           </div>
           <div>
-            <label class="mb-1 block text-xs" style="color:var(--mute)" for="block-hour">Time</label>
+            <label class="mb-1 block help-text" for="block-hour">Time</label>
             ${quarterHourTimeSelects(timeValue)}
-            <p class="mt-1 text-xs" style="color:var(--mute)">Quarter hours only: :00, :15, :30, :45</p>
+            <p class="mt-1 help-text">Quarter hours only: :00, :15, :30, :45</p>
           </div>
           <div>
-            <label class="mb-1 block text-xs" style="color:var(--mute)" for="block-details">Details</label>
-            <textarea class="input min-h-[88px] py-3" id="block-details" name="details">${escapeHtml(draft.details || "")}</textarea>
+            <div class="mb-1 flex items-center justify-between gap-2">
+              <label class="block help-text" for="block-details">Details (optional)</label>
+              <span class="field-counter" data-counter-for="block-details">${String(draft.details || "").length}/240</span>
+            </div>
+            <textarea class="input min-h-[88px] py-3" id="block-details" name="details" maxlength="240" placeholder="Optional notes">${escapeHtml(draft.details || "")}</textarea>
           </div>
           <div>
-            <label class="mb-1 block text-xs" style="color:var(--mute)" for="block-tags">Tags (comma separated)</label>
-            <input class="input" id="block-tags" name="tags" value="${escapeHtml(tags)}" placeholder="workout, deep work" />
+            <label class="mb-1 block help-text" for="block-tags">Tags (comma separated)</label>
+            <input class="input" id="block-tags" name="tags" maxlength="80" value="${escapeHtml(tags)}" placeholder="workout, deep work" />
           </div>
           <label class="flex min-h-tap items-center gap-2 text-sm">
             <input type="checkbox" name="soft" ${draft.soft ? "checked" : ""} />
             Soft target (does not count toward streak)
           </label>
+          <p class="form-missing-hint" data-missing-hint>${draft.label ? "Make a change to save." : "Enter a block title to save."}</p>
           <div class="flex gap-2 pt-2">
             <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
             <button type="submit" class="btn btn-primary flex-1" disabled>Save block</button>
@@ -217,7 +226,7 @@ export function renderEditConfirmModal() {
       <div class="modal-sheet" role="dialog" aria-modal="true" data-stop>
         <p class="eyebrow" style="color:var(--maintain)">Mid-lock edit</p>
         <h2 class="display text-3xl mt-1">Log this change?</h2>
-        <p class="mt-2 text-sm" style="color:var(--mute)">Edits during an active challenge are saved for Day 30 review.</p>
+        <p class="mt-2 text-sm" style="color:var(--mute)">Edits during an active challenge are saved for your end-of-challenge review.</p>
         <div class="mt-4 flex gap-2">
           <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
           <button type="button" class="btn btn-primary flex-1" data-action="confirm-plan-edit">Continue</button>
