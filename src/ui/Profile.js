@@ -81,8 +81,8 @@ export function renderProfile(state, ui = {}, profiles = []) {
       <header class="page-header">
         <p class="eyebrow">${isSample ? "You · Sample" : "You"}</p>
         <h1 class="display">Profile</h1>
-        <p class="mt-1 text-base font-semibold" style="color:var(--text-soft)">${escapeHtml(displayName)}</p>
-        <p class="mt-1 text-sm" style="color:var(--mute)">${escapeHtml(bio)}</p>
+        <p class="mt-1 text-base font-semibold" style="color:var(--header-soft)">${escapeHtml(displayName)}</p>
+        <p class="mt-1 text-sm" style="color:var(--header-soft)">${escapeHtml(bio)}</p>
       </header>
 
       ${renderFlash(ui.flash)}

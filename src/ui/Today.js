@@ -424,7 +424,7 @@ export function renderToday(state, ui, opts = {}) {
             <div class="min-w-0">
               <p class="eyebrow">${isSample ? `${copy.today.editTitle} · Sample` : copy.today.editTitle}</p>
               <h1 class="display">Today</h1>
-              <p class="mt-2 text-sm" style="color:var(--mute)">${copy.today.editSubtitle(dayNum, length)}</p>
+              <p class="mt-2 text-sm" style="color:var(--header-soft)">${copy.today.editSubtitle(dayNum, length)}</p>
             </div>
             ${editToggleBtn(todayMode)}
           </div>
@@ -448,7 +448,7 @@ export function renderToday(state, ui, opts = {}) {
           <div class="min-w-0">
             <p class="eyebrow">${isSample ? "Today · Sample" : copy.today.eyebrow}</p>
             <h1 class="display">Today</h1>
-            <p class="mt-1 text-sm" style="color:var(--text-soft)">${escapeHtml(copy.today.headline(displayName))}</p>
+            <p class="mt-1 text-sm" style="color:var(--header-soft)">${escapeHtml(copy.today.headline(displayName))}</p>
             ${isSample ? `<p class="mt-1 help-text">Sample day with example data. Create your own blank track in Profile.</p>` : ""}
           </div>
           <div class="flex shrink-0 items-center gap-1">

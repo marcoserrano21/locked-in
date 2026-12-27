@@ -65,7 +65,7 @@ export function renderMiles(state, ui = {}) {
       <header class="page-header">
         <p class="eyebrow">${escapeHtml(eyebrow)}</p>
         <h1 class="display">${escapeHtml(title)}</h1>
-        <p class="mt-2 text-sm" style="color:var(--mute)">
+        <p class="mt-2 text-sm" style="color:var(--header-soft)">
           ${escapeHtml(subtitle)}
         </p>
       </header>

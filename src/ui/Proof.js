@@ -277,7 +277,7 @@ export function renderProof(state, ui) {
       <header class="page-header">
         <p class="eyebrow">${isSample ? "Numbers only · Sample" : "Numbers only"}</p>
         <h1 class="display">Proof</h1>
-        <p class="serif-accent mt-2 text-xl" style="color:var(--mute)">Momentum you can audit.</p>
+        <p class="serif-accent mt-2 text-xl" style="color:var(--header-soft)">Momentum you can audit.</p>
       </header>
 
       ${
