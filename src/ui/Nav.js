@@ -1,4 +1,4 @@
-import { icon } from "./dom.js";
+import { escapeHtml, icon } from "./dom.js";
 
 const TABS = [
   { id: "today", label: "Today", icon: "today" },
@@ -34,9 +34,15 @@ export function tabLabelFor(tabId, state) {
 
 export function renderNav(activeTab, state) {
   const tabs = visibleTabs(state);
+  const isSample = state?.preset === "marco";
+  const displayName = String(state?.settings?.displayName || "").trim();
   return `
     <nav class="nav-shell" role="tablist" aria-label="Primary">
-      <div class="flex gap-0.5">
+      <div class="nav-brand">
+        <p class="display text-2xl leading-none">Locked-In</p>
+        <p class="nav-brand-sub">${isSample ? "Sample track" : escapeHtml(displayName || "Local track")}</p>
+      </div>
+      <div class="nav-list flex gap-0.5">
         ${tabs
           .map(
             (t) => `

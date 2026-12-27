@@ -46,6 +46,7 @@ import {
   needsWelcome,
   completeWelcome,
   finishOnboarding,
+  quickStartStarterDay,
   loadMarcoDemo,
   startWorkout,
   addExerciseToSession,
@@ -85,10 +86,14 @@ import {
   restoreOutreach,
 } from "./store.js";
 import { summarizeBackupImport } from "./storage.js";
-import { startChallenge, challengeDayNumber, isChallengeUnlocked } from "./challenge.js";
-import { blocksFor, uid } from "./schedule.js";
-import { todayKey, yesterdayKey, nowMinutes, formatDisplayDate, snapTimeInputValue } from "./dates.js";
-import { resolveBlocksForDate, findNextCoreBlock } from "./work.js";
+import { challengeProgress, startChallenge, challengeDayNumber, isChallengeUnlocked } from "./challenge.js";
+import { blocksFor, uid, DAY_NAMES, dayType } from "./schedule.js";
+import { todayKey, yesterdayKey, nowMinutes, formatDisplayDate, snapTimeInputValue, dateKey, addDays, parseDateKey } from "./dates.js";
+import { resolveBlocksForDate, findNextCoreBlock, sortBlocksChronological } from "./work.js";
+import { formatTimeShort } from "./ui/plan/ScheduleTimeline.js";
+import { escapeHtml } from "./ui/dom.js";
+import { hashForTab, resolveHashRoute, buildHashUrl } from "./router.js";
+import { renderPrivacyModal } from "./ui/Privacy.js";
 import { renderDateCal, formatDateFieldDisplay } from "./ui/DatePicker.js";
 import {
   activeSessionForDate,
@@ -127,7 +132,7 @@ import {
 } from "./ui/Fitness.js";
 import { renderWorkoutBuilderModal } from "./ui/fitness/WorkoutBuilderModal.js";
 import { renderFitnessPrefsModal } from "./ui/fitness/FitnessPrefsModal.js";
-import { renderWelcomeModal } from "./ui/Welcome.js";
+import { renderStrangerEntry, renderWelcomeModal } from "./ui/Welcome.js";
 import { renderTipsModal } from "./ui/Tips.js";
 import {
   renderBlockEditorModal,
@@ -312,6 +317,133 @@ function ensureTipsModal() {
   // Tips open only via explicit user action (open-tips).
 }
 
+function renderDesktopAside(curState, curUi) {
+  if (!curState) return "";
+  const isSample = curState.preset === "marco";
+  const prog = challengeProgress(curState.challenge);
+  const streak = computeStreak(curState);
+  const realToday = todayKey();
+  const completion = completionForDate(curState, realToday);
+  const pct = completion.coreCount ? Math.round((completion.doneCore / completion.coreCount) * 100) : 0;
+  const runValue = !prog.started && prog.status === "upcoming"
+    ? `Starts in ${prog.daysUntilStart}d`
+    : prog.status === "completed"
+      ? `Done ${prog.lengthDays}/${prog.lengthDays}`
+      : `Day ${prog.dayNumber}/${prog.lengthDays}`;
+
+  const lastBackup = curState.settings?.lastBackupAt
+    ? formatDisplayDate(curState.settings.lastBackupAt.slice(0, 10))
+    : "never";
+
+  let contextCard = "";
+  if (curUi.tab === "today") {
+    const buildDays = Array.isArray(curState.settings?.buildDays)
+      ? curState.settings.buildDays
+      : [0, 1, 2];
+    const buildLabels = DAY_NAMES.filter((_, idx) => buildDays.includes(idx));
+    const maintLabels = DAY_NAMES.filter((_, idx) => !buildDays.includes(idx));
+    const tomorrow = dateKey(addDays(parseDateKey(realToday), 1));
+    const tomDow = new Date(`${tomorrow}T12:00:00`).getDay();
+    const tomType = dayType(tomDow, curState) === "foundation" ? "Build day" : "Maintenance";
+    const tomFirst = sortBlocksChronological(resolveBlocksForDate(curState, tomorrow))[0];
+    const tomFirstLabel = tomFirst?.time ? `first block ${formatTimeShort(tomFirst.time)}` : "no blocks yet";
+    contextCard = `
+      <section class="panel-quiet space-y-2">
+        <p class="eyebrow mb-0">Week rhythm</p>
+        <p class="text-sm" style="color:var(--text-soft)"><strong>Build:</strong> ${escapeHtml(buildLabels.length ? buildLabels.join(", ") : "none")}</p>
+        <p class="text-sm" style="color:var(--text-soft)"><strong>Maintain:</strong> ${escapeHtml(maintLabels.length ? maintLabels.join(", ") : "none")}</p>
+        <p class="help-text pt-1">Tomorrow (${escapeHtml(DAY_NAMES[tomDow])}): ${escapeHtml(tomType)} · ${escapeHtml(tomFirstLabel)}</p>
+      </section>`;
+  } else {
+    const blocks = resolveBlocksForDate(curState, realToday);
+    const doneLookup = curState.completions?.[realToday] || {};
+    const { focus } = findNextCoreBlock(blocks, doneLookup, nowMinutes());
+    const pulseLine = completion.complete
+      ? "Day sealed. All core blocks done."
+      : focus
+        ? `Next: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}`
+        : blocks.length
+          ? `${completion.doneCore}/${completion.coreCount} core done`
+          : "No blocks scheduled today.";
+    contextCard = `
+      <section class="panel-quiet space-y-2">
+        <p class="eyebrow mb-0">Today's pulse</p>
+        <p class="text-sm font-semibold" style="color:var(--text)">${escapeHtml(pulseLine)}</p>
+        <p class="help-text">${completion.doneCore}/${completion.coreCount} core complete</p>
+      </section>`;
+  }
+
+  return `
+    <section class="panel space-y-3">
+      <p class="eyebrow mb-0">${isSample ? "Run status · Sample" : "Run status"}</p>
+      <p class="display text-3xl" style="color:var(--build)">${escapeHtml(runValue)}</p>
+      <div class="desktop-rail-metrics">
+        <div>
+          <p class="help-text">Streak</p>
+          <p class="display text-2xl">${streak}</p>
+        </div>
+        <div>
+          <p class="help-text">Core today</p>
+          <p class="display text-2xl">${completion.doneCore}/${completion.coreCount}</p>
+        </div>
+      </div>
+      <div class="day-rail"><div class="day-rail-fill" style="width:${pct}%"></div></div>
+    </section>
+    ${contextCard}
+    <section class="panel-quiet space-y-1.5">
+      <p class="eyebrow mb-0">On this device</p>
+      <p class="text-sm" style="color:var(--text-soft)">Local-first storage · No account</p>
+      <p class="help-text">Last export: ${escapeHtml(lastBackup)}</p>
+      <p class="help-text">Manage exports in Profile -&gt; Data.</p>
+    </section>`;
+}
+
+function syncHashForCurrentTab({ replace = false } = {}) {
+  if (typeof window === "undefined" || needsWelcome) return;
+  const nextHash = hashForTab(ui.tab, state);
+  if (window.location.hash === nextHash) return;
+  const url = buildHashUrl(window.location, nextHash);
+  try {
+    if (replace) window.history.replaceState(null, "", url);
+    else window.history.pushState(null, "", url);
+  } catch {
+    /* ignore */
+  }
+}
+
+function applyHashRoute(rawHash, { replaceInvalid = false } = {}) {
+  if (typeof window === "undefined") return;
+  const key = String(rawHash || "").replace(/^#/, "").trim().toLowerCase();
+  if (key === "privacy") {
+    setUi({ modal: "privacy" });
+    return;
+  }
+  if (needsWelcome) return;
+  const route = resolveHashRoute(rawHash, state);
+  const patch = { tab: route.tab };
+  if (route.todayMode) patch.todayMode = route.todayMode;
+  if (route.hustleView) patch.hustleView = route.hustleView;
+  if (route.fitnessTab) patch.fitnessTab = route.fitnessTab;
+  if (route.launchFitnessShortcut) {
+    const settings = state.fitnessSettings || defaultFitnessSettings();
+    patch.modal = settings.prefsCaptured ? "workout-builder" : "fitness-prefs";
+    patch.fitnessPrefsStep = 1;
+    patch.fitnessPrefsMode = "build";
+    patch.selectedMuscleGroups = [];
+    patch.workoutBuilderPreset = "custom";
+  } else if (route.openPrivacy) {
+    patch.modal = "privacy";
+  }
+  setUi(patch);
+  if (!route.valid && replaceInvalid) {
+    try {
+      window.history.replaceState(null, "", buildHashUrl(window.location, route.canonicalHash));
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 function render() {
   if (fitnessPointerDragging) return;
   if (!state) {
@@ -319,11 +451,42 @@ function render() {
     return;
   }
   try {
+  const storageAlertHtml = renderStorageAlertBanner(getStorageAlert());
+  const toast = renderToast(ui.toast);
+
+  if (needsWelcome) {
+    document.title = "Locked-In";
+    const entryModal =
+      ui.modal === "privacy"
+        ? renderPrivacyModal({ fromEntry: true })
+        : ui.welcomeStage === "onboarding"
+          ? renderWelcomeModal(ui, state)
+          : "";
+    const focusSnap = captureFocus();
+    const modalJustOpened = ui.modal !== lastTrappedModal;
+    app.innerHTML = `
+      <div class="app-entry-frame">
+        ${storageAlertHtml}
+        ${renderStrangerEntry(ui, state)}
+      </div>
+      ${entryModal}
+      <div class="toast-lane" data-region="toast-lane">${toast}</div>
+    `;
+    restoreFocus(focusSnap);
+    trapModalFocus({
+      focusFirst: modalJustOpened && Boolean(entryModal) && ui.modal !== "add-exercise",
+    });
+    lastTrappedModal = entryModal ? ui.modal || null : null;
+    requestAnimationFrame(() => dismissSplash());
+    return;
+  }
+
   const needsCommit =
     !state.challenge?.startDate &&
     ui.modal !== "welcome" &&
     !needsWelcome &&
     ui.modal !== "tips" &&
+    ui.modal !== "privacy" &&
     !state.settings?.onboardingCompleted;
 
   if (
@@ -336,6 +499,8 @@ function render() {
   ) {
     preferTodayPatch = false;
     if (patchTodayTrack(app, state, ui, { canInstall: canInstallPwa })) {
+      const desktopRail = app.querySelector('[data-region="desktop-rail"]');
+      if (desktopRail) desktopRail.innerHTML = renderDesktopAside(state, ui);
       patchToastInPlace();
       scheduleNextBlockReminder(state, ui.selectedDate || todayKey());
       return;
@@ -411,6 +576,7 @@ function render() {
   else if (ui.modal === "reset-confirm") modal = renderResetConfirmModal(state);
   else if (ui.modal === "restart-onboarding") modal = renderRestartOnboardingModal(state);
   else if (ui.modal === "welcome") modal = renderWelcomeModal(ui, state);
+  else if (ui.modal === "privacy") modal = renderPrivacyModal();
   else if (ui.modal === "tips") modal = renderTipsModal(state, ui);
   else if (ui.modal === "add-exercise") modal = renderAddExerciseModal(ui, state.fitnessSettings);
   else if (ui.modal === "fitness-prefs" || ui.modal === "workout-setup")
@@ -421,15 +587,13 @@ function render() {
   else if (ui.modal === "hustle-editor") modal = renderHustleEditorModal(state, ui);
   else if (ui.modal === "shift-sheet") modal = renderShiftSheet(ui, state);
 
-  const storageAlertHtml = renderStorageAlertBanner(getStorageAlert());
   const celebrate = ui.celebrate
     ? ui.celebrate.type === "fitness"
       ? renderFitnessCelebrate(ui.celebrate, ui)
       : renderCelebrate(ui.celebrate, state)
     : "";
-  const toast = renderToast(ui.toast);
 
-  const scrollModals = new Set(["workout-setup", "fitness-prefs", "workout-builder", "add-exercise"]);
+  const scrollModals = new Set(["workout-setup", "fitness-prefs", "workout-builder", "add-exercise", "privacy"]);
   let savedModalScroll = null;
   if (scrollModals.has(ui.modal)) {
     const scroller = app.querySelector(".modal-scroll-inner");
@@ -440,11 +604,16 @@ function render() {
   const modalJustOpened = ui.modal !== lastTrappedModal;
 
   app.innerHTML = `
-    <div class="screen-fade ${tabChanged ? "is-entering" : ""}" data-app-body>
-    ${storageAlertHtml}
-    ${body}
+    <div class="app-shell">
+      ${needsCommit ? "" : renderNav(ui.tab, state)}
+      <main class="app-main">
+        <div class="screen-fade ${tabChanged ? "is-entering" : ""}" data-app-body>
+          ${storageAlertHtml}
+          ${body}
+        </div>
+      </main>
+      ${needsCommit ? "" : `<aside class="desktop-rail" data-region="desktop-rail" aria-label="Track context">${renderDesktopAside(state, ui)}</aside>`}
     </div>
-    ${needsCommit ? "" : renderNav(ui.tab, state)}
     ${modal}
     ${celebrate}
     <div class="toast-lane" data-region="toast-lane">${toast}</div>
@@ -911,7 +1080,11 @@ app.addEventListener("click", (event) => {
   if (!t.closest(".date-field")) closeAllDateFields();
 
   if (action === "close-modal") {
+    const wasPrivacy = ui.modal === "privacy";
     clearModalState();
+    if (wasPrivacy && !needsWelcome && window.location.hash === "#privacy") {
+      syncHashForCurrentTab({ replace: true });
+    }
     return;
   }
 
@@ -984,6 +1157,12 @@ app.addEventListener("click", (event) => {
       setUi({ tab: "today", todayMode: "edit" });
     } else {
       setUi({ tab: t.dataset.tab });
+    }
+    syncHashForCurrentTab();
+    try {
+      window.scrollTo(0, 0);
+    } catch {
+      /* ignore */
     }
     return;
   }
@@ -1727,7 +1906,38 @@ app.addEventListener("click", (event) => {
 
   if (action === "welcome-demo") {
     loadMarcoDemo();
+    syncHashForCurrentTab({ replace: true });
     showToast("Sample day loaded");
+    return;
+  }
+
+  if (action === "welcome-just-start") {
+    quickStartStarterDay();
+    syncHashForCurrentTab({ replace: true });
+    showToast("Starter day ready. Tap Check on your first block.");
+    return;
+  }
+
+  if (action === "welcome-start-setup") {
+    setUi({
+      welcomeStage: "onboarding",
+      modal: "welcome",
+      welcomeStep: 1,
+      welcomeEquipment:
+        Array.isArray(ui.welcomeEquipment) && ui.welcomeEquipment.length
+          ? ui.welcomeEquipment
+          : defaultFitnessSettings().equipmentAvailable,
+    });
+    return;
+  }
+
+  if (action === "welcome-back-entry") {
+    setUi({ welcomeStage: "entry", modal: null });
+    return;
+  }
+
+  if (action === "open-privacy") {
+    setUi({ modal: "privacy" });
     return;
   }
 
@@ -1742,7 +1952,61 @@ app.addEventListener("click", (event) => {
   if (action === "welcome-focus-pick") {
     const focus = t.value || t.dataset.focus || null;
     if (!focus) return;
-    setUi({ welcomeFocus: focus });
+    const nameInput = document.getElementById("welcome-name");
+    const nextName = nameInput ? String(nameInput.value || "").slice(0, 24) : ui.welcomeName;
+    setUi({ welcomeFocus: focus, welcomeName: nextName });
+    return;
+  }
+
+  if (action === "welcome-block-preset-tile") {
+    setUi({ setupBlockPreset: t.dataset.preset || "morning" });
+    return;
+  }
+
+  if (action === "welcome-app-mode") {
+    setUi({ welcomeAppMode: t.dataset.mode === "full" ? "full" : "simple" });
+    return;
+  }
+
+  if (action === "welcome-skip-step") {
+    const nextStep = t.dataset.step;
+    if (nextStep === "2") {
+      const nameInput = document.getElementById("welcome-name");
+      const nextName = nameInput ? String(nameInput.value || "").slice(0, 24) : ui.welcomeName;
+      setUi({
+        welcomeName: nextName,
+        welcomeFocus: ui.welcomeFocus || "both",
+        welcomeStep: 2,
+      });
+      return;
+    }
+    if (nextStep === "3") {
+      const curDays = Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length
+        ? ui.setupBuildDays
+        : [0, 1, 2];
+      setUi({ setupBuildDays: curDays, welcomeStep: 3 });
+      return;
+    }
+    if (nextStep === "finish") {
+      const focus = ui.welcomeFocus || state.settings?.welcomeFocus || "both";
+      const eq =
+        Array.isArray(ui.welcomeEquipment) && ui.welcomeEquipment.length
+          ? ui.welcomeEquipment
+          : defaultFitnessSettings().equipmentAvailable;
+      finishOnboarding({
+        displayName: ui.welcomeName || "",
+        focus,
+        appMode: ui.welcomeAppMode || "simple",
+        buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : [0, 1, 2],
+        blockPreset: ui.setupBlockPreset || "morning",
+        challengeLength: ui.welcomeChallengeLength || 30,
+        equipmentAvailable: eq,
+      });
+      syncHashForCurrentTab({ replace: true });
+      const first = String(ui.welcomeName || "").trim().split(/\s+/)[0] || "";
+      showToast(first ? `Welcome, ${first}` : "Track ready");
+      return;
+    }
     return;
   }
 
@@ -1811,9 +2075,9 @@ app.addEventListener("click", (event) => {
 
   if (action === "welcome-toggle-build-day") {
     const day = Number(t.dataset.day);
-    const current = ui.setupBuildDays || [0, 1, 2];
+    const current = Array.isArray(ui.setupBuildDays) ? ui.setupBuildDays : [0, 1, 2];
     const next = current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort();
-    setUi({ setupBuildDays: next.length ? next : [day] });
+    setUi({ setupBuildDays: next });
     return;
   }
 
@@ -1838,30 +2102,35 @@ app.addEventListener("click", (event) => {
 
   if (action === "welcome-finish") {
     const focus = ui.welcomeFocus || state.settings?.welcomeFocus || "both";
+    const eq = Array.isArray(ui.welcomeEquipment) ? ui.welcomeEquipment : defaultFitnessSettings().equipmentAvailable;
+    if (!eq.length) {
+      showToast("Pick at least one equipment option");
+      return;
+    }
     finishOnboarding({
-      displayName: ui.welcomeName || state.settings?.displayName,
+      displayName: ui.welcomeName || "",
       focus,
       appMode: ui.welcomeAppMode || state.settings?.appMode || "simple",
-      buildDays: ui.setupBuildDays || [0, 1, 2],
+      buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : [0, 1, 2],
       blockPreset: ui.setupBlockPreset || "morning",
       challengeLength: ui.welcomeChallengeLength || state.settings?.challengeLength || 30,
+      equipmentAvailable: eq,
     });
     if (focus === "fitness" || focus === "both") {
       const defaults = defaultFitnessSettings();
       patchFitnessSettings({
-        goal: ui.welcomeFitnessGoal || defaults.goal,
+        goal: ui.welcomeFitnessGoal || defaults.goal || "build_muscle",
         splitType: ui.welcomeFitnessStyle || defaults.splitType,
         experienceLevel: ui.welcomeFitnessLevel || defaults.experienceLevel,
-        equipmentAvailable:
-          Array.isArray(ui.welcomeEquipment) && ui.welcomeEquipment.length
-            ? ui.welcomeEquipment
-            : defaults.equipmentAvailable,
-        trainWhy: Array.isArray(ui.welcomeTrainWhy) ? ui.welcomeTrainWhy.slice(0, 3) : defaults.trainWhy,
+        equipmentAvailable: [...eq],
+        trainWhy: Array.isArray(ui.welcomeTrainWhy) && ui.welcomeTrainWhy.length ? ui.welcomeTrainWhy.slice(0, 3) : ["structure"],
         prefsCaptured: true,
         restSeconds: restSecondsForGoal(ui.welcomeFitnessGoal || defaults.goal || "build_muscle"),
       });
     }
-    showToast(`Welcome, ${String(ui.welcomeName || "friend").split(" ")[0]}`);
+    syncHashForCurrentTab({ replace: true });
+    const first = String(ui.welcomeName || "").trim().split(/\s+/)[0] || "";
+    showToast(first ? `Welcome, ${first}` : "Track ready");
     return;
   }
 
@@ -2105,6 +2374,7 @@ app.addEventListener("click", (event) => {
     const tabs = visibleTabs(state);
     if (!tabs.some((tab) => tab.id === ui.tab)) {
       setUi({ tab: "today" });
+      syncHashForCurrentTab({ replace: true });
     }
     showToast(t.dataset.mode === "full" ? "Full app unlocked" : "Simple mode on");
     return;
@@ -2762,12 +3032,7 @@ app.addEventListener("input", (event) => {
     if (counter) counter.textContent = `${String(el.value || "").length}/${el.maxLength}`;
   }
   if (el?.dataset?.action === "welcome-name-input") {
-    const form = el.closest("form");
-    const ok = String(el.value || "").trim().length > 0;
-    const btn = form?.querySelector('button[type="submit"]');
-    const hint = form?.querySelector("[data-missing-hint]");
-    if (btn) btn.disabled = !ok;
-    if (hint) hint.hidden = ok;
+    ui.welcomeName = String(el.value || "").slice(0, 24);
     return;
   }
   const uberForm = el?.closest?.('form[data-action="save-uber"]');
@@ -3491,7 +3756,7 @@ setUi({
   theme: state?.settings?.theme || getStoredTheme(),
   hustleView: "fitness",
   fitnessTab: "today",
-  ...(needsWelcome ? { modal: "welcome", welcomeStep: 1 } : {}),
+  ...(needsWelcome ? { welcomeStage: "entry", modal: null, welcomeStep: 1 } : {}),
 });
 subscribe(render);
 render();
@@ -3546,26 +3811,26 @@ window.addEventListener("resize", syncKeyboardInset);
 })();
 
 (function applyLaunchHash() {
-  const hash = (location.hash || "").replace(/^#/, "");
-  if (!hash || needsWelcome) return;
-  if (hash === "fitness") {
-    const settings = state.fitnessSettings || defaultFitnessSettings();
-    setUi({
-      tab: "freelance",
-      hustleView: "fitness",
-      fitnessTab: "today",
-      modal: settings.prefsCaptured ? "workout-builder" : "fitness-prefs",
-      fitnessPrefsStep: 1,
-      fitnessPrefsMode: "build",
-      selectedMuscleGroups: [],
-      workoutBuilderPreset: "custom",
-    });
-  } else if (hash === "today") {
-    setUi({ tab: "today", todayMode: "track" });
-  } else if (hash === "share") {
-    setUi({ tab: "today", todayMode: "track" });
+  const rawHash = location.hash || "";
+  if (rawHash.replace(/^#/, "").trim().toLowerCase() === "privacy") {
+    setUi({ modal: "privacy" });
+    return;
   }
+  if (needsWelcome) return;
+  if (!rawHash) {
+    syncHashForCurrentTab({ replace: true });
+    return;
+  }
+  applyHashRoute(rawHash, { replaceInvalid: true });
 })();
+
+window.addEventListener("hashchange", () => {
+  applyHashRoute(location.hash, { replaceInvalid: true });
+});
+
+window.addEventListener("popstate", () => {
+  applyHashRoute(location.hash, { replaceInvalid: true });
+});
 
 /** Accessible arrow-key navigation for role=tablist segments. */
 app.addEventListener("keydown", (event) => {

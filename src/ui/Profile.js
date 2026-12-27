@@ -284,6 +284,12 @@ export function renderProfile(state, ui = {}, profiles = []) {
         </div>
       </section>
 
+      <section class="panel space-y-2">
+        <p class="eyebrow mb-0">Privacy</p>
+        <p class="help-text">Local-first storage on this device. Vercel Analytics pageviews only. No account.</p>
+        <button type="button" class="btn w-full" data-action="open-privacy">Privacy &amp; local data</button>
+      </section>
+
       <details class="panel space-y-2">
         <summary class="cursor-pointer text-sm font-semibold">Data</summary>
         <div class="mt-3 space-y-3">
