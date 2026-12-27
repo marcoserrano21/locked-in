@@ -183,6 +183,45 @@ let deferredInstallPrompt = null;
 let canInstallPwa = false;
 let lastTab = null;
 let splashDismissed = false;
+let modalOpener = null;
+let lastInteractionTrigger = null;
+
+function shouldInjectAnalytics(loc = typeof window !== "undefined" ? window.location : null) {
+  if (!loc) return false;
+  const protocol = String(loc.protocol || "").toLowerCase();
+  if (protocol !== "https:" && protocol !== "http:") return false;
+  const host = String(loc.hostname || "").toLowerCase();
+  if (!host) return false;
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host === "[::1]" ||
+    host === "0.0.0.0" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function syncThemeAndTextSize(curState = state, { force = false } = {}) {
+  if (!curState) return;
+  const theme = ["dark", "light", "high"].includes(curState?.settings?.theme)
+    ? curState.settings.theme
+    : "dark";
+  const textSize = curState?.settings?.textSize || "default";
+  const domTheme = document.documentElement.getAttribute("data-theme");
+  const storedTheme = getStoredTheme();
+  if (force || domTheme !== theme || storedTheme !== theme) {
+    applyTheme(theme, { force: true });
+  }
+  const domSize = document.documentElement.getAttribute("data-text-size") || "default";
+  if (force || domSize !== textSize) {
+    applyTextSize(textSize, { force: true });
+  }
+}
 
 function currentTheme() {
   return state?.settings?.theme || getStoredTheme();
@@ -456,6 +495,7 @@ function render() {
     return;
   }
   try {
+  syncThemeAndTextSize(state);
   const storageAlertHtml = renderStorageAlertBanner(getStorageAlert());
   const toast = renderToast(ui.toast);
 
@@ -467,8 +507,15 @@ function render() {
         : ui.welcomeStage === "onboarding"
           ? renderWelcomeModal(ui, state)
           : "";
+    const activeModal = entryModal
+      ? ui.modal || (ui.welcomeStage === "onboarding" ? "welcome" : null)
+      : null;
     const focusSnap = captureFocus();
-    const modalJustOpened = ui.modal !== lastTrappedModal;
+    const modalJustOpened = Boolean(activeModal) && activeModal !== lastTrappedModal;
+    const modalJustClosed = Boolean(lastTrappedModal) && !activeModal;
+    if (!lastTrappedModal && activeModal) {
+      modalOpener = captureModalOpener();
+    }
     app.innerHTML = `
       <div class="app-entry-frame">
         ${storageAlertHtml}
@@ -478,10 +525,15 @@ function render() {
       <div class="toast-lane" data-region="toast-lane">${toast}</div>
     `;
     restoreFocus(focusSnap);
+    if (modalJustClosed) {
+      restoreModalOpenerFocus(modalOpener);
+      modalOpener = null;
+      lastInteractionTrigger = null;
+    }
     trapModalFocus({
-      focusFirst: modalJustOpened && Boolean(entryModal) && ui.modal !== "add-exercise",
+      focusFirst: modalJustOpened && Boolean(activeModal) && ui.modal !== "add-exercise",
     });
-    lastTrappedModal = entryModal ? ui.modal || null : null;
+    lastTrappedModal = activeModal;
     requestAnimationFrame(() => dismissSplash());
     return;
   }
@@ -605,8 +657,13 @@ function render() {
     if (scroller) savedModalScroll = scroller.scrollTop;
   }
 
+  const activeModal = modal ? ui.modal || (needsCommit ? "commit" : null) : null;
   const focusSnap = captureFocus();
-  const modalJustOpened = ui.modal !== lastTrappedModal;
+  const modalJustOpened = Boolean(activeModal) && activeModal !== lastTrappedModal;
+  const modalJustClosed = Boolean(lastTrappedModal) && !activeModal;
+  if (!lastTrappedModal && activeModal) {
+    modalOpener = captureModalOpener();
+  }
 
   app.innerHTML = `
     <div class="app-shell">
@@ -630,10 +687,15 @@ function render() {
   }
 
   restoreFocus(focusSnap);
+  if (modalJustClosed) {
+    restoreModalOpenerFocus(modalOpener);
+    modalOpener = null;
+    lastInteractionTrigger = null;
+  }
   trapModalFocus({
-    focusFirst: modalJustOpened && Boolean(ui.modal) && ui.modal !== "add-exercise",
+    focusFirst: modalJustOpened && Boolean(activeModal) && ui.modal !== "add-exercise",
   });
-  lastTrappedModal = ui.modal || null;
+  lastTrappedModal = activeModal;
 
   scheduleNextBlockReminder(state, ui.selectedDate || todayKey());
   ensureTipsModal();
@@ -894,6 +956,119 @@ let modalFocusHandler = null;
 let lastTrappedModal = null;
 let fitnessSearchTimer = null;
 
+function captureModalOpener() {
+  const active = document.activeElement;
+  let el = null;
+  if (
+    active &&
+    active !== document.body &&
+    app.contains(active) &&
+    !active.closest?.('[role="dialog"]')
+  ) {
+    el = active;
+  } else if (
+    lastInteractionTrigger &&
+    lastInteractionTrigger.isConnected &&
+    app.contains(lastInteractionTrigger) &&
+    !lastInteractionTrigger.closest?.('[role="dialog"]')
+  ) {
+    el = lastInteractionTrigger;
+  }
+  if (!el) return null;
+  const detailsPath = [];
+  let node = el.parentElement;
+  while (node && node !== app) {
+    if (node.tagName === "DETAILS") {
+      const summary = node.querySelector(":scope > summary");
+      const text = summary ? String(summary.textContent || "").trim() : "";
+      if (text) detailsPath.unshift(text);
+    }
+    node = node.parentElement;
+  }
+  return {
+    id: el.id || null,
+    action: el.dataset?.action || null,
+    dataset: { ...(el.dataset || {}) },
+    tag: el.tagName,
+    detailsPath,
+  };
+}
+
+function camelToKebab(str) {
+  return String(str || "").replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+}
+
+function restoreModalOpenerFocus(opener) {
+  if (!opener) return;
+  let matchedDetails = null;
+  let searchRoot = app;
+  for (const summaryText of opener.detailsPath || []) {
+    const detailsList = [...searchRoot.querySelectorAll("details")];
+    const match = detailsList.find((d) => {
+      const s = d.querySelector(":scope > summary");
+      return s && String(s.textContent || "").trim() === summaryText;
+    });
+    if (match) {
+      match.open = true;
+      matchedDetails = match;
+      searchRoot = match;
+    }
+  }
+
+  let target = null;
+  if (opener.id) {
+    target = app.querySelector(`#${CSS.escape(opener.id)}`);
+  }
+  if (!target && opener.action) {
+    let selector = `[data-action="${CSS.escape(opener.action)}"]`;
+    for (const [key, val] of Object.entries(opener.dataset || {})) {
+      if (key === "action" || val == null) continue;
+      selector += `[data-${CSS.escape(camelToKebab(key))}="${CSS.escape(String(val))}"]`;
+    }
+    target = app.querySelector(selector);
+    if (!target) {
+      target = app.querySelector(`[data-action="${CSS.escape(opener.action)}"]`);
+    }
+  }
+
+  if (target && !target.disabled && !target.closest("details:not([open])")) {
+    try {
+      target.focus({ preventScroll: true });
+      return;
+    } catch {
+      /* ignore */
+    }
+  }
+
+  if (matchedDetails) {
+    const summary = matchedDetails.querySelector(":scope > summary");
+    if (summary) {
+      try {
+        summary.focus({ preventScroll: true });
+        return;
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  const fallbackRoot = app.querySelector("main, .entry-shell") || app;
+  const fallback =
+    fallbackRoot.querySelector(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+    ) || fallbackRoot.querySelector("h1");
+  if (fallback) {
+    if (fallback.tagName === "H1" && !fallback.hasAttribute("tabindex")) {
+      fallback.setAttribute("tabindex", "-1");
+    }
+    try {
+      fallback.focus({ preventScroll: true });
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
 function captureFocus() {
   const el = document.activeElement;
   if (!el || el === document.body || !app.contains(el)) return null;
@@ -1030,6 +1205,10 @@ function trapModalFocus({ focusFirst = false } = {}) {
 }
 
 app.addEventListener("click", (event) => {
+  if (!lastTrappedModal) {
+    lastInteractionTrigger =
+      event.target?.closest?.("button, a, summary, input, [tabindex], [data-action]") || null;
+  }
   // Modals close only via Cancel / Back / close-modal — not empty backdrop taps.
   const t = event.target.closest("[data-action]");
   if (!t) {
@@ -1140,6 +1319,7 @@ app.addEventListener("click", (event) => {
     }
     try {
       importBackup(rawText);
+      syncThemeAndTextSize(state, { force: true });
       clearModalState();
       setUi({
         flash: { type: "ok", message: "Backup imported. Data restored on this device." },
@@ -1911,6 +2091,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "welcome-demo") {
     loadMarcoDemo();
+    syncThemeAndTextSize(state, { force: true });
     syncHashForCurrentTab({ replace: true });
     showToast("Sample day loaded");
     return;
@@ -2188,6 +2369,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "confirm-restart-onboarding") {
     restartFromOnboarding();
+    syncThemeAndTextSize(state, { force: true });
     showToast("Welcome back to square one");
     return;
   }
@@ -2464,6 +2646,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "confirm-reset") {
     resetApp();
+    syncThemeAndTextSize(state, { force: true });
     return;
   }
 
@@ -2513,8 +2696,12 @@ app.addEventListener("click", (event) => {
       confirmLabel: "Switch track",
       onConfirm: () => {
         switchProfile(id);
+        syncThemeAndTextSize(state, { force: true });
         if (prevId) {
-          offerUndo(`Switched to ${name}`, () => switchProfile(prevId));
+          offerUndo(`Switched to ${name}`, () => {
+            switchProfile(prevId);
+            syncThemeAndTextSize(state, { force: true });
+          });
         } else {
           showToast(`Switched to ${name}`);
         }
@@ -2529,6 +2716,7 @@ app.addEventListener("click", (event) => {
       showToast("Max 3 profiles on this device");
       return;
     }
+    syncThemeAndTextSize(state, { force: true });
     showToast(t.dataset.kind === "marco" ? "Sample profile added" : "Blank profile added");
     return;
   }
@@ -2592,10 +2780,12 @@ app.addEventListener("click", (event) => {
     const snapshot = getProfileSnapshot(id);
     const wasActive = listProfiles().find((p) => p.id === id)?.active;
     const ok = deleteProfile(id);
+    syncThemeAndTextSize(state, { force: true });
     clearModalState();
     if (ok && snapshot) {
       offerUndo(`Removed ${snapshot.settings?.displayName || "profile"}`, () => {
         restoreProfile(snapshot, Boolean(wasActive));
+        syncThemeAndTextSize(state, { force: true });
       });
     } else {
       showToast(ok ? "Profile removed" : "Could not remove profile");
@@ -3751,10 +3941,11 @@ app.addEventListener("submit", (event) => {
 });
 
 applyTheme(getStoredTheme(), { force: true });
-inject();
+if (shouldInjectAnalytics()) {
+  inject();
+}
 loadState();
-if (state?.settings?.theme) applyTheme(state.settings.theme, { force: true });
-applyTextSize(state?.settings?.textSize || "default", { force: true });
+syncThemeAndTextSize(state, { force: true });
 resetToTodayUi();
 setUi({
   tab: "today",
@@ -3837,22 +4028,34 @@ window.addEventListener("popstate", () => {
   applyHashRoute(location.hash, { replaceInvalid: true });
 });
 
+function handleEscapeKey(event) {
+  if (event.key !== "Escape" || event.defaultPrevented) return false;
+  const open = app.querySelector(".date-field.is-open");
+  if (open) {
+    event.preventDefault();
+    closeDateField(open);
+    open.querySelector(".date-field-trigger")?.focus();
+    return true;
+  }
+  if (ui.modal && ui.modal !== "welcome") {
+    event.preventDefault();
+    const wasPrivacy = ui.modal === "privacy";
+    clearModalState();
+    if (wasPrivacy && !needsWelcome && window.location.hash === "#privacy") {
+      syncHashForCurrentTab({ replace: true });
+    }
+    return true;
+  }
+  return false;
+}
+
+document.addEventListener("keydown", (event) => {
+  handleEscapeKey(event);
+});
+
 /** Accessible arrow-key navigation for role=tablist segments. */
 app.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    const open = app.querySelector(".date-field.is-open");
-    if (open) {
-      event.preventDefault();
-      closeDateField(open);
-      open.querySelector(".date-field-trigger")?.focus();
-      return;
-    }
-    if (ui.modal && ui.modal !== "welcome") {
-      event.preventDefault();
-      clearModalState();
-      return;
-    }
-  }
+  if (handleEscapeKey(event)) return;
 
   const dayBtn = event.target?.closest?.(".date-cal-day");
   if (dayBtn && app.contains(dayBtn)) {

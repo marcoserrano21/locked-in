@@ -82,10 +82,10 @@ function renderHustlePanel(state, ui) {
   const linkedin = settings.linkedinUrl || playbook.proofPrimary.links.linkedin;
 
   const tabBar = `
-    <div class="segment" role="tablist" aria-label="Hustle sections">
+    <div class="segment" role="group" aria-label="Hustle sections">
       ${HUSTLE_TABS.map(
         (t) =>
-          `<button type="button" class="segment-btn ${tab === t.id ? "is-active accent" : ""}" data-action="hustle-tab" data-tab="${t.id}" role="tab" aria-selected="${tab === t.id}">${t.label}</button>`
+          `<button type="button" class="segment-btn ${tab === t.id ? "is-active accent" : ""}" data-action="hustle-tab" data-tab="${t.id}" aria-pressed="${tab === t.id}">${t.label}</button>`
       ).join("")}
     </div>
   `;
@@ -123,7 +123,7 @@ function renderHustlePanel(state, ui) {
         <div class="rounded-2xl px-3 py-3" style="background:var(--bg-elev)">
           <div class="flex items-center justify-between gap-2 mb-2">
             <p class="text-sm font-semibold">${escapeHtml(w.label)}</p>
-            <button type="button" class="btn !min-h-10 !text-xs ${checks[w.id] ? "btn-primary" : ""}" data-action="toggle-hustle" data-id="${escapeHtml(w.id)}">${checks[w.id] ? "done" : "mark"}</button>
+            <button type="button" class="btn !min-h-11 !text-xs ${checks[w.id] ? "btn-primary" : ""}" data-action="toggle-hustle" data-id="${escapeHtml(w.id)}">${checks[w.id] ? "done" : "mark"}</button>
           </div>
           <ul class="space-y-1 text-sm" style="color:var(--text-soft)">
             ${w.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
@@ -148,7 +148,7 @@ function renderHustlePanel(state, ui) {
           <div class="rounded-2xl px-3 py-3" style="background:var(--bg-elev)">
             <div class="mb-2 flex items-center justify-between gap-2">
               <p class="text-xs font-semibold" style="color:var(--mute)">${escapeHtml(s.label)}</p>
-              <button type="button" class="icon-btn !h-10 !w-10 !min-h-10 !min-w-10" data-action="copy-script" data-script="${escapeHtml(s.key)}" aria-label="Copy ${escapeHtml(s.label)}">${icon("copy", "h-4 w-4")}</button>
+              <button type="button" class="icon-btn" data-action="copy-script" data-script="${escapeHtml(s.key)}" aria-label="Copy ${escapeHtml(s.label)}">${icon("copy", "h-4 w-4")}</button>
             </div>
             <p class="text-sm" style="color:var(--text-soft)">${escapeHtml(playbook.scripts[s.key])}</p>
           </div>`
@@ -252,10 +252,10 @@ export function renderFreelance(state, ui) {
 
   // Both views are always reachable.
   const viewToggle = `
-    <div class="segment mb-3" role="tablist" aria-label="Train views">
+    <div class="segment mb-3" role="group" aria-label="Train views">
       ${VIEW_TABS.map(
         (t) =>
-          `<button type="button" class="segment-btn ${view === t.id ? "is-active accent" : ""}" data-action="hustle-view" data-view="${t.id}" role="tab" aria-selected="${view === t.id}">${t.label}</button>`
+          `<button type="button" class="segment-btn ${view === t.id ? "is-active accent" : ""}" data-action="hustle-view" data-view="${t.id}" aria-pressed="${view === t.id}">${t.label}</button>`
       ).join("")}
     </div>
   `;

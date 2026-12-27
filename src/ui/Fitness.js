@@ -291,13 +291,13 @@ function renderPairGroup(group, session, settings, log, ui, fallbackId) {
     <section class="fitness-pair-group ${kindClass} ${collapsed ? "is-collapsed" : ""}" data-pair-group data-pair-id="${escapeHtml(group.pairId)}" data-pair-type="${escapeHtml(group.pairType)}" data-session="${escapeHtml(session.id)}">
       <div class="fitness-pair-head">
         <button type="button" class="fitness-pair-drag icon-btn shrink-0" data-long-press-drag-pair aria-label="Drag to reorder ${escapeHtml(label)}">${icon("grip", "h-4 w-4")}</button>
-        <button type="button" class="min-w-0 flex-1 text-left" data-action="toggle-fitness-pair" data-pair-id="${escapeHtml(group.pairId)}" aria-expanded="${!collapsed}">
+        <button type="button" class="min-w-0 flex-1 min-h-tap flex items-center text-left" data-action="toggle-fitness-pair" data-pair-id="${escapeHtml(group.pairId)}" aria-expanded="${!collapsed}">
           <p class="fitness-pair-label">${escapeHtml(label)}</p>
         </button>
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" class="icon-btn" data-action="toggle-fitness-pair" data-pair-id="${escapeHtml(group.pairId)}" aria-label="${collapsed ? "Expand" : "Collapse"} ${escapeHtml(label)}">${icon(collapsed ? "down" : "up", "h-4 w-4")}</button>
-          <button type="button" class="btn !min-h-9 !px-3 !text-xs" data-action="open-add-exercise" data-session="${escapeHtml(session.id)}" data-pair-id="${escapeHtml(group.pairId)}" data-pair-type="${escapeHtml(group.pairType)}">${icon("plus", "h-3.5 w-3.5")} Add</button>
-          <button type="button" class="btn !min-h-9 !px-3 !text-xs" data-action="dissolve-fitness-pair" data-session="${escapeHtml(session.id)}" data-pair-id="${escapeHtml(group.pairId)}">Ungroup</button>
+          <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="open-add-exercise" data-session="${escapeHtml(session.id)}" data-pair-id="${escapeHtml(group.pairId)}" data-pair-type="${escapeHtml(group.pairType)}">${icon("plus", "h-3.5 w-3.5")} Add</button>
+          <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="dissolve-fitness-pair" data-session="${escapeHtml(session.id)}" data-pair-id="${escapeHtml(group.pairId)}">Ungroup</button>
         </div>
       </div>
       ${
@@ -327,7 +327,7 @@ function renderWarmupStrip(session, ui, settings = null) {
   return `
     <section class="stretch-strip ${collapsed ? "is-collapsed" : ""}" aria-label="Warm-up">
       <div class="flex items-start justify-between gap-2">
-        <button type="button" class="min-w-0 flex-1 text-left" data-action="toggle-warmup-collapse" aria-expanded="${!collapsed}">
+        <button type="button" class="min-w-0 flex-1 min-h-tap text-left" data-action="toggle-warmup-collapse" aria-expanded="${!collapsed}">
           <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Warm-up</p>
           <p class="help-text mt-0.5">${
             collapsed
@@ -405,7 +405,7 @@ function renderTodayPanel(state, ui) {
     <section class="panel space-y-2">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
-          <p class="text-xs" style="color:var(--mute)">${formatDisplayDate(date)} · ${exercises.length} exercise${exercises.length === 1 ? "" : "s"} · ${escapeHtml(focusText)} focus</p>
+          <h2 class="text-xs font-normal" style="color:var(--mute)">${formatDisplayDate(date)} · ${exercises.length} exercise${exercises.length === 1 ? "" : "s"} · ${escapeHtml(focusText)} focus</h2>
           <p class="mt-1 text-xs" style="color:var(--text-soft)">Week ${weekCount} · Streak ${streak} · Vol ${formatVolume(vol)}</p>
         </div>
         <div class="relative shrink-0">
@@ -627,7 +627,7 @@ export function renderFitness(state, ui) {
       </div>
       ${
         showFitnessTour
-          ? `<button type="button" class="btn shrink-0 !min-h-10 !px-3 !text-xs" data-action="open-tips" data-track="fitness">${copy.fitness.quickTour}</button>`
+          ? `<button type="button" class="btn shrink-0 !min-h-11 !px-3 !text-xs" data-action="open-tips" data-track="fitness">${copy.fitness.quickTour}</button>`
           : ""
       }
     </div>
