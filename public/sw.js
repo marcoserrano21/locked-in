@@ -1,4 +1,4 @@
-const CACHE = "marco-locked-in-v9";
+const CACHE = "locked-in-v11";
 
 const PRECACHE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg"];
 

@@ -20,7 +20,33 @@
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
       rel="stylesheet"
     />
+    <script>
+      // Early theme bootstrap: paint the page canvas in the stored theme
+      // before the bundle/CSS load, so light theme never flashes or sticks
+      // on a fixed dark background.
+      (function () {
+        var theme = "dark";
+        try {
+          var guest = new URLSearchParams(location.search).get("guest");
+          var key = /^beta-(0[1-9]|10)$/.test(guest || "")
+            ? "marco-theme:guest:" + guest
+            : "marco-theme";
+          var stored = localStorage.getItem(key);
+          if (stored === "light" || stored === "dark" || stored === "high") theme = stored;
+        } catch (e) {}
+        var bg = theme === "light" ? "#F3F1EB" : theme === "high" ? "#000000" : "#0B0E14";
+        var root = document.documentElement;
+        root.setAttribute("data-theme", theme);
+        root.style.backgroundColor = bg;
+        root.style.colorScheme = theme === "light" ? "light" : "dark";
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", bg);
+      })();
+    </script>
     <style>
+      html, body, #app { background-color: #0b0e14; }
+      html[data-theme="light"], html[data-theme="light"] body, html[data-theme="light"] #app { background-color: #f3f1eb; }
+      html[data-theme="high"], html[data-theme="high"] body, html[data-theme="high"] #app { background-color: #000000; }
       #app-splash {
         position: fixed;
         inset: 0;
@@ -30,14 +56,17 @@
         align-items: center;
         justify-content: center;
         gap: 1rem;
-        background: #070a10;
-        color: #f2f5f8;
+        background: #0b0e14;
+        color: #edeff4;
         pointer-events: none;
         opacity: 1;
         transition: opacity 0.35s ease;
       }
+      html[data-theme="light"] #app-splash { background: #f3f1eb; color: #12151c; }
+      html[data-theme="high"] #app-splash { background: #000000; color: #ffffff; }
       #app-splash.is-leaving {
         opacity: 0;
+        visibility: hidden;
       }
       #app-splash .splash-mark {
         width: 72px;
@@ -69,7 +98,7 @@
       }
     </style>
   </head>
-  <body class="bg-ink text-mist font-body antialiased">
+  <body class="font-body antialiased">
     <div id="app-splash" aria-hidden="true">
       <img class="splash-mark" src="/icons/icon.svg" alt="" width="72" height="72" />
       <p class="splash-word">Locked-In</p>

@@ -1,4 +1,4 @@
-import exercisesSeed from "../content/exercises.seed.json";
+import exercisesSeed from "../content/exercises.seed.json" with { type: "json" };
 import { todayKey } from "./dates.js";
 import { uid } from "./schedule.js";
 
@@ -14,6 +14,9 @@ export const EQUIPMENT_OPTIONS = [
   { id: "band", label: "Band" },
   { id: "rings", label: "Rings" },
   { id: "parallettes", label: "Parallettes" },
+  { id: "pullup_bar", label: "Pull-up bar" },
+  { id: "ab_wheel", label: "Ab wheel" },
+  { id: "jump_rope", label: "Jump rope" },
   { id: "battle_rope", label: "Battle rope" },
 ];
 
@@ -90,7 +93,7 @@ export const SESSION_DURATIONS = [
 ];
 
 export const EXPERIENCE_LEVELS = [
-  { id: "beginner", label: "Beginner", detail: "Shorter end of session band" },
+  { id: "beginner", label: "Beginner", detail: "5-6 exercises default" },
   { id: "intermediate", label: "Intermediate", detail: "Mid session band" },
   { id: "expert", label: "Expert", detail: "Fuller end of session band" },
 ];
@@ -141,12 +144,73 @@ export function migrateTrainWhyIds(trainWhy = []) {
   return out;
 }
 
+export const PRIMARY_LOAD_GEAR = new Set([
+  "barbell",
+  "dumbbell",
+  "cable",
+  "machine",
+  "kettlebell",
+  "smith",
+  "band",
+  "rings",
+  "parallettes",
+  "pullup_bar",
+  "ab_wheel",
+  "jump_rope",
+  "battle_rope",
+]);
+
+export const REQUIRED_APPARATUS = new Set([
+  "machine",
+  "rings",
+  "parallettes",
+  "bench",
+  "pullup_bar",
+  "band",
+  "ab_wheel",
+  "jump_rope",
+]);
+
+/**
+ * Strict equipment match:
+ * - Bodyweight-only mode returns ONLY pure bodyweight exercises (no dumbbell/machine/bench/rings/parallettes/pullup_bar/band/ab_wheel/jump_rope).
+ * - Multi-equipment bodyweight moves that require apparatus need that apparatus selected (selecting just the apparatus also matches).
+ * - Non-bodyweight moves require at least one primary load gear item (bench alone won't match Barbell Bench Press).
+ */
+export function exerciseMatchesEquipment(exercise, available = []) {
+  const eq = (exercise?.equipment || []).map((e) => String(e).toLowerCase());
+  const avail = new Set((available || []).map((e) => String(e).toLowerCase()));
+  if (!avail.size) return false;
+  if (!eq.length) return true;
+  if (avail.size === 1 && avail.has("bodyweight")) {
+    return eq.every((e) => e === "bodyweight");
+  }
+  if (eq.includes("bodyweight")) {
+    const reqApparatus = eq.filter((e) => REQUIRED_APPARATUS.has(e));
+    if (reqApparatus.length) {
+      return reqApparatus.every((e) => avail.has(e));
+    }
+    return eq.some((e) => avail.has(e));
+  }
+  const primary = eq.filter((e) => PRIMARY_LOAD_GEAR.has(e));
+  if (primary.length) {
+    return primary.some((e) => avail.has(e));
+  }
+  return eq.some((e) => avail.has(e));
+}
+
+export function effectiveRestSeconds(exercise, set, settings = {}) {
+  const exRest = Number(exercise?.restSeconds);
+  if (Number.isFinite(exRest) && exRest > 0) return exRest;
+  const setRest = Number(set?.restSeconds);
+  if (Number.isFinite(setRest) && setRest > 0) return setRest;
+  const prefRest = Number(settings?.restSeconds);
+  if (Number.isFinite(prefRest) && prefRest > 0) return prefRest;
+  return restSecondsForGoal(settings?.goal || "build_muscle");
+}
+
 export function countExercisesForEquipment(equipmentAvailable = []) {
-  const available = new Set(equipmentAvailable || []);
-  return exercisesSeed.filter((ex) => {
-    const eq = ex.equipment || [];
-    return !eq.length || eq.some((e) => available.has(e));
-  }).length;
+  return exercisesSeed.filter((ex) => exerciseMatchesEquipment(ex, equipmentAvailable)).length;
 }
 
 export function trainWhyLine(trainWhy = []) {
@@ -548,8 +612,7 @@ export function filterExercises(query = "", muscleGroup = "all", opts = {}) {
     const exGroup = normalizeMuscleGroup(ex.muscleGroup);
     if (group !== "all" && exGroup !== group) return false;
     if (equipment && Array.isArray(equipment)) {
-      const eq = ex.equipment || [];
-      if (eq.length && !eq.some((e) => equipment.includes(e))) return false;
+      if (!exerciseMatchesEquipment(ex, equipment)) return false;
     }
     if (listFilter === "favorites" && !favorites.has(nameKey)) return false;
     if (listFilter === "recent" && !recent.includes(nameKey)) return false;
@@ -939,11 +1002,12 @@ export function isEachSideExercise(name = "", catalog = null) {
 }
 
 export const DYNAMIC_WARMUP = [
-  { id: "leg-swings", name: "Leg swings", seconds: 40 },
-  { id: "worlds-greatest", name: "World's greatest", seconds: 45 },
-  { id: "band-dislocates", name: "Band dislocates", seconds: 40 },
-  { id: "arm-circles", name: "Arm circles", seconds: 30 },
-  { id: "bodyweight-squats", name: "Bodyweight squats", seconds: 40 },
+  { id: "leg-swings", name: "Leg swings", seconds: 40, equipment: ["bodyweight"] },
+  { id: "worlds-greatest", name: "World's greatest", seconds: 45, equipment: ["bodyweight"] },
+  { id: "band-dislocates", name: "Band dislocates", seconds: 40, equipment: ["band"] },
+  { id: "arm-circles", name: "Arm circles", seconds: 30, equipment: ["bodyweight"] },
+  { id: "bodyweight-squats", name: "Bodyweight squats", seconds: 40, equipment: ["bodyweight"] },
+  { id: "inchworms", name: "Inchworms", seconds: 40, equipment: ["bodyweight"] },
 ];
 
 export const STATIC_COOLDOWN = [
@@ -958,17 +1022,29 @@ function sessionMuscleSet(session) {
   return new Set((session?.exercises || []).map((ex) => normalizeMuscleGroup(ex.muscleGroup)).filter(Boolean));
 }
 
-export function warmupMovesForSession(session) {
+export function warmupMovesForSession(session, equipment = null) {
+  const eqList = Array.isArray(equipment)
+    ? equipment
+    : Array.isArray(equipment?.equipmentAvailable)
+      ? equipment.equipmentAvailable
+      : Array.isArray(session?.equipmentAvailable)
+        ? session.equipmentAvailable
+        : null;
+  const pool = eqList
+    ? DYNAMIC_WARMUP.filter((m) =>
+        (m.equipment || ["bodyweight"]).every((req) => req === "bodyweight" || eqList.includes(req))
+      )
+    : DYNAMIC_WARMUP;
   const groups = sessionMuscleSet(session);
   const legs = groups.has("quads") || groups.has("hamstrings") || groups.has("glutes") || groups.has("calves");
   const upper = groups.has("chest") || groups.has("back") || groups.has("shoulders");
   if (legs && !upper) {
-    return DYNAMIC_WARMUP.filter((m) => m.id !== "band-dislocates").slice(0, 4);
+    return pool.filter((m) => m.id !== "band-dislocates").slice(0, 4);
   }
   if (upper && !legs) {
-    return DYNAMIC_WARMUP.filter((m) => m.id !== "leg-swings").slice(0, 4);
+    return pool.filter((m) => m.id !== "leg-swings").slice(0, 4);
   }
-  return DYNAMIC_WARMUP.slice(0, 5);
+  return pool.slice(0, 5);
 }
 
 export function cooldownMovesForSession(session) {

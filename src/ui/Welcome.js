@@ -19,8 +19,8 @@ const SETUP_TIPS = {
   morning: "Front-loads deep work when focus is sharp. Then it opens space to train.",
   afternoon: "Keeps mid-day execution clean. Still leaves room for a shutdown ritual.",
   evening: "Protects a builder window after the job. Nights still move the needle.",
-  simple: "Starts with Today, Train, and Profile. Proof appears after your first core check.",
-  full: "Same three tabs on day one. Proof unlocks after a core check. Money only if that module is on.",
+  simple: "4 tabs: Today, Train, Proof, and Profile. No clutter.",
+  full: "5 tabs: adds Money for tracking hours or earnings alongside your routine.",
 };
 
 function setupCard({ id, label, detail, name, checked, tipId, openTip, radioAction = "", alwaysTip = false }) {
@@ -64,8 +64,13 @@ export function renderWelcomeModal(ui, state) {
   const coachEquipment = Array.isArray(ui.welcomeEquipment)
     ? ui.welcomeEquipment
     : defaultFitnessSettings().equipmentAvailable;
-  const coachOk =
-    Boolean(coachGoal) && Boolean(coachStyle) && Boolean(coachLevel) && coachWhy.length > 0 && coachEquipment.length > 0;
+  const coachMissing = [];
+  if (!coachGoal) coachMissing.push("main outcome");
+  if (!coachStyle) coachMissing.push("training style");
+  if (!coachEquipment.length) coachMissing.push("equipment");
+  if (!coachLevel) coachMissing.push("experience");
+  if (!coachWhy.length) coachMissing.push("why now");
+  const coachOk = coachMissing.length === 0;
   const nameOk = name.trim().length > 0 && name.trim().length <= WELCOME_NAME_MAX;
   const focusOk = Boolean(focus);
   const buildDaysOk = buildDays.length > 0;
@@ -77,17 +82,21 @@ export function renderWelcomeModal(ui, state) {
     return `
       <div class="modal-backdrop modal-enter" data-stop>
         <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="Welcome">
-          <p class="eyebrow" style="color:var(--build)">Setup · 1 of 5</p>
+          <p class="eyebrow" style="color:var(--build)">Setup · Step 1</p>
           <h2 class="display text-4xl mt-1">${copy.welcome.step1Title}</h2>
           <p class="mt-2 help-text">${copy.welcome.step1Subtitle}</p>
           <form class="mt-5 space-y-3" data-action="welcome-name">
             <div>
-              <label class="mb-1.5 block text-sm font-semibold" style="color:var(--text-soft)" for="welcome-name">What should we call you?</label>
-              <input class="input input-welcome" id="welcome-name" name="displayName" required maxlength="${WELCOME_NAME_MAX}" placeholder="Your name" value="${escapeHtml(name)}" autocomplete="nickname" data-action="welcome-name-input" />
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <label class="block text-sm font-semibold" style="color:var(--text-soft)" for="welcome-name">What should we call you? <span class="field-req" aria-hidden="true">*</span></label>
+                <span class="field-counter" data-counter-for="welcome-name">${name.length}/${WELCOME_NAME_MAX}</span>
+              </div>
+              <input class="input" id="welcome-name" name="displayName" required maxlength="${WELCOME_NAME_MAX}" placeholder="e.g. Alex" value="${escapeHtml(name)}" autocomplete="nickname" data-action="welcome-name-input" />
             </div>
             ${primaryBtn("Continue", { disabled: !nameOk, type: "submit", className: "w-full" })}
+            <p class="form-missing-hint text-center" data-missing-hint ${nameOk ? "hidden" : ""}>Enter a name to continue.</p>
           </form>
-          <button type="button" class="text-link" data-action="welcome-demo">Try Marco demo instead</button>
+          <button type="button" class="text-link" data-action="welcome-demo">See a sample day</button>
         </div>
       </div>
     `;
@@ -97,7 +106,7 @@ export function renderWelcomeModal(ui, state) {
     return `
       <div class="modal-backdrop modal-enter" data-stop>
         <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="Choose focus">
-          <p class="eyebrow">Setup · 2 of 5</p>
+          <p class="eyebrow">Setup · ${focus ? `2 of ${finalStep}` : "Step 2"}</p>
           <h2 class="display text-4xl mt-1">${copy.welcome.step2Title}</h2>
           <p class="mt-2 help-text">${copy.welcome.step2Subtitle}</p>
           <form class="mt-5 space-y-3" data-action="welcome-focus">
@@ -125,6 +134,7 @@ export function renderWelcomeModal(ui, state) {
               <button type="button" class="btn flex-1" data-action="welcome-back" data-step="1">Back</button>
               ${primaryBtn("Continue", { disabled: !focusOk, type: "submit", className: "flex-1" })}
             </div>
+            <p class="form-missing-hint text-center" data-missing-hint ${focusOk ? "hidden" : ""}>Pick a starting lane to continue.</p>
           </form>
         </div>
       </div>
@@ -135,7 +145,7 @@ export function renderWelcomeModal(ui, state) {
     return `
       <div class="modal-backdrop modal-enter" data-stop>
         <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="Week shape">
-          <p class="eyebrow">Setup · 3 of 5</p>
+          <p class="eyebrow">Setup · 3 of ${finalStep}</p>
           <h2 class="display text-4xl mt-1">Shape your week</h2>
           <p class="mt-2 help-text">${copy.welcome.step3Subtitle}</p>
           <div class="mt-4 flex flex-wrap gap-2">
@@ -166,6 +176,7 @@ export function renderWelcomeModal(ui, state) {
             <button type="button" class="btn flex-1" data-action="welcome-back" data-step="2">Back</button>
             ${primaryBtn("Continue", { disabled: !buildDaysOk || !blockPresetOk, className: "flex-1", attrs: `data-action="welcome-next" data-step="${hasCoach ? 4 : appModeStep}"` })}
           </div>
+          ${!buildDaysOk ? `<p class="form-missing-hint text-center mt-2">Pick at least one build day to continue.</p>` : ""}
         </div>
       </div>
     `;
@@ -177,10 +188,10 @@ export function renderWelcomeModal(ui, state) {
         <div class="modal-sheet modal-scroll-body sheet-enter" role="dialog" aria-modal="true" aria-label="Coach setup">
           <p class="eyebrow shrink-0">Setup · 4 of ${finalStep}</p>
           <h2 class="display text-4xl mt-1 shrink-0">Coach your first plan</h2>
-          <p class="mt-2 help-text shrink-0">Modern hybrid setup. Pick a direction now; every path stays available later.</p>
+          <p class="mt-2 help-text shrink-0">Pick your starting defaults. Every option stays editable later.</p>
           <div class="modal-scroll-inner scroll-touch mt-5 space-y-6">
             <div>
-              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Main outcome</p>
+              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Main outcome <span class="field-req" aria-hidden="true">*</span></p>
               <div class="prefs-grid" role="group" aria-label="Main outcome">
                 ${FITNESS_GOALS.map(
                   (goal) => `<button type="button" class="prefs-tile ${coachGoal === goal.id ? "is-selected" : ""}" data-action="welcome-fitness-goal" data-goal="${goal.id}" aria-pressed="${coachGoal === goal.id}">${escapeHtml(goal.label)}</button>`
@@ -188,7 +199,7 @@ export function renderWelcomeModal(ui, state) {
               </div>
             </div>
             <div>
-              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Training style</p>
+              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Training style <span class="field-req" aria-hidden="true">*</span></p>
               <div class="segment flex-wrap" role="group" aria-label="Training style">
                 ${[
                   ["ppl", "PPL"],
@@ -204,7 +215,13 @@ export function renderWelcomeModal(ui, state) {
               <p class="mt-2 help-text">Strength, bodyweight, and conditioning can all coexist. This only changes the first recommendation.</p>
             </div>
             <div>
-              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Equipment</p>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Equipment <span class="field-req" aria-hidden="true">*</span></p>
+                <div class="flex gap-1.5">
+                  <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="welcome-equipment-preset" data-preset="bodyweight">Bodyweight only</button>
+                  <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="welcome-equipment-preset" data-preset="all">Full gym</button>
+                </div>
+              </div>
               <div class="flex flex-wrap gap-1.5" role="group" aria-label="Available equipment">
                 ${EQUIPMENT_OPTIONS.map((opt) => {
                   const on = coachEquipment.includes(opt.id);
@@ -213,7 +230,7 @@ export function renderWelcomeModal(ui, state) {
               </div>
             </div>
             <div>
-              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Experience</p>
+              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Experience <span class="field-req" aria-hidden="true">*</span></p>
               <div class="segment" role="group" aria-label="Experience">
                 ${EXPERIENCE_LEVELS.map(
                   (level) => `<button type="button" class="segment-btn ${coachLevel === level.id ? "is-active accent" : ""}" data-action="welcome-fitness-level" data-level="${level.id}" aria-pressed="${coachLevel === level.id}">${escapeHtml(level.label)}</button>`
@@ -221,7 +238,7 @@ export function renderWelcomeModal(ui, state) {
               </div>
             </div>
             <div>
-              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Why now?</p>
+              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Why now? <span class="field-req" aria-hidden="true">*</span></p>
               <div class="prefs-grid" role="group" aria-label="Why now">
                 ${WHY_YOU_TRAIN.map((why) => {
                   const on = coachWhy.includes(why.id);
@@ -232,9 +249,12 @@ export function renderWelcomeModal(ui, state) {
               <p class="mt-2 help-text">Pick up to 3. This tunes density, rest, and recommendations.</p>
             </div>
           </div>
-          <div class="flex gap-2 pt-4 shrink-0 border-t mt-4" style="border-color:var(--rail)">
-            <button type="button" class="btn flex-1" data-action="welcome-back" data-step="3">Back</button>
-            ${primaryBtn("Continue", { disabled: !coachOk, className: "flex-1", attrs: `data-action="welcome-next" data-step="${appModeStep}"` })}
+          <div class="pt-4 shrink-0 border-t mt-4 space-y-2" style="border-color:var(--rail)">
+            <div class="flex gap-2">
+              <button type="button" class="btn flex-1" data-action="welcome-back" data-step="3">Back</button>
+              ${primaryBtn("Continue", { disabled: !coachOk, className: "flex-1", attrs: `data-action="welcome-next" data-step="${appModeStep}"` })}
+            </div>
+            ${!coachOk ? `<p class="form-missing-hint text-center">Still needed: ${escapeHtml(coachMissing.join(", "))}.</p>` : ""}
           </div>
         </div>
       </div>
@@ -253,8 +273,8 @@ export function renderWelcomeModal(ui, state) {
             <input type="hidden" name="focus" value="${escapeHtml(focus || "")}" />
             <div class="space-y-2">
               ${[
-                { id: "simple", label: "Simple app", detail: "Fewer tabs. Unlock Proof after your first core check." },
-                { id: "full", label: "Complete app", detail: "Same three tabs to start. Proof unlocks after a core check. Money only if that module is on." },
+                { id: "simple", label: "Simple app", detail: "4 tabs: Today, Train, Proof, and Profile." },
+                { id: "full", label: "Full app", detail: "5 tabs: adds Money for tracking hours or earnings." },
               ]
                 .map((opt) =>
                   setupCard({
@@ -302,7 +322,8 @@ export function renderWelcomeModal(ui, state) {
             premium
               ? `
           <form class="challenge-custom-row" data-action="welcome-custom-challenge">
-            <input class="input" type="number" name="days" min="7" max="365" placeholder="${copy.challenge.customLabel}" value="${length > 90 || ![7, 14, 30, 90].includes(length) ? length : ""}" />
+            <label class="sr-only" for="welcome-custom-days">${escapeHtml(copy.challenge.customLabel)}</label>
+            <input class="input" id="welcome-custom-days" type="number" inputmode="numeric" name="days" min="7" max="365" placeholder="7-365 days" value="${length > 90 || ![7, 14, 30, 90].includes(length) ? length : ""}" />
             <button type="submit" class="btn shrink-0 !text-xs">${copy.challenge.customSave}</button>
           </form>`
               : ""

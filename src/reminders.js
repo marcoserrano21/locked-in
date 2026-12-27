@@ -44,7 +44,7 @@ export async function enableBlockReminders() {
 async function showNotification(title, body, tag) {
   const options = {
     body: String(body || "").slice(0, 120),
-    tag: tag || "marco-reminder",
+    tag: tag || "locked-in-reminder",
     renotify: true,
     data: { url: "./index.html#today" },
   };
@@ -68,7 +68,7 @@ async function showBlockNotification(block) {
   await showNotification(
     "Next block soon",
     String(block?.label || "Core block starting"),
-    "marco-block-reminder"
+    "locked-in-block-reminder"
   );
 }
 
@@ -97,7 +97,7 @@ function scheduleStreakAtRisk(state) {
         showNotification(
           "Streak at risk",
           "Core still open. Midnight does not care about your mood.",
-          "marco-streak-risk"
+          "locked-in-streak-risk"
         );
       }
     }, delay);
@@ -108,7 +108,7 @@ function scheduleStreakAtRisk(state) {
     showNotification(
       "Streak at risk",
       "Core still open. Midnight does not care about your mood.",
-      "marco-streak-risk"
+      "locked-in-streak-risk"
     );
   }
 }
@@ -132,7 +132,7 @@ function scheduleMondayFlow(state) {
     showNotification(
       "Monday money block",
       "Weekly Flow is still open. Research, post, send.",
-      "marco-monday-flow"
+      "locked-in-monday-flow"
     );
   };
 

@@ -1,14 +1,15 @@
 import { formatDisplayDate, weekDates, todayKey } from "./dates.js";
 import { completionForDate, computeStreak } from "./streaks.js";
-import { challengeDayNumber } from "./challenge.js";
+import { challengeProgress } from "./challenge.js";
 import { completedSessions, formatVolume, sessionVolume } from "./fitness.js";
 
 export function buildDayShareText(state, date = todayKey()) {
   const name = state.settings?.displayName || "Me";
   const c = completionForDate(state, date);
   const streak = computeStreak(state);
-  const dayNum = state.challenge ? challengeDayNumber(state.challenge) : 0;
-  const length = state.challenge?.lengthDays || 30;
+  const progress = challengeProgress(state.challenge);
+  const dayNum = progress.dayNumber;
+  const length = progress.lengthDays;
   const session = (state.fitnessLog || []).find((s) => s.date === date && s.completedAt);
   const unit = state.fitnessSettings?.preferredUnit || "lb";
   let workoutLine = "";
@@ -37,9 +38,11 @@ export function buildWeekShareText(state, weekOffset = 0) {
 export function buildMonthShareText(state) {
   const name = state.settings?.displayName || "Me";
   const streak = computeStreak(state);
+  const length = state.challenge?.lengthDays || state.settings?.challengeLength || 30;
+  const windowDays = Math.min(30, Math.max(7, length));
   let sealed = 0;
   let workouts = 0;
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < windowDays; i++) {
     const d = new Date();
     d.setDate(d.getDate() - i);
     const y = d.getFullYear();
@@ -51,9 +54,9 @@ export function buildMonthShareText(state) {
   workouts = completedSessions(state.fitnessLog || []).filter((s) => {
     const d = new Date(`${s.date}T12:00:00`);
     const diff = (Date.now() - d.getTime()) / 86400000;
-    return diff <= 30;
+    return diff <= windowDays;
   }).length;
-  return `Last 30 days: ${sealed} core days sealed · ${workouts} workouts.\nStreak: ${streak}.\nProof over vibes.\nvia Locked-In · ${name}`;
+  return `Last ${windowDays} days: ${sealed} core days sealed · ${workouts} workouts.\nStreak: ${streak}.\nProof over vibes.\nvia Locked-In · ${name}`;
 }
 
 export function buildFitnessShareText(state, date = todayKey(), extras = null) {
@@ -83,8 +86,10 @@ export function buildFitnessShareText(state, date = todayKey(), extras = null) {
 
 function cardCopy(state, scope, date) {
   const streak = computeStreak(state);
-  const dayNum = state.challenge ? challengeDayNumber(state.challenge) : 0;
-  const length = state.challenge?.lengthDays || 30;
+  const progress = challengeProgress(state.challenge);
+  const dayNum = progress.dayNumber;
+  const length = progress.lengthDays;
+  const windowDays = Math.min(30, Math.max(7, length));
   const name = state.settings?.displayName || "Locked-In";
 
   if (scope === "fitness") {
@@ -128,7 +133,7 @@ function cardCopy(state, scope, date) {
     return {
       brand: "LOCKED-IN",
       metric: `${streak}`,
-      line: "Day streak · last 30 days",
+      line: `Day streak · last ${windowDays} days`,
       coach: "Proof over vibes.",
       name,
       streak,

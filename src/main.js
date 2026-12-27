@@ -1,5 +1,6 @@
 import "./style.css";
 import { inject } from "@vercel/analytics";
+import { UNDO_TOAST_MS, createToastController } from "./undo-timer.js";
 import {
   loadState,
   subscribe,
@@ -62,6 +63,8 @@ import {
   completeWorkout,
   endWorkoutSession,
   deleteWorkout,
+  restoreWorkout,
+  setEquipmentAvailable,
   toggleEquipment,
   blockExercise,
   replaceExerciseInSession,
@@ -73,16 +76,26 @@ import {
   patchFitnessSettings,
   toggleTrainWhy,
   toggleSessionTimer,
+  getStorageAlert,
+  dismissStorageAlert,
+  getRecoveryData,
+  getProfileSnapshot,
+  restoreProfile,
+  restoreUberEntry,
+  restoreOutreach,
 } from "./store.js";
+import { summarizeBackupImport } from "./storage.js";
 import { startChallenge, challengeDayNumber, isChallengeUnlocked } from "./challenge.js";
 import { blocksFor, uid } from "./schedule.js";
-import { todayKey, snapTimeInputValue } from "./dates.js";
-import { resolveBlocksForDate } from "./work.js";
+import { todayKey, yesterdayKey, nowMinutes, formatDisplayDate, snapTimeInputValue } from "./dates.js";
+import { resolveBlocksForDate, findNextCoreBlock } from "./work.js";
 import { renderDateCal, formatDateFieldDisplay } from "./ui/DatePicker.js";
 import {
   activeSessionForDate,
   canCompleteWorkout,
   defaultFitnessSettings,
+  EQUIPMENT_OPTIONS,
+  effectiveRestSeconds,
   PPL_PRESETS,
   UL_PRESETS,
   CALISTHENICS_PRESETS,
@@ -98,7 +111,7 @@ import { completionForDate } from "./streaks.js";
 import { applyTheme, applyTextSize, cycleTheme, getStoredTheme } from "./theme.js";
 import { enableBlockReminders, scheduleNextBlockReminder } from "./reminders.js";
 import { hapticCheck, hapticSuccess, playRestChime } from "./haptics.js";
-import { renderNav, visibleTabs } from "./ui/Nav.js";
+import { renderNav, visibleTabs, tabLabelFor } from "./ui/Nav.js";
 import { renderToday, patchTodayTrack } from "./ui/Today.js";
 import { renderProof } from "./ui/Proof.js";
 import { renderMiles, renderUberEditorModal } from "./ui/Miles.js";
@@ -130,10 +143,11 @@ import {
   renderRestartOnboardingModal,
   renderProfileEditorModal,
   renderDeleteProfileModal,
+  renderImportPreviewModal,
 } from "./ui/Profile.js";
 import { renderCommitModal } from "./ui/Commit.js";
 import { renderCelebrate } from "./ui/Celebrate.js";
-import { renderToast } from "./ui/Install.js";
+import { renderToast, renderStorageAlertBanner, renderConfirmModal } from "./ui/Install.js";
 
 import { renderHustleEditorModal, makeFlowItem, makeRampWeek } from "./ui/HustleEditor.js";
 import { computeStreak } from "./streaks.js";
@@ -141,7 +155,11 @@ import { listBetaGuestLinks } from "./beta.js";
 
 const app = document.getElementById("app");
 let pendingPlanAction = null;
-let toastTimer = null;
+let pendingConfirmFn = null;
+let pendingUndoFn = null;
+const toastController = createToastController({
+  setToast: (toast) => setUi({ toast }),
+});
 /** When true, next subscribe render tries Today region patch instead of full remount. */
 let preferTodayPatch = false;
 /** When true, next subscribe render patches Fitness expand state instead of full remount. */
@@ -162,12 +180,44 @@ function currentTheme() {
 }
 
 function showToast(message) {
-  if (toastTimer) clearTimeout(toastTimer);
-  setUi({ toast: { message } });
-  toastTimer = setTimeout(() => {
-    setUi({ toast: null });
-    toastTimer = null;
-  }, 2200);
+  toastController.showToast(message);
+}
+
+function openConfirm({ title, message, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false, onConfirm }) {
+  pendingConfirmFn = typeof onConfirm === "function" ? onConfirm : null;
+  setUi({
+    modal: "confirm",
+    confirmDialog: { title, message, confirmLabel, cancelLabel, danger },
+  });
+}
+
+function offerUndo(message, restoreFn) {
+  pendingUndoFn = typeof restoreFn === "function" ? restoreFn : null;
+  if (ui.fitnessUndo) setUi({ fitnessUndo: null });
+  toastController.offerUndo({
+    message,
+    action: "app-undo",
+    actionLabel: "Undo",
+    durationMs: UNDO_TOAST_MS,
+    onExpire: () => {
+      pendingUndoFn = null;
+    },
+  });
+}
+
+function patchToastInPlace() {
+  const lane = app.querySelector('[data-region="toast-lane"]');
+  const html = renderToast(ui.toast);
+  if (lane) {
+    lane.innerHTML = html;
+    return;
+  }
+  const existing = app.querySelector(".app-toast");
+  if (existing && html) existing.outerHTML = html;
+  else if (existing && !html) existing.remove();
+  else if (!existing && html) {
+    app.insertAdjacentHTML("beforeend", `<div class="toast-lane" data-region="toast-lane">${html}</div>`);
+  }
 }
 
 function focusExerciseSearch() {
@@ -182,25 +232,38 @@ function exerciseHasLoggedSets(sessionId, exerciseId) {
   return (exercise?.sets || []).some((set) => set.done);
 }
 
-function confirmExerciseReplace(sessionId, exerciseId) {
-  if (!exerciseHasLoggedSets(sessionId, exerciseId)) return true;
-  return window.confirm(
-    "Replace this exercise? Its completed sets will be cleared. The rest of today's session stays unchanged."
-  );
+function withReplaceConfirm(sessionId, exerciseId, onProceed) {
+  if (!exerciseHasLoggedSets(sessionId, exerciseId)) {
+    onProceed();
+    return;
+  }
+  openConfirm({
+    title: "Replace exercise?",
+    message: "Its completed sets will be cleared. The rest of today's session stays unchanged.",
+    confirmLabel: "Replace",
+    danger: true,
+    onConfirm: onProceed,
+  });
 }
 
 function addCustomExerciseFromSearch(sessionId, name) {
   const trimmed = String(name || "").trim();
   if (!sessionId || !trimmed) return false;
   const replacing = ui.replaceExercise;
+  const run = () => {
+    if (replacing?.sessionId && replacing?.exerciseId) {
+      replaceExerciseInSession(replacing.sessionId, replacing.exerciseId, trimmed);
+    } else {
+      addExerciseToSession(sessionId, trimmed);
+    }
+    clearModalState();
+    showToast(replacing ? "Exercise replaced" : "Exercise added");
+  };
   if (replacing?.sessionId && replacing?.exerciseId) {
-    if (!confirmExerciseReplace(replacing.sessionId, replacing.exerciseId)) return false;
-    replaceExerciseInSession(replacing.sessionId, replacing.exerciseId, trimmed);
+    withReplaceConfirm(replacing.sessionId, replacing.exerciseId, run);
   } else {
-    addExerciseToSession(sessionId, trimmed);
+    run();
   }
-  clearModalState();
-  showToast(replacing ? "Exercise replaced" : "Exercise added");
   return true;
 }
 
@@ -273,6 +336,7 @@ function render() {
   ) {
     preferTodayPatch = false;
     if (patchTodayTrack(app, state, ui, { canInstall: canInstallPwa })) {
+      patchToastInPlace();
       scheduleNextBlockReminder(state, ui.selectedDate || todayKey());
       return;
     }
@@ -318,6 +382,14 @@ function render() {
 
   const tabChanged = lastTab != null && lastTab !== ui.tab;
   lastTab = ui.tab;
+  if (tabChanged) {
+    try {
+      window.scrollTo(0, 0);
+    } catch {
+      /* ignore */
+    }
+  }
+  document.title = `${tabLabelFor(ui.tab, state)} · Locked-In`;
 
   let body = "";
   if (ui.tab === "proof") body = renderProof(state, ui);
@@ -328,6 +400,8 @@ function render() {
 
   let modal = "";
   if (needsCommit) modal = renderCommitModal(state);
+  else if (ui.modal === "confirm") modal = renderConfirmModal(ui);
+  else if (ui.modal === "import-preview") modal = renderImportPreviewModal(ui, listProfiles());
   else if (ui.modal === "edit-confirm") modal = renderEditConfirmModal();
   else if (ui.modal === "block-editor") modal = renderBlockEditorModal(ui);
   else if (ui.modal === "uber-editor") modal = renderUberEditorModal(ui, state);
@@ -347,6 +421,7 @@ function render() {
   else if (ui.modal === "hustle-editor") modal = renderHustleEditorModal(state, ui);
   else if (ui.modal === "shift-sheet") modal = renderShiftSheet(ui, state);
 
+  const storageAlertHtml = renderStorageAlertBanner(getStorageAlert());
   const celebrate = ui.celebrate
     ? ui.celebrate.type === "fitness"
       ? renderFitnessCelebrate(ui.celebrate, ui)
@@ -366,12 +441,13 @@ function render() {
 
   app.innerHTML = `
     <div class="screen-fade ${tabChanged ? "is-entering" : ""}" data-app-body>
+    ${storageAlertHtml}
     ${body}
     </div>
     ${needsCommit ? "" : renderNav(ui.tab, state)}
     ${modal}
     ${celebrate}
-    ${toast}
+    <div class="toast-lane" data-region="toast-lane">${toast}</div>
   `;
 
   if (savedModalScroll != null && scrollModals.has(ui.modal)) {
@@ -476,21 +552,25 @@ function endFitnessSessionEarly(sessionId) {
     showToast("Nothing to seal yet");
     return false;
   }
-  if (!window.confirm("End session now? Logged sets are saved. Incomplete sets stay incomplete.")) {
-    return false;
-  }
-  const payload = endWorkoutSession(sessionId);
-  if (!payload) return false;
-  hapticSuccess();
-  setUi({
-    celebrate: payload,
-    fitnessTab: "today",
-    restTimer: null,
-    fitnessOpenExerciseId: null,
-    fitnessOpenMode: "multi",
-    fitnessOpenIds: [],
-    fitnessCooldownChecked: [],
-    fitnessCooldownSkipped: false,
+  openConfirm({
+    title: "End session early?",
+    message: "Logged sets are saved. Incomplete sets stay incomplete.",
+    confirmLabel: "End session",
+    onConfirm: () => {
+      const payload = endWorkoutSession(sessionId);
+      if (!payload) return;
+      hapticSuccess();
+      setUi({
+        celebrate: payload,
+        fitnessTab: "today",
+        restTimer: null,
+        fitnessOpenExerciseId: null,
+        fitnessOpenMode: "multi",
+        fitnessOpenIds: [],
+        fitnessCooldownChecked: [],
+        fitnessCooldownSkipped: false,
+      });
+    },
   });
   return true;
 }
@@ -500,7 +580,7 @@ function downloadExport() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `marco-locked-in-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `locked-in-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
   markBackupExported();
@@ -605,8 +685,11 @@ function commitDateFieldValue(field, key) {
 
 function clearModalState() {
   pendingPlanAction = null;
+  pendingConfirmFn = null;
   setUi({
     modal: null,
+    confirmDialog: null,
+    pendingImport: null,
     editingBlock: null,
     editingEvent: null,
     editingUber: null,
@@ -619,6 +702,7 @@ function clearModalState() {
     fitnessSearch: "",
     fitnessMuscle: "all",
     fitnessListFilter: "all",
+    workoutSetupPreserveSelection: false,
     fitnessEquipmentFilter: null,
     viewingWorkoutId: null,
     shiftSheetType: null,
@@ -831,6 +915,67 @@ app.addEventListener("click", (event) => {
     return;
   }
 
+  if (action === "confirm-dialog-accept") {
+    const fn = pendingConfirmFn;
+    pendingConfirmFn = null;
+    setUi({ modal: null, confirmDialog: null });
+    if (fn) fn();
+    return;
+  }
+
+  if (action === "app-undo") {
+    const fn = pendingUndoFn;
+    pendingUndoFn = null;
+    toastController.completeUndo();
+    if (fn) fn();
+    toastController.showToast("Undone");
+    return;
+  }
+
+  if (action === "dismiss-storage-alert") {
+    dismissStorageAlert();
+    return;
+  }
+
+  if (action === "download-recovery") {
+    const raw = getRecoveryData();
+    if (!raw) {
+      showToast("No recovery data found");
+      return;
+    }
+    const blob = new Blob([raw], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `locked-in-recovery-${todayKey()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Recovery file downloaded");
+    return;
+  }
+
+  if (action === "confirm-import-backup") {
+    const rawText = ui.pendingImport?.rawText;
+    if (!rawText) {
+      clearModalState();
+      return;
+    }
+    try {
+      importBackup(rawText);
+      clearModalState();
+      setUi({
+        flash: { type: "ok", message: "Backup imported. Data restored on this device." },
+        tab: "profile",
+      });
+      showToast("Import complete");
+    } catch (error) {
+      console.warn(error);
+      clearModalState();
+      showFlash("error", error?.message || "Could not import that backup file.");
+    }
+    return;
+  }
+
   if (action === "set-tab") {
     if (t.dataset.tab === "today") {
       resetToTodayUi();
@@ -845,6 +990,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "today-mode") {
     setUi({ todayMode: t.dataset.mode, tab: "today" });
+    window.scrollTo?.(0, 0);
     return;
   }
 
@@ -855,6 +1001,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "hustle-view") {
     setUi({ hustleView: t.dataset.view });
+    window.scrollTo?.(0, 0);
     return;
   }
 
@@ -884,6 +1031,7 @@ app.addEventListener("click", (event) => {
       selectedMuscleGroups: [],
       workoutBuilderPreset: "custom",
       workoutBuilderFromSetup: false,
+      workoutSetupPreserveSelection: false,
     });
     if (prefs) {
       requestAnimationFrame(() => {
@@ -892,6 +1040,22 @@ app.addEventListener("click", (event) => {
         document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
+    return;
+  }
+
+  if (action === "workout-builder-change-gear") {
+    setUi({
+      modal: "workout-setup",
+      fitnessPrefsMode: "build",
+      workoutSetupPreserveSelection: true,
+    });
+    requestAnimationFrame(() => {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      document.getElementById("fitness-prefs-equipment")?.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "start",
+      });
+    });
     return;
   }
 
@@ -936,11 +1100,13 @@ app.addEventListener("click", (event) => {
       showToast("Training setup saved · active workout kept");
       return;
     }
+    const preserve = Boolean(ui.workoutSetupPreserveSelection);
     setUi({
       modal: "workout-builder",
-      selectedMuscleGroups: [],
-      workoutBuilderPreset: "custom",
+      selectedMuscleGroups: preserve ? ui.selectedMuscleGroups || [] : [],
+      workoutBuilderPreset: preserve ? ui.workoutBuilderPreset || "custom" : "custom",
       workoutBuilderFromSetup: true,
+      workoutSetupPreserveSelection: false,
     });
     requestAnimationFrame(() => {
       const scroller = document.querySelector(".modal-scroll-inner");
@@ -1081,36 +1247,50 @@ app.addEventListener("click", (event) => {
     const existing =
       (rebuildId && (state.fitnessLog || []).find((w) => w.id === rebuildId && !w.completedAt)) ||
       activeSessionForDate(state.fitnessLog);
+    const applyPlan = () => {
+      if (existing?.id) {
+        replaceSessionExercises(existing.id, plan);
+      } else {
+        startWorkout();
+        const session = activeSessionForDate(state.fitnessLog);
+        if (session?.id) {
+          plan.forEach((ex) =>
+            addExerciseToSession(session.id, ex.name, ex.muscleGroup, {
+              sets: ex.sets,
+              reps: ex.reps,
+              weight: ex.weight,
+              duration: ex.duration,
+              measurement: ex.measurement,
+              pairId: ex.pairId,
+              pairType: ex.pairType,
+              role: ex.role,
+              restSeconds: ex.restSeconds,
+            })
+          );
+        }
+      }
+      const nextFocus = resolveFocusFromPlan(plan, settings.focusExercise);
+      patchFitnessSettings({
+        focusExercise: nextFocus,
+        ...(settings.goal ? { restSeconds: restSecondsForGoal(settings.goal) } : {}),
+      });
+      clearModalState();
+      showToast(plan.length ? `Built ${plan.length} exercises` : "No matches for your equipment");
+    };
     if (existing?.id) {
       const hasLoggedWork = (existing.exercises || []).some((ex) => (ex.sets || []).some((set) => set.done));
-      if (hasLoggedWork && !window.confirm("Replace today's workout plan? Completed exercise logs will be cleared.")) return;
-      replaceSessionExercises(existing.id, plan);
-    } else {
-      startWorkout();
-      const session = activeSessionForDate(state.fitnessLog);
-      if (session?.id) {
-        plan.forEach((ex) =>
-          addExerciseToSession(session.id, ex.name, ex.muscleGroup, {
-            sets: ex.sets,
-            reps: ex.reps,
-            weight: ex.weight,
-            duration: ex.duration,
-            measurement: ex.measurement,
-            pairId: ex.pairId,
-            pairType: ex.pairType,
-            role: ex.role,
-            restSeconds: ex.restSeconds,
-          })
-        );
+      if (hasLoggedWork) {
+        openConfirm({
+          title: "Replace today's workout?",
+          message: "Completed exercise logs in today's active workout will be cleared.",
+          confirmLabel: "Replace plan",
+          danger: true,
+          onConfirm: applyPlan,
+        });
+        return;
       }
     }
-    const nextFocus = resolveFocusFromPlan(plan, settings.focusExercise);
-    patchFitnessSettings({
-      focusExercise: nextFocus,
-      ...(settings.goal ? { restSeconds: restSecondsForGoal(settings.goal) } : {}),
-    });
-    clearModalState();
-    showToast(plan.length ? `Built ${plan.length} exercises` : "No matches for your equipment");
+    applyPlan();
     return;
   }
 
@@ -1194,10 +1374,13 @@ app.addEventListener("click", (event) => {
   if (action === "replace-pick-exercise") {
     const target = ui.replaceExercise;
     if (target?.sessionId && target?.exerciseId) {
-      if (!confirmExerciseReplace(target.sessionId, target.exerciseId)) return;
-      replaceExerciseInSession(target.sessionId, target.exerciseId, t.dataset.name, t.dataset.muscle || "");
-      clearModalState();
-      showToast("Exercise replaced");
+      const name = t.dataset.name;
+      const muscle = t.dataset.muscle || "";
+      withReplaceConfirm(target.sessionId, target.exerciseId, () => {
+        replaceExerciseInSession(target.sessionId, target.exerciseId, name, muscle);
+        clearModalState();
+        showToast("Exercise replaced");
+      });
     }
     return;
   }
@@ -1257,16 +1440,26 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "exercise-menu-delete") {
-    if (t.dataset.set) {
-      deleteFitnessSet(t.dataset.session, t.dataset.exercise, t.dataset.set);
+    const sessionId = t.dataset.session;
+    const exerciseId = t.dataset.exercise;
+    const setId = t.dataset.set;
+    if (setId) {
+      deleteFitnessSet(sessionId, exerciseId, setId);
       setUi({ openExerciseMenu: null });
       showToast("Deleted");
       return;
     }
-    if (!window.confirm("Delete this exercise and its sets from today's session?")) return;
-    offerFitnessUndo(t.dataset.session, "Exercise removed");
-    deleteFitnessExercise(t.dataset.session, t.dataset.exercise);
     setUi({ openExerciseMenu: null });
+    openConfirm({
+      title: "Delete exercise?",
+      message: "Remove this exercise and its sets from today's session?",
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: () => {
+        offerFitnessUndo(sessionId, "Exercise removed");
+        deleteFitnessExercise(sessionId, exerciseId);
+      },
+    });
     return;
   }
 
@@ -1307,14 +1500,14 @@ app.addEventListener("click", (event) => {
 
   if (action === "fitness-undo") {
     const undo = ui.fitnessUndo;
-    if (!undo?.sessionId || !undo.exercises) { setUi({ fitnessUndo: null }); return; }
-    const ok = restoreSessionExercises(undo.sessionId, undo.exercises);
-    if (fitnessUndoTimer) {
-      clearTimeout(fitnessUndoTimer);
-      fitnessUndoTimer = null;
+    if (!undo?.sessionId || !undo.exercises) {
+      toastController.completeUndo();
+      setUi({ fitnessUndo: null });
+      return;
     }
+    const ok = restoreSessionExercises(undo.sessionId, undo.exercises);
     setUi({ fitnessUndo: null });
-    showToast(ok ? "Undone" : "Nothing to undo");
+    toastController.completeUndo(ok ? "Undone" : "Nothing to undo");
     return;
   }
 
@@ -1325,6 +1518,15 @@ app.addEventListener("click", (event) => {
     } else {
       showToast("Equipment updated");
     }
+    return;
+  }
+
+  if (action === "fitness-equipment-preset") {
+    const preset = t.dataset.preset;
+    const list =
+      preset === "bodyweight" ? ["bodyweight"] : EQUIPMENT_OPTIONS.map((opt) => opt.id);
+    setEquipmentAvailable(list);
+    showToast(preset === "bodyweight" ? "Bodyweight only selected" : "Full gym selected");
     return;
   }
 
@@ -1402,7 +1604,9 @@ app.addEventListener("click", (event) => {
     hapticCheck();
     const session = (state.fitnessLog || []).find((w) => w.id === t.dataset.session);
     if (session && shouldAutoStartRest(session, t.dataset.exercise, t.dataset.set)) {
-      const seconds = Number(state.fitnessSettings?.restSeconds || restSecondsForGoal(state.fitnessSettings?.goal));
+      const exercise = (session.exercises || []).find((e) => e.id === t.dataset.exercise);
+      const set = (exercise?.sets || []).find((s) => s.id === t.dataset.set);
+      const seconds = effectiveRestSeconds(exercise, set, state.fitnessSettings);
       setUi({ restTimer: { endsAt: Date.now() + seconds * 1000, seconds, phase: "run" } });
     }
     return;
@@ -1455,9 +1659,18 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "delete-fitness-exercise") {
-    if (!window.confirm("Delete this exercise and its sets from today's session?")) return;
-    offerFitnessUndo(t.dataset.session, "Exercise removed");
-    deleteFitnessExercise(t.dataset.session, t.dataset.exercise);
+    const sessionId = t.dataset.session;
+    const exerciseId = t.dataset.exercise;
+    openConfirm({
+      title: "Delete exercise?",
+      message: "Remove this exercise and its sets from today's session?",
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: () => {
+        offerFitnessUndo(sessionId, "Exercise removed");
+        deleteFitnessExercise(sessionId, exerciseId);
+      },
+    });
     return;
   }
 
@@ -1472,10 +1685,27 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "delete-workout") {
-    if (!window.confirm("Delete this workout from history? This cannot be undone.")) return;
-    deleteWorkout(t.dataset.session);
-    if (ui.modal === "workout-detail") clearModalState();
-    showToast("Workout removed");
+    const sessionId = t.dataset.session;
+    const log = state.fitnessLog || [];
+    const idx = log.findIndex((w) => w.id === sessionId);
+    if (idx < 0) return;
+    let snapshot = null;
+    try {
+      snapshot = JSON.parse(JSON.stringify(log[idx]));
+    } catch {
+      snapshot = { ...log[idx] };
+    }
+    openConfirm({
+      title: "Delete workout?",
+      message: "Remove this workout from your history? You can undo right after.",
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: () => {
+        deleteWorkout(sessionId);
+        if (ui.modal === "workout-detail") clearModalState();
+        offerUndo("Workout removed", () => restoreWorkout(snapshot, idx));
+      },
+    });
     return;
   }
 
@@ -1497,7 +1727,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "welcome-demo") {
     loadMarcoDemo();
-    showToast("Marco demo loaded");
+    showToast("Sample day loaded");
     return;
   }
 
@@ -1538,6 +1768,14 @@ app.addEventListener("click", (event) => {
       ? ui.welcomeEquipment
       : defaultFitnessSettings().equipmentAvailable;
     const next = current.includes(key) ? current.filter((id) => id !== key) : [...current, key];
+    setUi({ welcomeEquipment: next });
+    return;
+  }
+
+  if (action === "welcome-equipment-preset") {
+    const preset = t.dataset.preset;
+    const next =
+      preset === "bodyweight" ? ["bodyweight"] : EQUIPMENT_OPTIONS.map((opt) => opt.id);
     setUi({ welcomeEquipment: next });
     return;
   }
@@ -1636,19 +1874,25 @@ app.addEventListener("click", (event) => {
   if (action === "rebuild-workout") {
     const sessionId = t.dataset.session;
     if (!sessionId) return;
-    if (!window.confirm("Replace today's workout? Current exercises stay until you save a new plan.")) return;
-    setUi({
-      fitnessOpenExerciseId: null,
-      fitnessOpenMode: "one",
-      modal: "workout-setup",
-      fitnessPrefsMode: "build",
-      selectedMuscleGroups: [],
-      workoutBuilderPreset: "custom",
-      fitnessSessionMenuOpen: false,
-      fitnessRestPresetsOpen: false,
-      rebuildSessionId: sessionId,
+    openConfirm({
+      title: "Rebuild workout?",
+      message: "Current exercises stay until you save a new plan.",
+      confirmLabel: "Continue",
+      onConfirm: () => {
+        setUi({
+          fitnessOpenExerciseId: null,
+          fitnessOpenMode: "one",
+          modal: "workout-setup",
+          fitnessPrefsMode: "build",
+          selectedMuscleGroups: [],
+          workoutBuilderPreset: "custom",
+          fitnessSessionMenuOpen: false,
+          fitnessRestPresetsOpen: false,
+          rebuildSessionId: sessionId,
+        });
+        showToast("Confirm setup, then pick muscles. Cancel keeps your plan.");
+      },
     });
-    showToast("Confirm setup, then pick muscles. Cancel keeps your plan.");
     return;
   }
 
@@ -1954,6 +2198,7 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "dismiss-install") {
+    preferTodayPatch = ui.tab === "today" && (ui.todayMode || "track") === "track";
     updateSettings({ installTipDismissed: true });
     return;
   }
@@ -1981,17 +2226,25 @@ app.addEventListener("click", (event) => {
 
   if (action === "switch-profile") {
     const id = t.dataset.id;
-    const profile = listProfiles().find((p) => p.id === id);
+    const profiles = listProfiles();
+    const prev = profiles.find((p) => p.active);
+    if (!id || prev?.id === id) return;
+    const profile = profiles.find((p) => p.id === id);
     const name = profile?.displayName || "this profile";
-    if (
-      !window.confirm(
-        `Switch to ${name}? Unsaved UI state stays on this device track.`
-      )
-    ) {
-      return;
-    }
-    switchProfile(id);
-    showToast("Profile switched");
+    const prevId = prev?.id || null;
+    openConfirm({
+      title: `Switch to ${name}?`,
+      message: "Your current track stays saved on this device. You can undo right after switching.",
+      confirmLabel: "Switch track",
+      onConfirm: () => {
+        switchProfile(id);
+        if (prevId) {
+          offerUndo(`Switched to ${name}`, () => switchProfile(prevId));
+        } else {
+          showToast(`Switched to ${name}`);
+        }
+      },
+    });
     return;
   }
 
@@ -2001,7 +2254,7 @@ app.addEventListener("click", (event) => {
       showToast("Max 3 profiles on this device");
       return;
     }
-    showToast(t.dataset.kind === "marco" ? "Marco preset added" : "Blank profile added");
+    showToast(t.dataset.kind === "marco" ? "Sample profile added" : "Blank profile added");
     return;
   }
 
@@ -2060,9 +2313,18 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "confirm-delete-profile") {
-    const ok = deleteProfile(t.dataset.id);
+    const id = t.dataset.id;
+    const snapshot = getProfileSnapshot(id);
+    const wasActive = listProfiles().find((p) => p.id === id)?.active;
+    const ok = deleteProfile(id);
     clearModalState();
-    showToast(ok ? "Profile removed" : "Could not remove profile");
+    if (ok && snapshot) {
+      offerUndo(`Removed ${snapshot.settings?.displayName || "profile"}`, () => {
+        restoreProfile(snapshot, Boolean(wasActive));
+      });
+    } else {
+      showToast(ok ? "Profile removed" : "Could not remove profile");
+    }
     return;
   }
 
@@ -2112,16 +2374,42 @@ app.addEventListener("click", (event) => {
   if (action === "toggle-block") {
     const date = t.dataset.date;
     const id = t.dataset.id;
-    if (!id) return;
+    if (!id || !date) return;
+    const realToday = todayKey();
+    const isEditable =
+      date === realToday || (date === yesterdayKey() && state.settings.yesterdayCatchUp !== false);
+    if (!isEditable) {
+      const msg =
+        date > realToday
+          ? `Preview only — unlocks on ${formatDisplayDate(date)}`
+          : "Past day — view only";
+      showToast(msg);
+      return;
+    }
+    const blocks = resolveBlocksForDate(state, date);
+    const block = blocks.find((b) => b.id === id);
     const wasDone = Boolean(state.completions?.[date]?.[id]);
     preferTodayPatch = true;
     toggleBlock(date, id);
     if (!wasDone) hapticCheck();
     if (!wasDone && !state.settings?.modulesUnlocked?.proof) {
-      const block = resolveBlocksForDate(state, date).find((b) => b.id === id);
       if (block && !block.soft) unlockModule("proof");
     }
-    maybeCelebrate(date);
+    const compAfter = completionForDate(state, date);
+    if (compAfter.complete && date === realToday) {
+      maybeCelebrate(date);
+    } else if (wasDone) {
+      showToast(`Unchecked ${block?.label || "block"}`);
+    } else {
+      const { focus: nextFocus } = findNextCoreBlock(
+        blocks,
+        state.completions?.[date] || {},
+        nowMinutes()
+      );
+      showToast(
+        nextFocus ? `Checked · Next: ${nextFocus.label}` : `Checked ${block?.label || "block"}`
+      );
+    }
     return;
   }
 
@@ -2177,10 +2465,22 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "delete-uber") {
-    if (!window.confirm("Delete this miles session log?")) return;
-    deleteUberEntry(t.dataset.id);
-    clearModalState();
-    showToast("Session removed");
+    const id = t.dataset.id;
+    const log = state.uberLog || [];
+    const idx = log.findIndex((e) => e.id === id);
+    if (idx < 0) return;
+    const entry = { ...log[idx] };
+    openConfirm({
+      title: "Delete session?",
+      message: "Remove this session log? You can undo right after.",
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: () => {
+        deleteUberEntry(id);
+        clearModalState();
+        offerUndo("Session removed", () => restoreUberEntry(entry, idx));
+      },
+    });
     return;
   }
 
@@ -2200,10 +2500,22 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "delete-outreach") {
-    if (!window.confirm("Delete this outreach log?")) return;
-    deleteOutreach(t.dataset.id);
-    clearModalState();
-    showToast("Log removed");
+    const id = t.dataset.id;
+    const log = state.outreachLog || [];
+    const idx = log.findIndex((e) => e.id === id);
+    if (idx < 0) return;
+    const entry = { ...log[idx] };
+    openConfirm({
+      title: "Delete log?",
+      message: "Remove this outreach log? You can undo right after.",
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: () => {
+        deleteOutreach(id);
+        clearModalState();
+        offerUndo("Log removed", () => restoreOutreach(entry, idx));
+      },
+    });
     return;
   }
 
@@ -2367,7 +2679,14 @@ function syncBlockEditorSaveButton(fromEl) {
   const form = fromEl?.closest?.('form[data-action="save-block"]') || fromEl;
   if (!form || form.dataset?.action !== "save-block") return;
   const btn = form.querySelector('button[type="submit"]');
-  if (btn) btn.disabled = !isSaveBlockEnabled(form, ui.editingBlock);
+  const hint = form.querySelector("[data-missing-hint]");
+  const enabled = isSaveBlockEnabled(form, ui.editingBlock);
+  if (btn) btn.disabled = !enabled;
+  if (hint) {
+    const hasTitle = Boolean(form.label?.value?.trim());
+    hint.hidden = enabled;
+    hint.textContent = hasTitle ? "Make a change to save." : "Enter a block title to save.";
+  }
 }
 
 app.addEventListener("change", async (event) => {
@@ -2426,15 +2745,11 @@ app.addEventListener("change", async (event) => {
   }
   try {
     const text = await file.text();
-    importBackup(text);
-    setUi({
-      flash: { type: "ok", message: "Backup imported. Streak data restored on this device." },
-      tab: "profile",
-    });
-    showToast("Import complete");
+    const summary = summarizeBackupImport(text);
+    setUi({ modal: "import-preview", pendingImport: summary });
   } catch (error) {
     console.warn(error);
-    showFlash("error", error?.message || "Could not import that backup file.");
+    showFlash("error", error?.message || "Could not read that backup file.");
   } finally {
     input.value = "";
   }
@@ -2442,9 +2757,54 @@ app.addEventListener("change", async (event) => {
 
 app.addEventListener("input", (event) => {
   const el = event.target;
+  if (el?.id && Number(el.maxLength) > 0) {
+    const counter = app.querySelector(`[data-counter-for="${CSS.escape(el.id)}"]`);
+    if (counter) counter.textContent = `${String(el.value || "").length}/${el.maxLength}`;
+  }
   if (el?.dataset?.action === "welcome-name-input") {
-    const btn = el.closest("form")?.querySelector('button[type="submit"]');
-    if (btn) btn.disabled = !String(el.value || "").trim();
+    const form = el.closest("form");
+    const ok = String(el.value || "").trim().length > 0;
+    const btn = form?.querySelector('button[type="submit"]');
+    const hint = form?.querySelector("[data-missing-hint]");
+    if (btn) btn.disabled = !ok;
+    if (hint) hint.hidden = ok;
+    return;
+  }
+  const uberForm = el?.closest?.('form[data-action="save-uber"]');
+  if (uberForm) {
+    const milesVal = parseFloat(uberForm.miles?.value);
+    const ok = Number.isFinite(milesVal) && milesVal > 0;
+    const btn = uberForm.querySelector('button[type="submit"]');
+    const hint = uberForm.querySelector("[data-missing-hint]");
+    if (btn) btn.disabled = !ok;
+    if (hint) hint.hidden = ok;
+    return;
+  }
+  const outreachForm = el?.closest?.('form[data-action="save-outreach"]');
+  if (outreachForm) {
+    const ok = Boolean(outreachForm.who?.value?.trim());
+    const btn = outreachForm.querySelector('button[type="submit"]');
+    const hint = outreachForm.querySelector("[data-missing-hint]");
+    if (btn) btn.disabled = !ok;
+    if (hint) hint.hidden = ok;
+    return;
+  }
+  const identityForm = el?.closest?.('form[data-action="profile-identity"]');
+  if (identityForm) {
+    const ok = Boolean(identityForm.displayName?.value?.trim());
+    const btn = identityForm.querySelector('button[type="submit"]');
+    const hint = identityForm.querySelector("[data-missing-hint]");
+    if (btn) btn.disabled = !ok;
+    if (hint) hint.hidden = ok;
+    return;
+  }
+  const profileForm = el?.closest?.('form[data-action="save-profile"]');
+  if (profileForm) {
+    const ok = Boolean(profileForm.displayName?.value?.trim());
+    const btn = profileForm.querySelector('button[type="submit"]');
+    const hint = profileForm.querySelector("[data-missing-hint]");
+    if (btn) btn.disabled = !ok;
+    if (hint) hint.hidden = ok;
     return;
   }
   if (el?.closest?.('form[data-action="save-block"]')) {
@@ -2513,7 +2873,6 @@ let fitnessDragStartIndex = -1;
 let fitnessDragLastIndex = -1;
 let fitnessDragAnnounceAt = 0;
 let fitnessSuppressClick = false;
-let fitnessUndoTimer = null;
 let fitnessAutoScrollRaf = null;
 let fitnessLastClientY = 0;
 
@@ -2745,22 +3104,15 @@ function finishFitnessGripDrop() {
   }
   const ok = reorderFitnessUnits(sessionId, keys);
   if (ok && snapshot) {
-    if (fitnessUndoTimer) {
-      clearTimeout(fitnessUndoTimer);
-      fitnessUndoTimer = null;
-    }
-    if (toastTimer) {
-      clearTimeout(toastTimer);
-      toastTimer = null;
-    }
-    setUi({
-      fitnessUndo: { sessionId, exercises: snapshot },
-      toast: { message: "Exercise order updated", action: "fitness-undo" },
+    pendingUndoFn = null;
+    setUi({ fitnessUndo: { sessionId, exercises: snapshot } });
+    toastController.offerUndo({
+      message: "Exercise order updated",
+      action: "fitness-undo",
+      actionLabel: "Undo",
+      durationMs: UNDO_TOAST_MS,
+      onExpire: () => setUi({ fitnessUndo: null }),
     });
-    fitnessUndoTimer = setTimeout(() => {
-      setUi({ fitnessUndo: null, toast: null });
-      fitnessUndoTimer = null;
-    }, 8000);
     announceFitnessDnD(`Moved to position ${toIndex + 1}`);
   } else {
     announceFitnessDnD("Reorder cancelled");
@@ -2771,22 +3123,15 @@ function offerFitnessUndo(sessionId, label) {
   if (!sessionId) return;
   const exercises = cloneSessionExercises(sessionId);
   if (!exercises) return;
-  if (fitnessUndoTimer) {
-    clearTimeout(fitnessUndoTimer);
-    fitnessUndoTimer = null;
-  }
-  if (toastTimer) {
-    clearTimeout(toastTimer);
-    toastTimer = null;
-  }
-  setUi({
-    fitnessUndo: { sessionId, exercises },
-    toast: { message: label || "Done", action: "fitness-undo" },
+  pendingUndoFn = null;
+  setUi({ fitnessUndo: { sessionId, exercises } });
+  toastController.offerUndo({
+    message: label || "Done",
+    action: "fitness-undo",
+    actionLabel: "Undo",
+    durationMs: UNDO_TOAST_MS,
+    onExpire: () => setUi({ fitnessUndo: null }),
   });
-  fitnessUndoTimer = setTimeout(() => {
-    setUi({ fitnessUndo: null, toast: null });
-    fitnessUndoTimer = null;
-  }, 8000);
 }
 
 app.addEventListener(
@@ -2908,7 +3253,8 @@ app.addEventListener("submit", (event) => {
   }
 
   if (form.dataset.action === "profile-identity") {
-    const name = form.displayName.value.trim() || "Marco";
+    const name = form.displayName.value.trim();
+    if (!name) return;
     updateSettings({
       displayName: name,
       bio: form.bio.value.trim(),
@@ -3231,6 +3577,11 @@ app.addEventListener("keydown", (event) => {
       open.querySelector(".date-field-trigger")?.focus();
       return;
     }
+    if (ui.modal && ui.modal !== "welcome") {
+      event.preventDefault();
+      clearModalState();
+      return;
+    }
   }
 
   const dayBtn = event.target?.closest?.(".date-cal-day");
@@ -3342,7 +3693,7 @@ app.addEventListener("keydown", (event) => {
   }
 
   function openFor(row) {
-    if (!row || row.disabled) return;
+    if (!row || row.disabled || row.getAttribute("aria-disabled") === "true") return;
     clearTimeout(closeTimer);
     closeTimer = null;
     if (activeRow && activeRow !== row) {
@@ -3444,6 +3795,24 @@ app.addEventListener("keydown", (event) => {
     if (activeRow) positionCard(activeRow);
   }, true);
 })();
+
+app.addEventListener("mouseover", (event) => {
+  if (event.target.closest?.(".app-toast")) toastController.pause("hover");
+});
+
+app.addEventListener("mouseout", (event) => {
+  const toastEl = event.target.closest?.(".app-toast");
+  if (toastEl && !toastEl.contains(event.relatedTarget)) toastController.resume("hover");
+});
+
+app.addEventListener("focusin", (event) => {
+  if (event.target.closest?.(".app-toast")) toastController.pause("focus");
+});
+
+app.addEventListener("focusout", (event) => {
+  const toastEl = event.target.closest?.(".app-toast");
+  if (toastEl && !toastEl.contains(event.relatedTarget)) toastController.resume("focus");
+});
 
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();

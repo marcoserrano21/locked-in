@@ -4,6 +4,7 @@ import { formatDisplayDate, todayKey } from "../dates.js";
 import { escapeHtml, icon } from "./dom.js";
 import { paginate, renderPager } from "./Pagination.js";
 import { renderDateField } from "./DatePicker.js";
+import { tabLabelFor } from "./Nav.js";
 
 function isHoursMode(state) {
   if (state?.preset === "marco") return false;
@@ -25,7 +26,7 @@ export function renderMiles(state, ui = {}) {
   const hoursMode = isHoursMode(state);
   const unitShort = hoursMode ? "hr" : "mi";
   const unitLabel = hoursMode ? "hours" : "miles used";
-  const rateLabel = hoursMode ? `~$${rate}/hr` : `~$${rate}/mi after energy`;
+  const rateLabel = hoursMode ? `~$${rate}/hr` : `~$${rate}/mi`;
   const remainLabel = hoursMode
     ? `${remaining} hours remaining · soft stop at ${soft}`
     : `${remaining} miles remaining · soft stop at ${soft}`;
@@ -52,18 +53,19 @@ export function renderMiles(state, ui = {}) {
     )
     .join("");
 
-  const isMarco = state.preset === "marco";
-  const title = isMarco ? "Miles" : "Money";
-  const subtitle = isMarco
-    ? `Model 3 RWD · FSD Supervised. Bridge income, not identity. ${CHALLENGE_META.uberNightsPerWeek} nights / week · ${CHALLENGE_META.uberWindow}`
-    : `${escapeHtml(state.settings?.moneyLabel || "Side income")}. Soft stop then hard ceiling. Numbers, not vibes.`;
+  const isSample = state.preset === "marco";
+  const title = tabLabelFor("miles", state);
+  const eyebrow = isSample ? "Side income · Sample" : "Side income";
+  const subtitle = isSample
+    ? "Sample session tracker. Set a soft stop and hard cap to keep side work in bounds."
+    : `${state.settings?.moneyLabel || "Side income"}. Soft stop then hard ceiling. Numbers, not vibes.`;
 
   return `
     <section class="screen">
       <header class="page-header">
-        <p class="eyebrow">${escapeHtml(title)}</p>
-        <h1 class="display">Money truth</h1>
-        <p class="mt-2 text-sm" style="color:var(--mute)">
+        <p class="eyebrow">${escapeHtml(eyebrow)}</p>
+        <h1 class="display">${escapeHtml(title)}</h1>
+        <p class="mt-2 text-sm" style="color:var(--header-soft)">
           ${escapeHtml(subtitle)}
         </p>
       </header>
@@ -75,7 +77,7 @@ export function renderMiles(state, ui = {}) {
           <p class="help-text">of ${cap} cap</p>
         </div>
         <div>
-          <p class="help-text">$</p>
+          <p class="help-text">earnings</p>
           <p class="display text-4xl">$${earn}</p>
           <p class="help-text">${escapeHtml(rateLabel)}</p>
         </div>
@@ -114,7 +116,10 @@ export function renderUberEditorModal(ui, state) {
   const isNew = !draft.id;
   const hoursMode = isHoursMode(state);
   const qtyLabel = hoursMode ? "Hours" : "Miles";
-  const moneyLabel = hoursMode ? "$" : "Earnings ($)";
+  const qtyPlaceholder = hoursMode ? "e.g. 3.5" : "e.g. 28";
+  const moneyLabel = hoursMode ? "Earnings ($)" : "Earnings ($)";
+  const canSave = Number(draft.miles) > 0;
+  const missingHint = `Enter ${hoursMode ? "hours" : "miles"} greater than 0 to save.`;
   return `
     <div class="modal-backdrop">
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="${isNew ? "Add session" : "Edit session"}" data-stop>
@@ -126,25 +131,26 @@ export function renderUberEditorModal(ui, state) {
             name: "date",
             value: draft.date || todayKey(),
             required: true,
-            label: "Date",
+            label: "Date *",
           })}
           <div class="flex gap-2">
             <div class="flex-1">
-              <label class="mb-1 block help-text" for="uber-miles">${escapeHtml(qtyLabel)}</label>
-              <input class="input" id="uber-miles" name="miles" type="number" inputmode="decimal" min="0" step="0.1" required value="${escapeHtml(draft.miles ?? "")}" />
+              <label class="mb-1 block help-text" for="uber-miles">${escapeHtml(qtyLabel)} <span class="field-req" aria-hidden="true">*</span></label>
+              <input class="input" id="uber-miles" name="miles" type="number" inputmode="decimal" min="0.1" step="0.1" required placeholder="${qtyPlaceholder}" value="${escapeHtml(draft.miles ?? "")}" />
             </div>
             <div class="flex-1">
               <label class="mb-1 block help-text" for="uber-earn">${escapeHtml(moneyLabel)}</label>
-              <input class="input" id="uber-earn" name="earnings" type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(draft.earnings ?? "")}" />
+              <input class="input" id="uber-earn" name="earnings" type="number" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 65.00" value="${escapeHtml(draft.earnings ?? "")}" />
             </div>
           </div>
+          <p class="form-missing-hint" data-missing-hint ${canSave ? "hidden" : ""}>${escapeHtml(missingHint)}</p>
           <div class="flex gap-2 pt-2">
             ${
               !isNew
                 ? `<button type="button" class="btn btn-danger flex-1" data-action="delete-uber" data-id="${escapeHtml(draft.id)}">Delete</button>`
                 : `<button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>`
             }
-            <button type="submit" class="btn btn-primary flex-1">Save</button>
+            <button type="submit" class="btn btn-primary flex-1" ${canSave ? "" : "disabled"}>Save</button>
           </div>
           ${!isNew ? `<button type="button" class="btn w-full" data-action="close-modal">Cancel</button>` : ""}
         </form>

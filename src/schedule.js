@@ -1,5 +1,5 @@
-import seed from "../content/schedule.seed.json";
-import challengeMeta from "../content/challenge.json";
+import seed from "../content/schedule.seed.json" with { type: "json" };
+import challengeMeta from "../content/challenge.json" with { type: "json" };
 
 export const DAY_NAMES = seed.dayNames;
 export const DAY_NAMES_FULL = [

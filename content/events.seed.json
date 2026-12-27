@@ -1,16 +1,16 @@
 [
   {
-    "id": "bday-stepdad",
-    "title": "Step dad's birthday",
+    "id": "sample-milestone",
+    "title": "Sample milestone check-in",
     "date": "2026-08-20",
-    "type": "birthday",
+    "type": "milestone",
     "recurYearly": true
   },
   {
-    "id": "bday-sister",
-    "title": "Little sister's birthday",
+    "id": "sample-monthly-review",
+    "title": "Monthly review reminder",
     "date": "2026-08-27",
-    "type": "birthday",
+    "type": "review",
     "recurYearly": true
   }
 ]

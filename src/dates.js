@@ -54,46 +54,91 @@ export function weekDates(aroundKey = todayKey(), weekOffset = 0) {
   return Array.from({ length: 7 }, (_, i) => dateKey(addDays(sunday, i)));
 }
 
-function matchClockToken(token) {
-  const match = String(token || "").trim().match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i);
+function parseClockPart(token, { allowBareHour = false } = {}) {
+  const match = String(token || "").trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
   if (!match) return null;
-  let hour = Number(match[1]);
+  const hasColon = match[2] != null;
+  const hour = Number(match[1]);
   const min = Number(match[2] || 0);
   const mer = (match[3] || "").toLowerCase();
-  if (mer === "pm" && hour < 12) hour += 12;
-  if (mer === "am" && hour === 12) hour = 0;
-  if (!mer && hour <= 6) hour += 12;
-  if (hour > 23 || min > 59) return null;
+  if (!hasColon && !mer && !allowBareHour) return null;
+  if (min < 0 || min > 59) return null;
+  if (mer ? hour < 1 || hour > 12 : hour < 0 || hour > 23) return null;
+  return { hour, min, mer, hasColon };
+}
+
+function clockPartToMinutes(part, fallbackMer = "") {
+  if (!part) return null;
+  let hour = part.hour;
+  const min = part.min;
+  const mer = part.mer || fallbackMer;
+  if (mer === "pm") {
+    if (hour < 1 || hour > 12) return null;
+    if (hour < 12) hour += 12;
+  } else if (mer === "am") {
+    if (hour < 1 || hour > 12) return null;
+    if (hour === 12) hour = 0;
+  } else if (hour >= 1 && hour <= 6) {
+    hour += 12;
+  }
+  if (hour < 0 || hour > 23 || min < 0 || min > 59) return null;
   return hour * 60 + min;
 }
 
+function parseTimeRangeMinutes(timeStr) {
+  const raw = String(timeStr || "").trim();
+  if (!raw) return { start: null, end: null };
+  const parts = raw.split(/\s*[-–—]\s*/);
+  if (parts.length === 2) {
+    const left = parseClockPart(parts[0], { allowBareHour: true });
+    const right = parseClockPart(parts[1], { allowBareHour: false });
+    if (!left || !right) return { start: null, end: null };
+    let start = null;
+    let end = null;
+    if (left.mer) {
+      start = clockPartToMinutes(left);
+      end = clockPartToMinutes(right, left.mer);
+    } else if (right.mer) {
+      end = clockPartToMinutes(right);
+      if (left.hour >= 1 && left.hour <= 12) {
+        start = clockPartToMinutes(left, right.mer);
+        if (start != null && end != null && start > end) {
+          start = clockPartToMinutes(left, right.mer === "pm" ? "am" : "pm");
+        }
+      } else {
+        start = clockPartToMinutes(left);
+      }
+    } else {
+      start = clockPartToMinutes(left);
+      end = clockPartToMinutes(right);
+    }
+    if (start == null || end == null) return { start: null, end: null };
+    return { start, end };
+  }
+  if (parts.length === 1) {
+    const only = parseClockPart(raw, { allowBareHour: false });
+    return { start: clockPartToMinutes(only), end: null };
+  }
+  return { start: null, end: null };
+}
+
 export function parseTimeToMinutes(timeStr) {
-  if (!timeStr) return null;
-  const start = String(timeStr).split(/[-–—]/)[0].trim();
-  return matchClockToken(start);
+  return parseTimeRangeMinutes(timeStr).start;
 }
 
 /** Parse "8:00 - 9:00 AM" into HTML time input values { start: "08:00", end: "09:00" }. */
 export function parseTimeRange(timeStr) {
   const raw = String(timeStr || "").trim();
   if (!raw) return { start: "", end: "", freeText: "" };
-  const parts = raw.split(/\s*[-–—]\s*/);
-  if (parts.length < 2) {
-    const only = matchClockToken(raw);
-    if (only == null) return { start: "", end: "", freeText: raw };
-    return { start: minutesToInput(only), end: "", freeText: "" };
-  }
-  const leftMer = (parts[0].match(/(am|pm)/i) || [])[0];
-  const rightMer = (parts[1].match(/(am|pm)/i) || [])[0];
-  const sharedMer = rightMer || leftMer || "";
-  const startToken = leftMer ? parts[0] : `${parts[0]} ${sharedMer}`.trim();
-  const endToken = parts[1];
-  const startMins = matchClockToken(startToken);
-  const endMins = matchClockToken(endToken);
-  if (startMins == null || endMins == null) {
+  const { start, end } = parseTimeRangeMinutes(raw);
+  if (start == null) {
     return { start: "", end: "", freeText: raw };
   }
-  return { start: minutesToInput(startMins), end: minutesToInput(endMins), freeText: "" };
+  return {
+    start: minutesToInput(start),
+    end: end != null ? minutesToInput(end) : "",
+    freeText: "",
+  };
 }
 
 function minutesToInput(mins) {

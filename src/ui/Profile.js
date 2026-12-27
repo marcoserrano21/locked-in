@@ -1,4 +1,4 @@
-import { challengeDayNumber } from "../challenge.js";
+import { challengeProgress } from "../challenge.js";
 import { formatDisplayDate } from "../dates.js";
 import { BACKUP_STALE_DAYS, daysSinceBackup, isBackupStale } from "../backup.js";
 import { MAX_PROFILES } from "../store.js";
@@ -11,6 +11,12 @@ import { escapeHtml, icon } from "./dom.js";
 import { renderFlash } from "./Install.js";
 import { renderDay30Editor } from "./Day30Editor.js";
 import { copy } from "../copy/voice.js";
+import { tabLabelFor } from "./Nav.js";
+
+export function profileAppModeCopy(state) {
+  const extraTab = tabLabelFor("miles", state);
+  return `Simple has 4 tabs (Today, Train, Proof, Profile). Full adds ${extraTab} (5 tabs).`;
+}
 
 const THEMES = [
   { id: "dark", label: "dark" },
@@ -21,10 +27,11 @@ const THEMES = [
 export function renderProfile(state, ui = {}, profiles = []) {
   const s = state.settings || {};
   const theme = s.theme || "dark";
-  const dayNum = state.challenge ? challengeDayNumber(state.challenge) : 0;
+  const prog = challengeProgress(state.challenge);
+  const dayNum = prog.dayNumber;
   const length = state.challenge?.lengthDays || s.challengeLength || 30;
   const start = state.challenge?.startDate;
-  const status = state.challenge?.status || "idle";
+  const statusLabel = prog.statusLabel;
   const stale = isBackupStale(s.lastBackupAt);
   const since = daysSinceBackup(s.lastBackupAt);
   const lastLabel = s.lastBackupAt
@@ -38,8 +45,12 @@ export function renderProfile(state, ui = {}, profiles = []) {
   const challengeOpen = Boolean(ui.profileChallengeOpen);
   const day30Open = Boolean(ui.profileDay30Open);
   const limitsOpen = Boolean(ui.profileLimitsOpen);
-  const displayName = s.displayName || "Marco";
+  const rawDisplayName = String(s.displayName || "").trim();
+  const displayName = rawDisplayName || "My track";
   const bio = s.bio || "Build the day. Keep the streak.";
+  const isSample = state.preset === "marco";
+  const isFullMode = s.appMode === "full";
+  const isSimpleMode = !isFullMode;
   const betaLinks = listBetaGuestLinks();
   const insights = computeBetaInsights(state);
 
@@ -47,7 +58,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
     .map(
       (p) => `
       <button type="button" class="profile-track-chip ${p.active ? "is-active" : ""}" data-action="switch-profile" data-id="${escapeHtml(p.id)}" ${p.active ? 'aria-current="true"' : ""}>
-        ${escapeHtml(p.displayName)}
+        ${escapeHtml(p.displayName)}${p.preset === "marco" ? " · sample" : ""}
       </button>`
     )
     .join("");
@@ -56,7 +67,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
     .map(
       (p) => `
       <div class="flex items-center justify-between gap-2 py-1">
-        <p class="text-sm min-w-0 truncate">${escapeHtml(p.displayName)}${p.active ? ' <span style="color:var(--mute)">· active</span>' : ""}</p>
+        <p class="text-sm min-w-0 truncate">${escapeHtml(p.displayName)}${p.preset === "marco" ? ' <span style="color:var(--mute)">· sample</span>' : ""}${p.active ? ' <span style="color:var(--mute)">· active</span>' : ""}</p>
         <div class="flex shrink-0 gap-1">
           <button type="button" class="icon-btn" data-action="edit-profile" data-id="${escapeHtml(p.id)}" aria-label="Edit ${escapeHtml(p.displayName)}">${icon("edit", "h-4 w-4")}</button>
           <button type="button" class="icon-btn" data-action="delete-profile" data-id="${escapeHtml(p.id)}" aria-label="Remove ${escapeHtml(p.displayName)}" ${canDelete ? "" : "disabled"}>${icon("trash", "h-4 w-4")}</button>
@@ -68,9 +79,10 @@ export function renderProfile(state, ui = {}, profiles = []) {
   return `
     <section class="screen space-y-3">
       <header class="page-header">
-        <p class="eyebrow">You</p>
-        <h1 class="display">${escapeHtml(displayName)}</h1>
-        <p class="mt-2 text-sm" style="color:var(--mute)">${escapeHtml(bio)}</p>
+        <p class="eyebrow">${isSample ? "You · Sample" : "You"}</p>
+        <h1 class="display">Profile</h1>
+        <p class="mt-1 text-base font-semibold" style="color:var(--header-soft)">${escapeHtml(displayName)}</p>
+        <p class="mt-1 text-sm" style="color:var(--header-soft)">${escapeHtml(bio)}</p>
       </header>
 
       ${renderFlash(ui.flash)}
@@ -100,12 +112,12 @@ export function renderProfile(state, ui = {}, profiles = []) {
           <p class="mt-2 help-text">Scales type across Today, Fitness, Profile, and modals.</p>
         </div>
         <div>
-          <p class="mb-2 help-text">App mode</p>
-          <div class="segment" role="group" aria-label="App mode">
-            <button type="button" class="segment-btn ${(s.appMode || "simple") === "simple" ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="simple">Simple</button>
-            <button type="button" class="segment-btn ${s.appMode === "full" ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="full">Full</button>
+          <p class="mb-2 help-text" id="app-mode-label">App mode</p>
+          <div class="segment" role="group" aria-labelledby="app-mode-label">
+            <button type="button" class="segment-btn ${isSimpleMode ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="simple" aria-pressed="${isSimpleMode}">Simple</button>
+            <button type="button" class="segment-btn ${isFullMode ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="full" aria-pressed="${isFullMode}">Full</button>
           </div>
-          <p class="mt-2 help-text">Simple stays three tabs. Proof unlocks after your first core check. Money only if that module is on.</p>
+          <p class="mt-2 help-text">${escapeHtml(profileAppModeCopy(state))}</p>
         </div>
         <label class="flex min-h-tap flex-col gap-2 text-sm">
           <span class="flex items-center justify-between gap-3">
@@ -120,27 +132,34 @@ export function renderProfile(state, ui = {}, profiles = []) {
         <summary class="cursor-pointer text-sm font-semibold">Identity</summary>
         <form class="space-y-2 mt-3" data-action="profile-identity">
           <div>
-            <label class="mb-1 block help-text" for="display-name">Display name</label>
-            <input class="input" id="display-name" name="displayName" value="${escapeHtml(s.displayName || "")}" required autocomplete="nickname" />
+            <div class="mb-1 flex items-center justify-between gap-2">
+              <label class="block help-text" for="display-name">Display name <span class="field-req" aria-hidden="true">*</span></label>
+              <span class="field-counter" data-counter-for="display-name">${String(s.displayName || "").length}/24</span>
+            </div>
+            <input class="input" id="display-name" name="displayName" maxlength="24" placeholder="Your name" value="${escapeHtml(s.displayName || "")}" required autocomplete="nickname" />
           </div>
           <div>
-            <label class="mb-1 block help-text" for="bio">One-line positioning</label>
-            <textarea class="input min-h-[72px] py-3" id="bio" name="bio" placeholder="What you're building">${escapeHtml(s.bio || "")}</textarea>
+            <div class="mb-1 flex items-center justify-between gap-2">
+              <label class="block help-text" for="bio">One-line positioning</label>
+              <span class="field-counter" data-counter-for="bio">${String(s.bio || "").length}/140</span>
+            </div>
+            <textarea class="input min-h-[72px] py-3" id="bio" name="bio" maxlength="140" placeholder="What you're building">${escapeHtml(s.bio || "")}</textarea>
           </div>
           <details class="text-sm">
             <summary class="cursor-pointer help-text font-semibold">Links</summary>
             <div class="mt-2 space-y-2">
               <div>
                 <label class="mb-1 block help-text" for="portfolio">Portfolio URL</label>
-                <input class="input" id="portfolio" name="portfolioUrl" type="url" value="${escapeHtml(s.portfolioUrl || "")}" />
+                <input class="input" id="portfolio" name="portfolioUrl" type="url" placeholder="https://..." value="${escapeHtml(s.portfolioUrl || "")}" />
               </div>
               <div>
                 <label class="mb-1 block help-text" for="linkedin">LinkedIn URL</label>
-                <input class="input" id="linkedin" name="linkedinUrl" type="url" value="${escapeHtml(s.linkedinUrl || "")}" />
+                <input class="input" id="linkedin" name="linkedinUrl" type="url" placeholder="https://..." value="${escapeHtml(s.linkedinUrl || "")}" />
               </div>
             </div>
           </details>
-          <button class="btn btn-primary w-full" type="submit">Save identity</button>
+          <p class="form-missing-hint" data-missing-hint ${rawDisplayName ? "hidden" : ""}>Enter a display name to save.</p>
+          <button class="btn btn-primary w-full" type="submit" ${rawDisplayName ? "" : "disabled"}>Save identity</button>
         </form>
       </details>
 
@@ -161,7 +180,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
           ${
             atProfileCap
               ? ""
-              : `<button type="button" class="btn mt-2 w-full !min-h-10 !text-xs" data-action="create-profile" data-kind="marco">Add Marco preset</button>`
+              : `<button type="button" class="btn mt-2 w-full !min-h-11 !text-xs" data-action="create-profile" data-kind="marco">Add sample profile</button>`
           }
         </details>
       </details>
@@ -188,12 +207,12 @@ export function renderProfile(state, ui = {}, profiles = []) {
             }
             <div class="flex gap-2">
               <div class="flex-1">
-                <label class="mb-1 block help-text" for="soft-stop">Soft stop</label>
-                <input class="input" id="soft-stop" name="uberSoftStop" type="number" min="1" value="${Number(s.uberSoftStop || 400)}" />
+                <label class="mb-1 block help-text" for="soft-stop">Soft stop <span class="field-req" aria-hidden="true">*</span></label>
+                <input class="input" id="soft-stop" name="uberSoftStop" type="number" inputmode="numeric" min="1" placeholder="e.g. 400" required value="${Number(s.uberSoftStop || 400)}" />
               </div>
               <div class="flex-1">
-                <label class="mb-1 block help-text" for="uber-cap">Hard cap</label>
-                <input class="input" id="uber-cap" name="uberCap" type="number" min="1" value="${Number(s.uberCap || 500)}" />
+                <label class="mb-1 block help-text" for="uber-cap">Hard cap <span class="field-req" aria-hidden="true">*</span></label>
+                <input class="input" id="uber-cap" name="uberCap" type="number" inputmode="numeric" min="1" placeholder="e.g. 500" required value="${Number(s.uberCap || 500)}" />
               </div>
             </div>
             <button class="btn w-full" type="submit">Save limits</button>
@@ -207,7 +226,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
         <button type="button" class="review-head w-full !px-0" data-action="toggle-profile-challenge" aria-expanded="${challengeOpen}">
           <div class="min-w-0 text-left">
             <p class="eyebrow mb-0">Challenge</p>
-            <p class="mt-1 text-xs" style="color:var(--mute)">${dayNum}/${length} · ${escapeHtml(status)}</p>
+            <p class="mt-1 text-xs" style="color:var(--mute)">${escapeHtml(prog.label)} · ${escapeHtml(statusLabel)}</p>
           </div>
           <span class="chevron-rot ${challengeOpen ? "is-open" : ""}" aria-hidden="true">${icon("down", "h-5 w-5")}</span>
         </button>
@@ -218,7 +237,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
         <div class="flex items-end justify-between gap-3 mt-2">
           <div>
             <p class="display text-4xl" style="color:var(--build)">${dayNum}/${length}</p>
-            <p class="mt-1 text-sm" style="color:var(--mute)">Status: ${escapeHtml(status)}</p>
+            <p class="mt-1 text-sm" style="color:var(--mute)">Status: ${escapeHtml(statusLabel)}</p>
           </div>
           <p class="text-sm" style="color:var(--text-soft)">${start ? `Started ${formatDisplayDate(start)}` : "Not started"}</p>
         </div>
@@ -241,7 +260,8 @@ export function renderProfile(state, ui = {}, profiles = []) {
             premium
               ? `
           <form class="challenge-custom-row" data-action="set-custom-challenge-length">
-            <input class="input" type="number" name="days" min="7" max="365" placeholder="${copy.challenge.customLabel}" value="${isCustomLength ? lengthChoice : ""}" />
+            <label class="sr-only" for="profile-custom-days">${escapeHtml(copy.challenge.customLabel)}</label>
+            <input class="input" id="profile-custom-days" type="number" inputmode="numeric" name="days" min="7" max="365" placeholder="e.g. 45" value="${isCustomLength ? lengthChoice : ""}" />
             <button type="submit" class="btn shrink-0 !text-xs">${copy.challenge.customSave}</button>
           </form>`
               : ""
@@ -302,12 +322,11 @@ export function renderProfile(state, ui = {}, profiles = []) {
         ${
           !activeGuestId
             ? `<p class="help-text">
-          Share one guest link per friend. Each slot is its own localStorage. No shared blob, no login wall from the app.
-          You are on the founder track.
+          Share one guest link per friend. Each tester gets separate data on their own device. No account wall.
         </p>
         <div class="panel-quiet space-y-1 !p-3">
           <p class="help-text font-semibold">Local insights (this device)</p>
-          <p class="text-sm">${insights.completedWorkouts} workouts · ${insights.sealedDays} days sealed · ${insights.daysWithChecks} days with checks</p>
+          <p class="text-sm">${insights.completedWorkouts} workouts · ${insights.sealedDays} days sealed · ${insights.daysWithChecks} days with checks · streak ${insights.streak}</p>
         </div>
         <div class="space-y-1">
           ${betaLinks
@@ -341,21 +360,27 @@ export function renderProfile(state, ui = {}, profiles = []) {
 
 export function renderProfileEditorModal(ui, profiles = []) {
   const draft = ui.editingProfile || { id: "", displayName: "" };
+  const nameVal = String(draft.displayName || "");
+  const canSave = nameVal.trim().length > 0;
   const meta = profiles.find((p) => p.id === draft.id);
   return `
     <div class="modal-backdrop">
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Edit profile" data-stop>
         <h2 class="display text-3xl">Edit profile</h2>
-        <p class="mt-1 text-sm" style="color:var(--mute)">${escapeHtml(meta?.preset || "local")} track · on-device only</p>
+        <p class="mt-1 text-sm" style="color:var(--mute)">${escapeHtml(meta?.preset === "marco" ? "sample" : meta?.preset || "local")} track · on-device only</p>
         <form class="mt-4 space-y-3" data-action="save-profile">
           <input type="hidden" name="id" value="${escapeHtml(draft.id || "")}" />
           <div>
-            <label class="mb-1 block text-xs" style="color:var(--mute)" for="profile-name">Display name</label>
-            <input class="input" id="profile-name" name="displayName" required maxlength="48" value="${escapeHtml(draft.displayName || "")}" autocomplete="nickname" />
+            <div class="mb-1 flex items-center justify-between gap-2">
+              <label class="block help-text" for="profile-name">Display name <span class="field-req" aria-hidden="true">*</span></label>
+              <span class="field-counter" data-counter-for="profile-name">${nameVal.length}/24</span>
+            </div>
+            <input class="input" id="profile-name" name="displayName" required maxlength="24" placeholder="Profile name" value="${escapeHtml(nameVal)}" autocomplete="nickname" />
           </div>
+          <p class="form-missing-hint" data-missing-hint ${canSave ? "hidden" : ""}>Enter a display name to save.</p>
           <div class="flex gap-2 pt-2">
             <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
-            <button type="submit" class="btn btn-primary flex-1">Save</button>
+            <button type="submit" class="btn btn-primary flex-1" ${canSave ? "" : "disabled"}>Save</button>
           </div>
         </form>
       </div>
@@ -370,11 +395,39 @@ export function renderDeleteProfileModal(ui) {
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Remove profile" data-stop>
         <h2 class="display text-3xl">Remove profile?</h2>
         <p class="mt-2 text-sm" style="color:var(--mute)">
-          Deletes <strong>${escapeHtml(draft.displayName || "this profile")}</strong> and its local data on this device. Cannot be undone.
+          Deletes <strong>${escapeHtml(draft.displayName || "this profile")}</strong> and its local data on this device. Undo will be available briefly after removing.
         </p>
         <div class="mt-4 flex gap-2">
           <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
           <button type="button" class="btn btn-danger flex-1" data-action="confirm-delete-profile" data-id="${escapeHtml(draft.id || "")}">Remove</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export function renderImportPreviewModal(ui, profiles = []) {
+  const imp = ui?.pendingImport;
+  if (!imp) return "";
+  const names = (imp.profileNames || []).join(", ") || "Untitled track";
+  const currentNames = profiles.map((p) => p.displayName).join(", ") || "Current track";
+  return `
+    <div class="modal-backdrop modal-enter">
+      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="Preview backup import" data-stop>
+        <p class="eyebrow" style="color:var(--maintain)">Backup import</p>
+        <h2 class="display text-3xl mt-1">Replace current data?</h2>
+        <p class="mt-2 text-sm" style="color:var(--text-soft)">Importing replaces the tracks on this device (${escapeHtml(currentNames)}).</p>
+        <div class="mt-4 panel-quiet space-y-1.5 text-sm">
+          <p class="help-text font-semibold">Incoming backup (v${escapeHtml(imp.version)})</p>
+          <p>${escapeHtml(imp.profileCount)} track${imp.profileCount === 1 ? "" : "s"}: <strong>${escapeHtml(names)}</strong></p>
+          <p style="color:var(--text-soft)">${imp.completionDays} days with checks · ${imp.workouts} workouts · ${imp.moneyEntries} money entries · ${imp.outreachEntries} outreach logs</p>
+        </div>
+        <div class="mt-4 flex flex-col gap-2">
+          <button type="button" class="btn w-full" data-action="export-backup">Export current data first</button>
+          <div class="flex gap-2">
+            <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
+            <button type="button" class="btn btn-primary flex-1" data-action="confirm-import-backup">Replace with backup</button>
+          </div>
         </div>
       </div>
     </div>
@@ -387,7 +440,7 @@ export function renderResetConfirmModal(state) {
     <div class="modal-backdrop">
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Confirm reset" data-stop tabindex="-1">
         <h2 class="display text-3xl">Reset everything?</h2>
-        <p class="mt-2 text-sm" style="color:var(--mute)">This clears streak history, miles, hustle checks, and Day 30 answers on this device.</p>
+        <p class="mt-2 text-sm" style="color:var(--mute)">This clears streak history, money logs, hustle checks, and review answers on this device.</p>
         ${stale ? `<p class="mt-2 text-sm banner banner-warn">No recent export on file. Export JSON first if you want a way back.</p>` : ""}
         <div class="mt-4 flex flex-col gap-2">
           <button type="button" class="btn w-full" data-action="export-backup">Export JSON first</button>

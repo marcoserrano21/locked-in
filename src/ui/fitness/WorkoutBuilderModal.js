@@ -1,5 +1,5 @@
 import { escapeHtml } from "../dom.js";
-import { defaultFitnessSettings } from "../../fitness.js";
+import { defaultFitnessSettings, EQUIPMENT_OPTIONS } from "../../fitness.js";
 import { levelVolumeHint } from "../../fitness-plan.js";
 import { renderMuscleGroupPicker } from "./MuscleGroupPicker.js";
 
@@ -45,12 +45,23 @@ export function renderWorkoutBuilderModal(ui, state) {
   const hint = levelVolumeHint(level, count || 1, splitType, settings.sessionMinutes || 60);
   const presets = presetsForSplit(splitType);
   const isCustom = preset === "custom";
+  const eqList = Array.isArray(settings.equipmentAvailable) ? settings.equipmentAvailable : [];
+  const isBwOnly = eqList.length === 1 && eqList[0] === "bodyweight";
+  const gearSummary = isBwOnly
+    ? "Bodyweight only"
+    : eqList.length >= EQUIPMENT_OPTIONS.length
+      ? "Full gym"
+      : `${eqList.length} gear item${eqList.length === 1 ? "" : "s"}`;
+  const estMin = splitType === "hiit" ? Math.min(5, hint.max) : hint.min;
+  const estMax = splitType === "hiit" ? Math.min(6, hint.max) : hint.max;
+  const estRange = estMin === estMax ? `${estMin}` : `${estMin}-${estMax}`;
+  const saveLabel = count ? `Save · ${count} muscle group${count === 1 ? "" : "s"}` : "Save";
   const title = splitType === "hiit" ? "Pick interval zones" : splitType === "calisthenics" ? "Pick calisthenics focus" : "Pick muscles";
   const subtitle = splitType === "hiit"
     ? "3-5 rounds · 20-45s work · short controlled recovery."
     : splitType === "calisthenics"
       ? "Bodyweight progressions and skill-first strength."
-      : `${hint.label}. Gear and prefs already locked in.`;
+      : `${hint.label}.`;
 
   return `
     <div class="modal-backdrop modal-enter">
@@ -61,6 +72,10 @@ export function renderWorkoutBuilderModal(ui, state) {
         </div>
         <h2 class="display text-[1.75rem] leading-tight mt-4 shrink-0">${title}</h2>
         <p class="mt-2 text-sm shrink-0" style="color:var(--mute)">${escapeHtml(subtitle)}</p>
+        <div class="mt-2 flex items-center justify-between gap-2 shrink-0">
+          <p class="help-text">Gear: <strong style="color:var(--text-soft)">${escapeHtml(gearSummary)}</strong></p>
+          <button type="button" class="btn !min-h-9 !px-3 !text-xs shrink-0" data-action="workout-builder-change-gear">Change gear</button>
+        </div>
 
         <div class="segment mt-4 shrink-0" role="group" aria-label="Workout preset">
           ${presets
@@ -80,8 +95,13 @@ export function renderWorkoutBuilderModal(ui, state) {
         </div>
         <div class="shrink-0 pt-4 border-t mt-4 space-y-2" style="border-color:var(--rail)">
           <button type="button" class="btn btn-primary w-full !min-h-11" data-action="save-workout-plan" ${count ? "" : "disabled"}>
-            Save${count ? ` · ${count}` : ""}
+            ${escapeHtml(saveLabel)}
           </button>
+          ${
+            count
+              ? `<p class="help-text text-center">Builds ${estRange} exercises across your selected group${count === 1 ? "" : "s"}.</p>`
+              : `<p class="form-missing-hint text-center">Pick at least one muscle group to build.</p>`
+          }
           <button type="button" class="w-full text-center text-xs font-semibold py-2" style="color:var(--mute)" data-action="open-add-exercise-empty">Add single exercise instead</button>
         </div>
       </div>

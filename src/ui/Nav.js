@@ -10,21 +10,26 @@ const TABS = [
 
 export function visibleTabs(state) {
   const s = state?.settings || {};
-  const unlocked = s.modulesUnlocked || {};
+  const isFull = s.appMode === "full";
   const isMarco = state?.preset === "marco";
   const moneyLabel = isMarco ? "Miles" : "Money";
-  // One label for everyone. The screen holds both Fitness and Hustle behind a
-  // toggle, so a focus-dependent label sent schedule users to a workout log.
-  const freelanceLabel = "Train";
   return TABS.filter((t) => {
-    if (t.id === "proof") return Boolean(unlocked.proof);
-    if (t.id === "miles") return Boolean(unlocked.miles);
-    return t.id === "today" || t.id === "freelance" || t.id === "profile";
+    if (t.id === "miles") return isFull;
+    return t.id === "today" || t.id === "freelance" || t.id === "proof" || t.id === "profile";
   }).map((t) => {
     if (t.id === "miles") return { ...t, label: moneyLabel };
-    if (t.id === "freelance") return { ...t, label: freelanceLabel };
+    if (t.id === "freelance") return { ...t, label: "Train" };
     return t;
   });
+}
+
+export function tabLabelFor(tabId, state) {
+  const isMarco = state?.preset === "marco";
+  if (tabId === "freelance") return "Train";
+  if (tabId === "miles") return isMarco ? "Miles" : "Money";
+  if (tabId === "proof") return "Proof";
+  if (tabId === "profile") return "Profile";
+  return "Today";
 }
 
 export function renderNav(activeTab, state) {

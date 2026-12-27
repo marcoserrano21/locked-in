@@ -1,12 +1,12 @@
-/** Marco voice: short, curious, proof-over-vibes. No em dashes. */
+/** Product voice: short, direct, proof-over-vibes. No em dashes. */
 
 export const copy = {
   today: {
     eyebrow: "Today",
-    headline: (name) => `Stay locked in, ${name}`,
+    headline: (name) => (name ? `Stay locked in, ${name}` : "One block at a time."),
     editEyebrow: "Today · Edit",
     editTitle: "Edit the track",
-    editSubtitle: (day, length) => `Day ${day}/${length}. Change structure here. Check blocks in Track.`,
+    editSubtitle: (day, length) => `Day ${day} of ${length}. Change structure here. Check blocks in Track.`,
     softNote: "Soft targets don't count toward streak.",
     nowSubtitle: "One block at a time. Core counts. Soft doesn't.",
     sealedTitle: "All core blocks done.",
@@ -21,8 +21,8 @@ export const copy = {
     step2Subtitle: "Pick your starting lane. You can use everything later.",
     step3Title: "Build days",
     step3Subtitle: "Pick build days and a starter template. Edit blocks anytime.",
-    step4Title: "Simple or Complete?",
-    step4Subtitle: "Simple keeps Today, Train, and Profile. Complete still starts quiet. Proof unlocks after your first core check.",
+    step4Title: "Simple or Full?",
+    step4Subtitle: "Simple has 4 tabs: Today, Train, Proof, and Profile. Full adds Money (5 tabs).",
     step5Title: "Lock in.",
     step5Subtitle: "Pick your challenge length. Proof over vibes.",
   },
@@ -56,8 +56,11 @@ export const copy = {
     mondayFlow: "Monday money block. Weekly Flow is still open.",
     workoutBlock: "Workout block's still open. Log it while it's fresh.",
     workoutLate: "Workout block still open and it's late. Log before midnight.",
-    milesSoft: (pct) => `Miles at ${pct}% of soft stop. Respect the bridge.`,
-    day30Early: (day, n) => `Day ${day}. ${n} Day 30 answers still open. Early beats surprise.`,
-    day30Late: (day) => `Day ${day}. Over half of Day 30 is unanswered. Finish strong.`,
+    moneySoft: (pct, isMiles = false) =>
+      isMiles
+        ? `Miles at ${pct}% of soft stop. Respect the bridge.`
+        : `Money target at ${pct}% of soft stop. Respect your limit.`,
+    reviewEarly: (day, length, n) => `Day ${day} of ${length}. ${n} review answer${n === 1 ? "" : "s"} still open. Early beats surprise.`,
+    reviewLate: (day, length) => `Day ${day} of ${length}. Over half of your review is unanswered. Finish strong.`,
   },
 };

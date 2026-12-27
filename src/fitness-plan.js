@@ -10,6 +10,7 @@ import {
   suggestedNextLoad,
   restSecondsForGoal,
   isCompoundLift,
+  exerciseMatchesEquipment,
 } from "./fitness.js";
 
 /** Legacy level floors — duration is the primary driver now. */
@@ -271,6 +272,7 @@ function isCalisthenicsExercise(ex) {
     eq.includes("bodyweight") ||
     eq.includes("rings") ||
     eq.includes("parallettes") ||
+    eq.includes("pullup_bar") ||
     eq.includes("band")
   );
 }
@@ -314,7 +316,7 @@ function candidatesForGroup(group, { equipment, blockedSet, log, hit, goalCfg, s
   const rows = exercisesSeed
     .filter((ex) => normalizeMuscleGroup(ex.muscleGroup) === group)
     .filter((ex) => !blockedSet.has(String(ex.name).toLowerCase()))
-    .filter((ex) => equipmentMatch(ex.equipment || [], equipment));
+    .filter((ex) => exerciseMatchesEquipment(ex, equipment));
   const modeFiltered = rows.filter((ex) => {
     if (splitType === "calisthenics") return isCalisthenicsExercise(ex);
     if (splitType === "hiit") return isHiitSuitable(ex, level);
@@ -374,14 +376,33 @@ function inferSessionRecipe(groups = [], splitType = "ppl") {
 
 function resolveVolume(splitType, level, goalCfg, sessionMinutes = 60) {
   const mins = normalizeSessionMinutes(sessionMinutes);
+  if (level === "beginner") {
+    let min;
+    let max;
+    if (mins <= 30) {
+      min = 4;
+      max = 5;
+    } else if (mins <= 60) {
+      min = 5;
+      max = 6;
+    } else {
+      min = 6;
+      max = 8;
+    }
+    if (goalCfg.durationMaxDelta != null) {
+      max = Math.max(min, max + goalCfg.durationMaxDelta);
+    }
+    min = Math.max(4, min);
+    max = Math.max(min, max);
+    return { min, max, sessionMinutes: mins };
+  }
+
   const dur = DURATION_VOLUME[mins] || DURATION_VOLUME[60];
   let min = dur.min;
   let max = dur.max;
 
   // Level nudge inside the duration band
-  if (level === "beginner") {
-    max = Math.max(min, max - 1);
-  } else if (level === "expert") {
+  if (level === "expert") {
     min = Math.min(max, min + 1);
   }
 

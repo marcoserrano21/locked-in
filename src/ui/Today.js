@@ -1,4 +1,3 @@
-import playbookSeed from "../../content/freelance.playbook.json";
 import { DAY_NAMES, DAY_NAMES_FULL, dayType } from "../schedule.js";
 import {
   todayKey,
@@ -10,9 +9,14 @@ import {
   addDays,
   parseDateKey,
 } from "../dates.js";
-import { challengeDayNumber } from "../challenge.js";
+import { challengeProgress } from "../challenge.js";
 import { computeStreak, completionForDate, isDone } from "../streaks.js";
-import { describeOverride, resolveBlocksForDate } from "../work.js";
+import {
+  describeOverride,
+  resolveBlocksForDate,
+  sortBlocksChronological,
+  findNextCoreBlock,
+} from "../work.js";
 import { escapeHtml, icon, tagChips } from "./dom.js";
 import { tagsToFormValue } from "../tags.js";
 import { formatTimeShort } from "./plan/ScheduleTimeline.js";
@@ -25,34 +29,6 @@ import { copy } from "../copy/voice.js";
 import { renderDateField } from "./DatePicker.js";
 
 const AT_RISK_HOUR = 18; // 6pm local
-
-function findNowBlock(blocks, doneLookup, coresComplete = false) {
-  const pool = coresComplete ? blocks.filter((b) => !b.soft) : blocks;
-  if (coresComplete && pool.every((b) => doneLookup[b.id])) {
-    return { focus: null, mode: "sealed" };
-  }
-  const mins = nowMinutes();
-  let current = null;
-  let next = null;
-  for (const b of pool) {
-    const start = parseTimeToMinutes(b.time);
-    if (start == null) continue;
-    if (start <= mins) current = b;
-    if (start > mins && !next) next = b;
-  }
-  const focus =
-    (current && !doneLookup[current.id] && current) ||
-    next ||
-    pool.find((b) => !doneLookup[b.id]) ||
-    pool[0];
-  const mode =
-    current && focus?.id === current.id && !doneLookup[current.id]
-      ? "now"
-      : next && focus?.id === next.id
-        ? "next"
-        : "focus";
-  return { focus, mode };
-}
 
 function isAtRisk(blocks, doneLookup, completion, isToday) {
   if (!isToday || completion.complete || !completion.coreCount) return false;
@@ -76,7 +52,7 @@ function editToggleBtn(todayMode) {
 const STATUS_DUPLICATE_HINTS = new Set(["empty-wizard", "streak-risk"]);
 
 function renderCoachStrip(state, focusBlock) {
-  const playbook = mergePlaybookFor(state) || playbookSeed;
+  const playbook = mergePlaybookFor(state);
   const hints = coachHints(state, { playbook, focusBlock });
   const h = hints.find((hint) => !STATUS_DUPLICATE_HINTS.has(hint.id));
   if (!h) return "";
@@ -97,22 +73,19 @@ function renderCoachStrip(state, focusBlock) {
     </div>`;
 }
 
-function challengeDayNum(state) {
-  return state.challenge ? challengeDayNumber(state.challenge) : 0;
-}
-
-function challengeLength(state) {
-  return state.challenge?.lengthDays || state.settings?.challengeLength || 30;
+function challengeStatLabel(state) {
+  const p = challengeProgress(state.challenge);
+  if (!p.started && p.status === "upcoming") return `Starts in <strong>${p.daysUntilStart}d</strong>`;
+  if (p.status === "completed") return `Done <strong>${p.lengthDays}/${p.lengthDays}</strong>`;
+  return `Day <strong>${p.dayNumber}/${p.lengthDays}</strong>`;
 }
 
 export function renderStatsRail(state, selectedDate) {
-  const dayNum = challengeDayNum(state);
-  const length = challengeLength(state);
   const streak = computeStreak(state);
   const completion = completionForDate(state, selectedDate || todayKey());
   return `
     <div class="stats-inline" data-region="stats-rail" role="group" aria-label="Day stats">
-      <span>Day <strong>${dayNum}/${length}</strong></span>
+      <span>${challengeStatLabel(state)}</span>
       <span class="stats-inline-sep" aria-hidden="true">·</span>
       <span>Streak <strong class="stats-inline-streak">${streak}</strong></span>
       <span class="stats-inline-sep" aria-hidden="true">·</span>
@@ -124,17 +97,30 @@ function renderBackupBanner(state) {
   const s = state.settings || {};
   if (s.backupNudgeDismissed) return "";
   if (!isBackupStale(s.lastBackupAt)) return "";
-  const dayNum = challengeDayNum(state);
+  const dayNum = challengeProgress(state.challenge).dayNumber;
   if (dayNum > 0 && dayNum < 3) return "";
   const since = daysSinceBackup(s.lastBackupAt);
   const age =
     since == null ? `${BACKUP_STALE_DAYS}+ days` : `${since} day${since === 1 ? "" : "s"}`;
   return `
-    <div class="banner banner-warn flex flex-wrap items-center gap-2 !py-2.5" data-region="backup-banner" role="status">
-      <span class="text-xs flex-1 min-w-0" style="color:var(--text-soft)">No fresh export (${escapeHtml(age)}). Export is your account on this phone.</span>
-      <button type="button" class="coach-strip-link !text-xs" data-action="export-backup">Export</button>
-      <button type="button" class="coach-strip-link !text-xs" data-action="dismiss-backup-nudge">Not now</button>
-    </div>`;
+    <aside class="panel-quiet" data-region="today-nudge" role="status" aria-label="Backup reminder">
+      <p class="eyebrow mb-1" style="color:var(--maintain)">Backup</p>
+      <p class="text-sm" style="color:var(--text-soft)">No fresh export (${escapeHtml(age)}). Export is your account on this phone.</p>
+      <div class="mt-3 flex gap-2">
+        <button type="button" class="btn btn-primary flex-1" data-action="export-backup">Export JSON</button>
+        <button type="button" class="btn flex-1" data-action="dismiss-backup-nudge">Not now</button>
+      </div>
+    </aside>`;
+}
+
+function renderTodayNudge(state, opts = {}) {
+  return (
+    renderBackupBanner(state) ||
+    renderInstallTip(state, {
+      canInstall: Boolean(opts.canInstall),
+      standalone: opts.standalone,
+    })
+  );
 }
 
 function renderStatusBanner(state, ui, ctx) {
@@ -142,23 +128,44 @@ function renderStatusBanner(state, ui, ctx) {
     canEdit,
     isToday,
     isYesterday,
+    isFuture,
+    isPastLocked,
     completion,
     blocks,
     focus,
     softRemaining,
     override,
-    doneLookup,
     selectedDate,
     pct,
     atRisk,
   } = ctx;
   const left = Math.max(0, completion.coreCount - completion.doneCore);
 
+  if (isFuture) {
+    return `
+      <div class="status-banner" data-region="now-card" role="status">
+        <div class="min-w-0 flex-1">
+          <p class="status-banner-text">Preview · ${escapeHtml(formatDisplayDate(selectedDate))}</p>
+          <p class="status-banner-sub">Preview only. Blocks unlock on ${escapeHtml(formatDisplayDate(selectedDate))}.</p>
+        </div>
+      </div>`;
+  }
+
+  if (isPastLocked) {
+    return `
+      <div class="status-banner" data-region="now-card" role="status">
+        <div class="min-w-0 flex-1">
+          <p class="status-banner-text">Past day · ${completion.doneCore}/${completion.coreCount} core</p>
+          <p class="status-banner-sub">View only. Editing stays open for today${state.settings.yesterdayCatchUp !== false ? " and yesterday" : ""}.</p>
+        </div>
+      </div>`;
+  }
+
   if (completion.complete && isToday) {
     return `
       <div class="status-banner status-banner-sealed" data-region="now-card" role="status">
         <p class="status-banner-text min-w-0 flex-1">${icon("check", "h-4 w-4")} Day sealed. All core blocks done${softRemaining ? ` · ${softRemaining} soft left` : ""}</p>
-        <button type="button" class="btn btn-primary status-banner-action !min-h-9 !px-3 !text-xs shrink-0" data-action="share-progress" data-scope="day">Share</button>
+        <button type="button" class="btn btn-primary status-banner-action !min-h-11 !px-4 !text-xs shrink-0" data-action="share-progress" data-scope="day">Share</button>
       </div>`;
   }
 
@@ -168,7 +175,7 @@ function renderStatusBanner(state, ui, ctx) {
         <div class="min-w-0 flex-1">
           <p class="status-banner-text">${copy.today.emptyTrack}</p>
         </div>
-        <button type="button" class="btn btn-primary !min-h-9 !px-3 !text-xs shrink-0" data-action="today-mode" data-mode="edit">Edit</button>
+        <button type="button" class="btn btn-primary !min-h-11 !px-4 !text-xs shrink-0" data-action="today-mode" data-mode="edit">Edit</button>
       </div>`;
   }
 
@@ -196,7 +203,7 @@ function renderStatusBanner(state, ui, ctx) {
       </div>
       ${
         focus && canEdit && !completion.complete
-          ? `<button type="button" class="btn btn-primary !min-h-9 !px-3 !text-xs shrink-0" data-action="toggle-block" data-id="${escapeHtml(focus.id)}" data-date="${selectedDate}">Check</button>`
+          ? `<button type="button" class="btn btn-primary !min-h-11 !px-4 !text-xs shrink-0" data-action="toggle-block" data-id="${escapeHtml(focus.id)}" data-date="${selectedDate}" data-source="header">Check</button>`
           : ""
       }
     </div>`;
@@ -207,13 +214,7 @@ function renderTomorrowFooter(state, selectedDate) {
   const dow = new Date(`${tomorrow}T12:00:00`).getDay();
   const type = dayType(dow, state);
   const blocks = resolveBlocksForDate(state, tomorrow);
-  const first = [...blocks].sort((a, b) => {
-    const am = parseTimeToMinutes(a.time);
-    const bm = parseTimeToMinutes(b.time);
-    if (am == null) return 1;
-    if (bm == null) return -1;
-    return am - bm;
-  })[0];
+  const first = sortBlocksChronological(blocks)[0];
   const typeLabel = type === "foundation" ? "Build day" : "Maintenance day";
   const firstLine = first?.time ? `first block ${formatTimeShort(first.time)}` : "no blocks yet";
   return `
@@ -223,27 +224,20 @@ function renderTomorrowFooter(state, selectedDate) {
 }
 
 function coachHasEditHint(state) {
-  const playbook = mergePlaybookFor(state) || playbookSeed;
+  const playbook = mergePlaybookFor(state);
   return coachHints(state, { playbook }).some((h) => h.action === "open-edit");
 }
 
 function renderHybridBlockList(state, blocks, selectedDate, canEdit, focusId) {
-  const sorted = [...blocks].sort((a, b) => {
-    const am = parseTimeToMinutes(a.time);
-    const bm = parseTimeToMinutes(b.time);
-    if (am == null && bm == null) return 0;
-    if (am == null) return 1;
-    if (bm == null) return -1;
-    return am - bm;
-  });
+  const sorted = sortBlocksChronological(blocks);
   return sorted
     .map((b) => {
       const done = isDone(state, selectedDate, b.id);
-      const isFocus = focusId && b.id === focusId;
+      const isFocus = canEdit && focusId && b.id === focusId;
       const chips = tagChips(b.tags, b.soft);
       const tagPreview = tagsToFormValue(b.tags || []);
       return `
-        <button type="button" class="hybrid-row ${done ? "is-done" : ""} ${isFocus ? "is-focus" : ""}" data-action="toggle-block" data-id="${escapeHtml(b.id)}" data-date="${selectedDate}" data-block-id="${escapeHtml(b.id)}" data-preview-label="${escapeHtml(b.label || "")}" data-preview-time="${escapeHtml(formatTimeShort(b.time))}" data-preview-tags="${escapeHtml(tagPreview)}" data-preview-soft="${b.soft ? "1" : "0"}" data-preview-details="${escapeHtml(b.details || "")}" ${canEdit ? "" : "disabled"} aria-pressed="${done}">
+        <button type="button" class="hybrid-row ${done ? "is-done" : ""} ${isFocus ? "is-focus" : ""} ${canEdit ? "" : "is-locked"}" data-action="toggle-block" data-id="${escapeHtml(b.id)}" data-date="${selectedDate}" data-block-id="${escapeHtml(b.id)}" data-preview-label="${escapeHtml(b.label || "")}" data-preview-time="${escapeHtml(formatTimeShort(b.time))}" data-preview-tags="${escapeHtml(tagPreview)}" data-preview-soft="${b.soft ? "1" : "0"}" data-preview-details="${escapeHtml(b.details || "")}" ${canEdit ? "" : 'aria-disabled="true"'} aria-pressed="${done}">
           <span class="hybrid-rail" aria-hidden="true">
             <span class="hybrid-time">${escapeHtml(formatTimeShort(b.time))}</span>
             <span class="hybrid-dot"></span>
@@ -259,7 +253,7 @@ function renderHybridBlockList(state, blocks, selectedDate, canEdit, focusId) {
 }
 
 function renderDayPanel(state, ui, ctx) {
-  const { selectedDate, selectedDay, canEdit, blocks, completion, type, override, focus } = ctx;
+  const { selectedDate, selectedDay, canEdit, isToday, isYesterday, isFuture, isPastLocked, blocks, completion, type, override, focus } = ctx;
   const week = Array.from({ length: 7 }, (_, i) => dateKey(addDays(parseDateKey(todayKey()), i)));
   const realToday = todayKey();
   const pills = week
@@ -271,12 +265,26 @@ function renderDayPanel(state, ui, ctx) {
       const isRealToday = key === realToday;
       return `
         <button type="button" class="pill-day ${dayType(dow, state)} ${active ? "is-active" : ""} ${sealed ? "is-done" : ""} ${isRealToday ? "is-today" : ""}" data-action="select-date" data-date="${key}" data-day="${dow}" aria-label="${DAY_NAMES[dow]} ${formatDisplayDate(key)}${sealed ? ", sealed" : ""}${isRealToday ? ", today" : ""}" aria-pressed="${active}">
-          <span class="block text-[10px] font-semibold">${DAY_NAMES[dow]}</span>
-          <span class="block text-[11px]">${formatDisplayDate(key).slice(0, 5)}</span>
+          <span class="block text-xs font-semibold">${DAY_NAMES[dow]}</span>
+          <span class="block text-xs">${formatDisplayDate(key).slice(0, 5)}</span>
           ${isRealToday ? '<span class="pill-today-dot" aria-hidden="true"></span>' : ""}
         </button>`;
     })
     .join("");
+
+  const listHeading = isToday
+    ? "Today's blocks"
+    : isYesterday
+      ? "Yesterday's blocks"
+      : isFuture
+        ? `Preview · ${DAY_NAMES_FULL[selectedDay]} blocks`
+        : `${formatDisplayDate(selectedDate)} blocks`;
+
+  const lockHelper = isFuture
+    ? `<p class="help-text mb-2">Preview only. Checks unlock on ${escapeHtml(formatDisplayDate(selectedDate))}.</p>`
+    : isPastLocked
+      ? `<p class="help-text mb-2">Past day — view only.</p>`
+      : "";
 
   const hideEmptyEdit = coachHasEditHint(state);
   const listHtml = `<div class="hybrid-list" data-region="block-list">${
@@ -309,23 +317,27 @@ function renderDayPanel(state, ui, ctx) {
         })}
       </div>
       <div class="mb-3 day-pill-grid" role="group" aria-label="This week">${pills}</div>
-      <p class="eyebrow mb-2">Today's blocks</p>
+      <p class="eyebrow mb-1">${escapeHtml(listHeading)}</p>
+      ${lockHelper}
       ${listHtml}
       ${ctx.isToday && completion.complete ? renderTomorrowFooter(state, selectedDate) : ""}
     </section>`;
 }
 
 function buildTrackContext(state, ui) {
-  const selectedDate = ui.selectedDate || todayKey();
+  const realToday = todayKey();
+  const selectedDate = ui.selectedDate || realToday;
   const selectedDay = new Date(`${selectedDate}T12:00:00`).getDay();
-  const isToday = selectedDate === todayKey();
+  const isToday = selectedDate === realToday;
   const isYesterday = selectedDate === yesterdayKey();
-  const canEdit = isToday || (isYesterday && state.settings.yesterdayCatchUp);
+  const isFuture = selectedDate > realToday;
+  const canEdit = isToday || (isYesterday && state.settings.yesterdayCatchUp !== false);
+  const isPastLocked = !isToday && !isFuture && !canEdit;
   const blocks = resolveBlocksForDate(state, selectedDate);
   const completion = completionForDate(state, selectedDate);
   const type = dayType(selectedDay, state);
   const doneLookup = state.completions?.[selectedDate] || {};
-  const { focus, mode } = findNowBlock(blocks, doneLookup, completion.complete);
+  const { focus, mode } = findNextCoreBlock(blocks, doneLookup, nowMinutes());
   const softRemaining = blocks.filter((b) => b.soft && !doneLookup[b.id]).length;
   const override = state.workOverrides?.[selectedDate];
   const pct = completion.coreCount ? Math.round((completion.doneCore / completion.coreCount) * 100) : 0;
@@ -335,6 +347,8 @@ function buildTrackContext(state, ui) {
     selectedDay,
     isToday,
     isYesterday,
+    isFuture,
+    isPastLocked,
     canEdit,
     blocks,
     completion,
@@ -362,13 +376,13 @@ export function patchTodayTrack(root, state, ui, opts = {}) {
   const stats = screen.querySelector('[data-region="stats-rail"]');
   if (stats) stats.outerHTML = renderStatsRail(state, ctx.selectedDate);
 
-  const backup = screen.querySelector('[data-region="backup-banner"]');
-  const backupHtml = renderBackupBanner(state);
-  if (backup && backupHtml) backup.outerHTML = backupHtml;
-  else if (backup && !backupHtml) backup.remove();
-  else if (!backup && backupHtml) {
+  const nudge = screen.querySelector('[data-region="today-nudge"]');
+  const nudgeHtml = renderTodayNudge(state, opts);
+  if (nudge && nudgeHtml) nudge.outerHTML = nudgeHtml;
+  else if (nudge && !nudgeHtml) nudge.remove();
+  else if (!nudge && nudgeHtml) {
     const dayPanel = screen.querySelector('[data-region="day-panel"]');
-    if (dayPanel) dayPanel.insertAdjacentHTML("afterend", backupHtml);
+    if (dayPanel) dayPanel.insertAdjacentHTML("afterend", nudgeHtml);
   }
 
   const coach = screen.querySelector('[data-region="coach-banners"]');
@@ -378,7 +392,7 @@ export function patchTodayTrack(root, state, ui, opts = {}) {
   else if (coach && !coachHtml) coach.remove();
   else if (!coach && coachHtml) {
     const now = screen.querySelector('[data-region="now-card"]');
-    if (now) now.insertAdjacentHTML("beforebegin", coachHtml);
+    if (now) now.insertAdjacentHTML("afterend", coachHtml);
   }
 
   const now = screen.querySelector('[data-region="now-card"]');
@@ -397,18 +411,20 @@ export function patchTodayTrack(root, state, ui, opts = {}) {
 
 export function renderToday(state, ui, opts = {}) {
   const todayMode = ui.todayMode || "track";
-  const dayNum = challengeDayNum(state);
-  const length = challengeLength(state);
+  const prog = challengeProgress(state.challenge);
+  const dayNum = prog.dayNumber;
+  const length = prog.lengthDays;
 
   if (todayMode === "edit") {
+    const isSample = state.preset === "marco";
     return `
       <section class="screen">
         <header class="page-header">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="eyebrow">${copy.today.editEyebrow}</p>
-              <h1 class="display">${copy.today.editTitle}</h1>
-              <p class="mt-2 text-sm" style="color:var(--mute)">${copy.today.editSubtitle(dayNum, length)}</p>
+              <p class="eyebrow">${isSample ? `${copy.today.editTitle} · Sample` : copy.today.editTitle}</p>
+              <h1 class="display">Today</h1>
+              <p class="mt-2 text-sm" style="color:var(--header-soft)">${copy.today.editSubtitle(dayNum, length)}</p>
             </div>
             ${editToggleBtn(todayMode)}
           </div>
@@ -420,7 +436,8 @@ export function renderToday(state, ui, opts = {}) {
   }
 
   const ctx = buildTrackContext(state, ui);
-  const displayName = String(state.settings?.displayName || "").trim() || "Marco";
+  const displayName = String(state.settings?.displayName || "").trim();
+  const isSample = state.preset === "marco";
   const showCoachStrip =
     ctx.isToday && !ctx.completion.complete && renderCoachStrip(state, ctx.focus);
 
@@ -429,8 +446,10 @@ export function renderToday(state, ui, opts = {}) {
       <header class="page-header">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <p class="eyebrow">${copy.today.eyebrow}</p>
-            <h1 class="display">${escapeHtml(copy.today.headline(displayName))}</h1>
+            <p class="eyebrow">${isSample ? "Today · Sample" : copy.today.eyebrow}</p>
+            <h1 class="display">Today</h1>
+            <p class="mt-1 text-sm" style="color:var(--header-soft)">${escapeHtml(copy.today.headline(displayName))}</p>
+            ${isSample ? `<p class="mt-1 help-text">Sample day with example data. Create your own blank track in Profile.</p>` : ""}
           </div>
           <div class="flex shrink-0 items-center gap-1">
             ${
@@ -441,7 +460,7 @@ export function renderToday(state, ui, opts = {}) {
                 });
                 const showTour = !state.settings?.tourCompleted && !sealedBefore;
                 return showTour
-                  ? `<button type="button" class="btn shrink-0 !min-h-10 !px-3 !text-xs" data-action="open-tips" data-track="today">${copy.today.quickTour}</button>`
+                  ? `<button type="button" class="btn shrink-0 !min-h-11 !px-3 !text-xs" data-action="open-tips" data-track="today">${copy.today.quickTour}</button>`
                   : "";
               })()
             }
@@ -452,13 +471,12 @@ export function renderToday(state, ui, opts = {}) {
 
       ${renderStatsRail(state, ctx.selectedDate)}
       ${renderFlash(ui.flash)}
-      ${showCoachStrip || ""}
 
       ${renderStatusBanner(state, ui, ctx)}
+      ${showCoachStrip || ""}
       ${renderDayPanel(state, ui, ctx)}
 
-      ${renderBackupBanner(state)}
-      ${renderInstallTip(state, { canInstall: Boolean(opts.canInstall) })}
+      ${renderTodayNudge(state, opts)}
     </section>
   `;
 }
