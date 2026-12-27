@@ -25,6 +25,21 @@ import { resolveBlocksForDate } from "./work.js";
 import { storeKeyForGuest, activeGuestId } from "./beta.js";
 import { safePersist, loadRawStore, quarantineCorruptStore, recoveryKeyFor } from "./storage.js";
 import { completionForDate } from "./streaks.js";
+import { getStoredTheme, normalizeTextSize } from "./theme.js";
+
+const VALID_THEMES = ["dark", "light", "high"];
+
+function resolvePreservedPrefs(prevState) {
+  const prevTheme = prevState?.settings?.theme;
+  const fallbackTheme = getStoredTheme();
+  const theme = VALID_THEMES.includes(prevTheme)
+    ? prevTheme
+    : VALID_THEMES.includes(fallbackTheme)
+      ? fallbackTheme
+      : "dark";
+  const textSize = normalizeTextSize(prevState?.settings?.textSize);
+  return { theme, textSize };
+}
 
 const STORE_KEY = storeKeyForGuest();
 const LEGACY_V3 = "marco-tracker-v3";
@@ -676,8 +691,12 @@ export function loadState() {
   const isDemo =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("demo") === "marco";
+  const rawStoredTheme = getStoredTheme();
+  const storedTheme = VALID_THEMES.includes(rawStoredTheme) ? rawStoredTheme : "dark";
   if (isDemo && !activeGuestId) {
-    const profile = makeProfile("marco", "Sample day", defaultProfileData());
+    const sample = defaultProfileData();
+    sample.settings = { ...sample.settings, theme: storedTheme };
+    const profile = makeProfile("marco", "Sample day", sample);
     appRoot = { version: 4, activeProfileId: profile.id, profiles: { [profile.id]: profile } };
     syncActiveFromRoot();
     persist();
@@ -686,7 +705,9 @@ export function loadState() {
 
   needsWelcome = true;
   const blankName = activeGuestId ? `Beta ${activeGuestId.replace("beta-", "")}` : "";
-  const profile = makeProfile("blank", blankName, blankProfileData(blankName));
+  const blank = blankProfileData(blankName);
+  blank.settings = { ...blank.settings, theme: storedTheme };
+  const profile = makeProfile("blank", blankName, blank);
   profile.settings.displayName = blankName;
   appRoot = { version: 4, activeProfileId: profile.id, profiles: { [profile.id]: profile } };
   syncActiveFromRoot();
@@ -729,15 +750,17 @@ export function createProfile(kind = "blank", displayName = "") {
   if (!appRoot?.profiles) return null;
   if (Object.keys(appRoot.profiles).length >= MAX_PROFILES) return null;
   writeActiveIntoRoot();
+  const { theme: prevTheme, textSize: prevTextSize } = resolvePreservedPrefs(state);
   const isSample = kind === "marco";
   const name = displayName.trim() || (isSample ? "Sample profile" : "New track");
   const data = isSample ? defaultProfileData() : blankProfileData(name);
+  data.settings = { ...data.settings, theme: prevTheme, textSize: prevTextSize };
   const profile = makeProfile(isSample ? "marco" : "blank", name, data);
   appRoot.profiles[profile.id] = profile;
   appRoot.activeProfileId = profile.id;
   syncActiveFromRoot();
   resetToTodayUi();
-  setUi({ tab: "today", todayMode: kind === "blank" ? "edit" : "track", flash: null });
+  setUi({ tab: "today", todayMode: kind === "blank" ? "edit" : "track", flash: null, theme: prevTheme });
   notify();
   return profile.id;
 }
@@ -1429,6 +1452,7 @@ export function applySetupWizard({
 }
 
 export function restartFromOnboarding() {
+  const { theme: prevTheme, textSize: prevTextSize } = resolvePreservedPrefs(state);
   try {
     localStorage.removeItem(STORE_KEY);
     localStorage.removeItem(LEGACY_V3);
@@ -1438,12 +1462,15 @@ export function restartFromOnboarding() {
     console.warn("restart clear failed", error);
   }
   needsWelcome = true;
-  const profile = makeProfile("blank", "", blankProfileData(""));
+  const blank = blankProfileData("");
+  blank.settings = { ...blank.settings, theme: prevTheme, textSize: prevTextSize };
+  const profile = makeProfile("blank", "", blank);
   profile.settings.displayName = "";
   appRoot = { version: 4, activeProfileId: profile.id, profiles: { [profile.id]: profile } };
   syncActiveFromRoot();
   setUi({
     tab: "today",
+    theme: prevTheme,
     todayMode: "track",
     hustleView: "fitness",
     hustleTab: "flow",
@@ -1477,13 +1504,19 @@ export function restartFromOnboarding() {
 }
 
 export function loadMarcoDemo() {
+  const { theme: prevTheme, textSize: prevTextSize } = resolvePreservedPrefs(state);
   const sampleData = defaultProfileData();
-  sampleData.settings = { ...sampleData.settings, onboardingCompleted: true };
+  sampleData.settings = {
+    ...sampleData.settings,
+    onboardingCompleted: true,
+    theme: prevTheme,
+    textSize: prevTextSize,
+  };
   const profile = makeProfile("marco", "Sample day", sampleData);
   appRoot = { version: 4, activeProfileId: profile.id, profiles: { [profile.id]: profile } };
   syncActiveFromRoot();
   needsWelcome = false;
-  setUi({ modal: null, welcomeStage: null, tab: "today", todayMode: "track", hustleView: "hustle" });
+  setUi({ modal: null, welcomeStage: null, tab: "today", todayMode: "track", hustleView: "hustle", theme: prevTheme });
   persist();
   notify();
 }

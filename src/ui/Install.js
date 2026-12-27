@@ -106,7 +106,7 @@ export function renderFlash(flash) {
   return `
     <div class="banner ${kind} flex items-start justify-between gap-2" role="alert">
       <span>${escapeHtml(flash.message)}</span>
-      <button type="button" class="icon-btn !h-9 !w-9 !min-h-9 !min-w-9" data-action="dismiss-flash" aria-label="Dismiss message">×</button>
+      <button type="button" class="icon-btn" data-action="dismiss-flash" aria-label="Dismiss message">×</button>
     </div>
   `;
 }

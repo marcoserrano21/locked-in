@@ -205,7 +205,7 @@ export function renderBlockEditorModal(ui) {
             <label class="mb-1 block help-text" for="block-tags">Tags (comma separated)</label>
             <input class="input" id="block-tags" name="tags" maxlength="80" value="${escapeHtml(tags)}" placeholder="workout, deep work" />
           </div>
-          <label class="flex min-h-tap items-center gap-2 text-sm">
+          <label class="flex min-h-tap cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" name="soft" ${draft.soft ? "checked" : ""} />
             Soft target (does not count toward streak)
           </label>

@@ -119,7 +119,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
           </div>
           <p class="mt-2 help-text">${escapeHtml(profileAppModeCopy(state))}</p>
         </div>
-        <label class="flex min-h-tap flex-col gap-2 text-sm">
+        <label class="flex min-h-tap cursor-pointer flex-col gap-2 text-sm">
           <span class="flex items-center justify-between gap-3">
             <span id="catchup-label">Yesterday catch-up</span>
             <input type="checkbox" data-action="toggle-catchup" ${s.yesterdayCatchUp !== false ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="catchup-label" aria-describedby="catchup-help" />
@@ -170,7 +170,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
           ${
             atProfileCap
               ? `<p class="help-text shrink-0">${profiles.length}/${MAX_PROFILES}</p>`
-              : `<button type="button" class="btn !min-h-9 !px-3 !text-xs shrink-0" data-action="create-profile" data-kind="blank">Add</button>`
+              : `<button type="button" class="btn !min-h-11 !px-3 !text-xs shrink-0" data-action="create-profile" data-kind="blank">Add</button>`
           }
         </div>
         <div class="flex flex-wrap gap-2">${trackChips || `<p class="text-sm" style="color:var(--mute)">One track loaded.</p>`}</div>
@@ -305,7 +305,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
           <label class="btn cursor-pointer">Import JSON<input type="file" accept="application/json,.json" class="sr-only" data-action="import-backup" /></label>
           <button type="button" class="btn" data-action="reset-seed">Reset templates</button>
         </div>
-        <label class="flex min-h-tap flex-col gap-2 text-sm">
+        <label class="flex min-h-tap cursor-pointer flex-col gap-2 text-sm">
           <span class="flex items-center justify-between gap-3">
             <span id="reminders-label">Block reminders</span>
             <input type="checkbox" data-action="toggle-block-reminders" ${s.blockReminders ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="reminders-label" aria-describedby="reminders-help" />
@@ -318,7 +318,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
       <details class="panel space-y-3">
         <summary class="cursor-pointer text-sm font-semibold">Beta</summary>
         <div class="mt-3 space-y-3">
-        <label class="flex min-h-tap flex-col gap-2 text-sm">
+        <label class="flex min-h-tap cursor-pointer flex-col gap-2 text-sm">
           <span class="flex items-center justify-between gap-3">
             <span id="premium-beta-label">Enable beta preview</span>
             <input type="checkbox" data-action="toggle-premium-beta" ${s.premiumUnlocked ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="premium-beta-label" aria-describedby="premium-beta-help" />
@@ -340,7 +340,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
               (link) => `
             <div class="beta-link-row">
               <code title="${escapeHtml(link.url)}">${escapeHtml(link.id)}</code>
-              <button type="button" class="btn !min-h-9 !px-3 !text-xs shrink-0" data-action="copy-guest-link" data-url="${escapeHtml(link.url)}">Copy</button>
+              <button type="button" class="btn !min-h-11 !px-3 !text-xs shrink-0" data-action="copy-guest-link" data-url="${escapeHtml(link.url)}">Copy</button>
             </div>`
             )
             .join("")}

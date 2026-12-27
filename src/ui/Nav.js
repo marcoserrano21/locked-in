@@ -37,20 +37,22 @@ export function renderNav(activeTab, state) {
   const isSample = state?.preset === "marco";
   const displayName = String(state?.settings?.displayName || "").trim();
   return `
-    <nav class="nav-shell" role="tablist" aria-label="Primary">
+    <nav class="nav-shell" aria-label="Primary">
       <div class="nav-brand">
         <p class="display text-2xl leading-none">Locked-In</p>
         <p class="nav-brand-sub">${isSample ? "Sample track" : escapeHtml(displayName || "Local track")}</p>
       </div>
       <div class="nav-list flex gap-0.5">
         ${tabs
-          .map(
-            (t) => `
-          <button type="button" class="nav-item ${activeTab === t.id ? "is-active" : ""}" data-action="set-tab" data-tab="${t.id}" role="tab" aria-selected="${activeTab === t.id}">
+          .map((t) => {
+            const isActive = activeTab === t.id;
+            return `
+          <button type="button" class="nav-item ${isActive ? "is-active" : ""}" data-action="set-tab" data-tab="${t.id}"${isActive ? ' aria-current="page"' : ""}>
             <span class="nav-icon">${icon(t.icon, "h-[18px] w-[18px]")}</span>
             <span class="nav-label">${t.label}</span>
-          </button>`
-          )
+            ${isActive ? `<span class="nav-check" aria-hidden="true">${icon("check", "h-3.5 w-3.5")}</span>` : ""}
+          </button>`;
+          })
           .join("")}
       </div>
     </nav>

@@ -44,7 +44,7 @@ function isAtRisk(blocks, doneLookup, completion, isToday) {
 
 function editToggleBtn(todayMode) {
   if (todayMode === "edit") {
-    return `<button type="button" class="btn shrink-0 !min-h-10 !px-3 !text-xs" data-action="today-mode" data-mode="track">Track</button>`;
+    return `<button type="button" class="btn shrink-0 !min-h-11 !px-3 !text-xs" data-action="today-mode" data-mode="track">Track</button>`;
   }
   return `<button type="button" class="icon-btn shrink-0" data-action="today-mode" data-mode="edit" aria-label="Edit schedule">${icon("edit", "h-5 w-5")}</button>`;
 }

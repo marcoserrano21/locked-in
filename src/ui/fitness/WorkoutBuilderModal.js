@@ -74,7 +74,7 @@ export function renderWorkoutBuilderModal(ui, state) {
         <p class="mt-2 text-sm shrink-0" style="color:var(--mute)">${escapeHtml(subtitle)}</p>
         <div class="mt-2 flex items-center justify-between gap-2 shrink-0">
           <p class="help-text">Gear: <strong style="color:var(--text-soft)">${escapeHtml(gearSummary)}</strong></p>
-          <button type="button" class="btn !min-h-9 !px-3 !text-xs shrink-0" data-action="workout-builder-change-gear">Change gear</button>
+          <button type="button" class="btn !min-h-11 !px-3 !text-xs shrink-0" data-action="workout-builder-change-gear">Change gear</button>
         </div>
 
         <div class="segment mt-4 shrink-0" role="group" aria-label="Workout preset">
@@ -102,7 +102,7 @@ export function renderWorkoutBuilderModal(ui, state) {
               ? `<p class="help-text text-center">Builds ${estRange} exercises across your selected group${count === 1 ? "" : "s"}.</p>`
               : `<p class="form-missing-hint text-center">Pick at least one muscle group to build.</p>`
           }
-          <button type="button" class="w-full text-center text-xs font-semibold py-2" style="color:var(--mute)" data-action="open-add-exercise-empty">Add single exercise instead</button>
+          <button type="button" class="w-full min-h-tap text-center text-xs font-semibold py-2" style="color:var(--mute)" data-action="open-add-exercise-empty">Add single exercise instead</button>
         </div>
       </div>
     </div>
