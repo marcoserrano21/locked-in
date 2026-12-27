@@ -565,6 +565,10 @@ export function setUi(patch) {
   listeners.forEach((fn) => fn());
 }
 
+export function setUiSilent(patch) {
+  ui = { ...ui, ...patch };
+}
+
 function bootFromV3(parsed) {
   const profile = makeProfile("marco", parsed?.settings?.displayName || "Sample profile", parsed);
   appRoot = {

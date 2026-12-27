@@ -78,6 +78,11 @@
   --danger-ink: #140606;
   --milestone-ink: #1a1400;
   --welcome-input-bg: #232836;
+  --muscle-muted: #8f9bb5;
+  --muscle-outline: #525e78;
+  --muscle-stroke: #141822;
+  --muscle-selected-mid: #53b794;
+  --muscle-selected-low: #689f99;
 }
 
 [data-theme="light"] {
@@ -136,6 +141,11 @@
   --danger-ink: #ffffff;
   --milestone-ink: #ffffff;
   --welcome-input-bg: #ffffff;
+  --muscle-muted: #636d80;
+  --muscle-outline: #b3aba0;
+  --muscle-stroke: #f7f5f0;
+  --muscle-selected-mid: #3a7f71;
+  --muscle-selected-low: #5c8285;
 }
 
 [data-theme="high"] {
@@ -194,6 +204,11 @@
   --danger-ink: #000000;
   --milestone-ink: #000000;
   --welcome-input-bg: #000000;
+  --muscle-muted: #b8c0cf;
+  --muscle-outline: #6e6e6e;
+  --muscle-stroke: #000000;
+  --muscle-selected-mid: #6fdc57;
+  --muscle-selected-low: #8dc68b;
 }
 
 * {
@@ -1687,7 +1702,7 @@ body {
   .hybrid-preview.is-open {
     opacity: 1;
     transform: translateY(0);
-    pointer-events: auto;
+    pointer-events: none;
   }
 
   .hybrid-preview.is-leaving {
@@ -2589,13 +2604,16 @@ body {
   .muscle-body-panel {
     padding: 0.85rem;
     border-radius: 1.15rem;
-    background: var(--bg-elev);
+    background: var(--surface-2);
   }
 
   .muscle-body-stage {
     display: flex;
     justify-content: center;
-    padding: 0.5rem 0;
+    align-items: center;
+    padding: 0.75rem 0.5rem;
+    border-radius: 0.9rem;
+    background: var(--control-bg);
   }
 
   .fitness-drag-handle {
@@ -2709,7 +2727,6 @@ body {
 
   .muscle-grid-scroll {
     position: relative;
-    mask-image: linear-gradient(to bottom, #000 85%, transparent 100%);
   }
 
   .text-danger {
@@ -2724,9 +2741,10 @@ body {
   }
 
   .muscle-map-interactive {
-    width: min(100%, 14rem);
-    height: auto;
-    max-height: min(28rem, 62vh);
+    width: auto;
+    max-width: 100%;
+    height: min(15.5rem, 34vh);
+    max-height: 20rem;
   }
 
   .muscle-region {

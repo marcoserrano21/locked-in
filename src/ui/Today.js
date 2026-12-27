@@ -364,6 +364,25 @@ function buildTrackContext(state, ui) {
 }
 
 /**
+ * Patch only the Today nudge region (backup/install tip) in place. Returns true if applied.
+ */
+export function patchTodayNudge(root, state, ui, opts = {}) {
+  if (!root || ui.tab !== "today" || (ui.todayMode && ui.todayMode !== "track")) return false;
+  if (ui.modal || ui.celebrate) return false;
+  const screen = root.querySelector("[data-today-track]");
+  if (!screen) return false;
+  const nudge = screen.querySelector('[data-region="today-nudge"]');
+  const nudgeHtml = renderTodayNudge(state, opts);
+  if (nudge && nudgeHtml) nudge.outerHTML = nudgeHtml;
+  else if (nudge && !nudgeHtml) nudge.remove();
+  else if (!nudge && nudgeHtml) {
+    const dayPanel = screen.querySelector('[data-region="day-panel"]');
+    if (dayPanel) dayPanel.insertAdjacentHTML("afterend", nudgeHtml);
+  }
+  return true;
+}
+
+/**
  * Patch Today Track regions in place. Returns true if patch applied.
  */
 export function patchTodayTrack(root, state, ui, opts = {}) {
@@ -376,14 +395,7 @@ export function patchTodayTrack(root, state, ui, opts = {}) {
   const stats = screen.querySelector('[data-region="stats-rail"]');
   if (stats) stats.outerHTML = renderStatsRail(state, ctx.selectedDate);
 
-  const nudge = screen.querySelector('[data-region="today-nudge"]');
-  const nudgeHtml = renderTodayNudge(state, opts);
-  if (nudge && nudgeHtml) nudge.outerHTML = nudgeHtml;
-  else if (nudge && !nudgeHtml) nudge.remove();
-  else if (!nudge && nudgeHtml) {
-    const dayPanel = screen.querySelector('[data-region="day-panel"]');
-    if (dayPanel) dayPanel.insertAdjacentHTML("afterend", nudgeHtml);
-  }
+  patchTodayNudge(root, state, ui, opts);
 
   const coach = screen.querySelector('[data-region="coach-banners"]');
   const coachHtml =

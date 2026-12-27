@@ -50,10 +50,12 @@ const { renderWorkoutBuilderModal } = await import("../src/ui/fitness/WorkoutBui
 const { generateWorkoutPlan } = await import("../src/fitness-plan.js");
 const { APPARATUS_NAME_RE, PPL_PRESETS } = await import("../src/fitness.js");
 const { hashForTab, resolveHashRoute, buildHashUrl } = await import("../src/router.js");
+const { createToastController } = await import("../src/undo-timer.js");
 
 const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const mainJs = fs.readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
 const styleCss = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
+const muscleMapJs = fs.readFileSync(new URL("../src/ui/MuscleMap.js", import.meta.url), "utf8");
 
 test("Stranger Entry renders promise, primary/secondary/fast-start CTAs, trust line, and Privacy", () => {
   const html = renderStrangerEntry();
@@ -271,4 +273,154 @@ test("desktop layout styles widen shell at >= 1024px with left nav rail and side
 
   assert.match(styleCss, /\.privacy-modal-backdrop\s*\{[^}]*var\(--nav-h\)[^}]*env\(safe-area-inset-bottom/);
   assert.match(styleCss, /\.modal-sheet\.modal-scroll-body\.privacy-modal\s*\{[^}]*max-height:[^}]*100dvh[^}]*var\(--nav-h\)[^}]*env\(safe-area-inset-bottom/);
+});
+
+test("toast updates use silent store path and avoid async full-app remounts", () => {
+  let notifyCount = 0;
+  const unsubscribe = store.subscribe(() => {
+    notifyCount += 1;
+  });
+
+  try {
+    store.setUiSilent({ toast: { message: "Starter day ready" } });
+    assert.equal(notifyCount, 0);
+    assert.equal(store.ui.toast?.message, "Starter day ready");
+
+    store.setUi({ toast: { message: "Notify check" } });
+    assert.equal(notifyCount, 1);
+
+    // Reset counter and verify toastController transitions stay silent.
+    notifyCount = 0;
+    let patchCount = 0;
+    let now = 0;
+    let nextId = 1;
+    const timers = new Map();
+    const fireNext = () => {
+      const entries = [...timers.entries()].sort((a, b) => a[1].at - b[1].at);
+      if (!entries.length) return false;
+      const [id, item] = entries[0];
+      timers.delete(id);
+      now = item.at;
+      item.fn();
+      return true;
+    };
+
+    const ctrl = createToastController({
+      setToast: (toast) => {
+        store.setUiSilent({ toast });
+        patchCount += 1;
+      },
+      nowFn: () => now,
+      setTimeoutFn: (fn, ms) => {
+        const id = nextId++;
+        timers.set(id, { fn, at: now + ms });
+        return id;
+      },
+      clearTimeoutFn: (id) => {
+        timers.delete(id);
+      },
+    });
+
+    ctrl.showToast("Starter day ready. Tap Check on your first block.");
+    assert.equal(notifyCount, 0);
+    assert.equal(patchCount, 1);
+    assert.equal(store.ui.toast?.message, "Starter day ready. Tap Check on your first block.");
+
+    // Plain toast natural expiry clears silently.
+    assert.equal(fireNext(), true);
+    assert.equal(notifyCount, 0);
+    assert.equal(patchCount, 2);
+    assert.equal(store.ui.toast, null);
+
+    // Undo toast + queued plain toast + both expiries stay silent.
+    ctrl.offerUndo({ message: "Block removed", action: "app-undo", actionLabel: "Undo" });
+    ctrl.showToast("Queued note");
+    assert.equal(notifyCount, 0);
+    assert.equal(patchCount, 3);
+    assert.equal(store.ui.toast?.action, "app-undo");
+
+    assert.equal(fireNext(), true);
+    assert.equal(notifyCount, 0);
+    assert.equal(patchCount, 4);
+    assert.equal(store.ui.toast?.message, "Queued note");
+
+    assert.equal(fireNext(), true);
+    assert.equal(notifyCount, 0);
+    assert.equal(patchCount, 5);
+    assert.equal(store.ui.toast, null);
+  } finally {
+    unsubscribe();
+  }
+
+  // Static invariants preventing async full-app remounts and tooltip tap capture.
+  const toastCtrlBlock = mainJs.match(/const toastController = createToastController\(\{[\s\S]*?\r?\n\}\);/);
+  assert.ok(toastCtrlBlock, "toastController block exists in main.js");
+  assert.match(toastCtrlBlock[0], /setUiSilent\(\{\s*toast\s*\}\)/);
+  assert.match(toastCtrlBlock[0], /patchToastInPlace\(\)/);
+  assert.doesNotMatch(toastCtrlBlock[0], /\bsetUi\(/);
+
+  const installPromptBlock = mainJs.match(/window\.addEventListener\("beforeinstallprompt",[\s\S]*?\r?\n\}\);/);
+  assert.ok(installPromptBlock, "beforeinstallprompt listener exists in main.js");
+  assert.match(installPromptBlock[0], /patchTodayNudge\(/);
+  assert.doesNotMatch(installPromptBlock[0], /\brender\(\)/);
+
+  const openPreviewBlock = styleCss.match(/\.hybrid-preview\.is-open\s*\{[^}]*\}/);
+  assert.ok(openPreviewBlock, ".hybrid-preview.is-open rule exists in style.css");
+  assert.match(openPreviewBlock[0], /pointer-events:\s*none/);
+  assert.doesNotMatch(openPreviewBlock[0], /pointer-events:\s*auto/);
+});
+
+test("body-map tokens stay readable across dark, light, and high themes without fade mask", () => {
+  const blocks = [...styleCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+  const tokensFor = (theme) => {
+    const block = blocks.find(([, sel]) =>
+      theme === "dark"
+        ? sel.includes('[data-theme="dark"]')
+        : sel.trim() === `[data-theme="${theme}"]`
+    );
+    assert.ok(block, `${theme} theme block exists`);
+    const tokens = {};
+    for (const [, name, value] of block[2].matchAll(/(--[\w-]+):\s*([^;]+);/g)) {
+      tokens[name] = value.trim();
+    }
+    return tokens;
+  };
+  const luminance = (hex) => {
+    const channels = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const [r, g, b] = channels.map((c) =>
+      c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+    );
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (fg, bg) => {
+    const a = luminance(fg);
+    const b = luminance(bg);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+
+  const required = [
+    "--muscle-muted",
+    "--muscle-outline",
+    "--muscle-stroke",
+    "--muscle-selected-mid",
+    "--muscle-selected-low",
+  ];
+  for (const theme of ["dark", "light", "high"]) {
+    const t = tokensFor(theme);
+    for (const name of required) assert.ok(t[name], `${theme} defines ${name}`);
+    const contrast = ratio(t["--muscle-muted"], t["--control-bg"]);
+    assert.ok(
+      contrast >= 3.0,
+      `${theme} --muscle-muted (${t["--muscle-muted"]}) on --control-bg (${t["--control-bg"]}) contrast ${contrast.toFixed(2)} >= 3.0`
+    );
+  }
+
+  const scrollMaskBlock = styleCss.match(/\.muscle-grid-scroll\s*\{[^}]*\}/);
+  assert.ok(scrollMaskBlock, ".muscle-grid-scroll rule exists in style.css");
+  assert.doesNotMatch(scrollMaskBlock[0], /mask-image/);
+
+  assert.match(muscleMapJs, /var\(--muscle-muted/);
+  assert.match(muscleMapJs, /var\(--muscle-outline/);
+  assert.match(muscleMapJs, /var\(--muscle-stroke/);
+  assert.match(muscleMapJs, /var\(--build/);
 });

@@ -7,6 +7,7 @@ import {
   state,
   ui,
   setUi,
+  setUiSilent,
   toggleBlock,
   addUberEntry,
   updateUberEntry,
@@ -117,7 +118,7 @@ import { applyTheme, applyTextSize, cycleTheme, getStoredTheme } from "./theme.j
 import { enableBlockReminders, scheduleNextBlockReminder } from "./reminders.js";
 import { hapticCheck, hapticSuccess, playRestChime } from "./haptics.js";
 import { renderNav, visibleTabs, tabLabelFor } from "./ui/Nav.js";
-import { renderToday, patchTodayTrack } from "./ui/Today.js";
+import { renderToday, patchTodayTrack, patchTodayNudge } from "./ui/Today.js";
 import { renderProof } from "./ui/Proof.js";
 import { renderMiles, renderUberEditorModal } from "./ui/Miles.js";
 import { renderFreelance, renderOutreachEditorModal } from "./ui/Freelance.js";
@@ -163,7 +164,10 @@ let pendingPlanAction = null;
 let pendingConfirmFn = null;
 let pendingUndoFn = null;
 const toastController = createToastController({
-  setToast: (toast) => setUi({ toast }),
+  setToast: (toast) => {
+    setUiSilent({ toast });
+    patchToastInPlace();
+  },
 });
 /** When true, next subscribe render tries Today region patch instead of full remount. */
 let preferTodayPatch = false;
@@ -198,7 +202,7 @@ function openConfirm({ title, message, confirmLabel = "Confirm", cancelLabel = "
 
 function offerUndo(message, restoreFn) {
   pendingUndoFn = typeof restoreFn === "function" ? restoreFn : null;
-  if (ui.fitnessUndo) setUi({ fitnessUndo: null });
+  if (ui.fitnessUndo) setUiSilent({ fitnessUndo: null });
   toastController.offerUndo({
     message,
     action: "app-undo",
@@ -211,6 +215,7 @@ function offerUndo(message, restoreFn) {
 }
 
 function patchToastInPlace() {
+  if (!app) return;
   const lane = app.querySelector('[data-region="toast-lane"]');
   const html = renderToast(ui.toast);
   if (lane) {
@@ -1681,11 +1686,11 @@ app.addEventListener("click", (event) => {
     const undo = ui.fitnessUndo;
     if (!undo?.sessionId || !undo.exercises) {
       toastController.completeUndo();
-      setUi({ fitnessUndo: null });
+      setUiSilent({ fitnessUndo: null });
       return;
     }
     const ok = restoreSessionExercises(undo.sessionId, undo.exercises);
-    setUi({ fitnessUndo: null });
+    setUiSilent({ fitnessUndo: null });
     toastController.completeUndo(ok ? "Undone" : "Nothing to undo");
     return;
   }
@@ -3370,13 +3375,13 @@ function finishFitnessGripDrop() {
   const ok = reorderFitnessUnits(sessionId, keys);
   if (ok && snapshot) {
     pendingUndoFn = null;
-    setUi({ fitnessUndo: { sessionId, exercises: snapshot } });
+    setUiSilent({ fitnessUndo: { sessionId, exercises: snapshot } });
     toastController.offerUndo({
       message: "Exercise order updated",
       action: "fitness-undo",
       actionLabel: "Undo",
       durationMs: UNDO_TOAST_MS,
-      onExpire: () => setUi({ fitnessUndo: null }),
+      onExpire: () => setUiSilent({ fitnessUndo: null }),
     });
     announceFitnessDnD(`Moved to position ${toIndex + 1}`);
   } else {
@@ -3389,13 +3394,13 @@ function offerFitnessUndo(sessionId, label) {
   const exercises = cloneSessionExercises(sessionId);
   if (!exercises) return;
   pendingUndoFn = null;
-  setUi({ fitnessUndo: { sessionId, exercises } });
+  setUiSilent({ fitnessUndo: { sessionId, exercises } });
   toastController.offerUndo({
     message: label || "Done",
     action: "fitness-undo",
     actionLabel: "Undo",
     durationMs: UNDO_TOAST_MS,
-    onExpire: () => setUi({ fitnessUndo: null }),
+    onExpire: () => setUiSilent({ fitnessUndo: null }),
   });
 }
 
@@ -3907,11 +3912,6 @@ app.addEventListener("keydown", (event) => {
     card.setAttribute("role", "tooltip");
     card.hidden = true;
     document.body.appendChild(card);
-    card.addEventListener("mouseenter", () => {
-      clearTimeout(closeTimer);
-      closeTimer = null;
-    });
-    card.addEventListener("mouseleave", () => scheduleClose());
     return card;
   }
 
@@ -4028,7 +4028,7 @@ app.addEventListener("keydown", (event) => {
       const row = rowFromEvent(event);
       if (!row) return;
       const related = event.relatedTarget;
-      if (related && (row.contains(related) || card?.contains(related))) return;
+      if (related && row.contains(related)) return;
       scheduleClose();
     },
     true
@@ -4050,7 +4050,7 @@ app.addEventListener("keydown", (event) => {
       const row = rowFromEvent(event);
       if (!row) return;
       const related = event.relatedTarget;
-      if (related && (row.contains(related) || card?.contains(related))) return;
+      if (related && row.contains(related)) return;
       scheduleClose();
     },
     true
@@ -4083,7 +4083,9 @@ window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
   canInstallPwa = true;
-  render();
+  if (!needsWelcome && state) {
+    patchTodayNudge(app, state, ui, { canInstall: canInstallPwa });
+  }
 });
 
 window.addEventListener("appinstalled", () => {
