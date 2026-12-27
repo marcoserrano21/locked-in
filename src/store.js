@@ -114,10 +114,12 @@ export let ui = {
   fitnessPrefsMode: "build",
   viewingWorkoutId: null,
   tipsTrack: null,
+  welcomeStage: "entry",
   welcomeStep: 1,
   welcomeName: "",
   welcomeFocus: null,
   welcomeAppMode: "simple",
+  welcomeEquipment: null,
   welcomeChallengeLength: 30,
   setupTipId: null,
   restTimer: null,
@@ -563,6 +565,10 @@ export function setUi(patch) {
   listeners.forEach((fn) => fn());
 }
 
+export function setUiSilent(patch) {
+  ui = { ...ui, ...patch };
+}
+
 function bootFromV3(parsed) {
   const profile = makeProfile("marco", parsed?.settings?.displayName || "Sample profile", parsed);
   appRoot = {
@@ -571,6 +577,19 @@ function bootFromV3(parsed) {
     profiles: { [profile.id]: profile },
   };
   syncActiveFromRoot();
+}
+
+export function isFirstTimeState(profile) {
+  if (!profile || profile.preset === "marco") return false;
+  if (profile.settings?.onboardingCompleted || profile.challenge?.startDate) return false;
+  const schedule = profile.schedule || {};
+  const hasBlocks = Object.values(schedule).some((day) => Array.isArray(day) && day.length > 0);
+  if (hasBlocks) return false;
+  if (Object.keys(profile.completions || {}).length > 0) return false;
+  if ((profile.fitnessLog || []).length > 0) return false;
+  if ((profile.uberLog || []).length > 0) return false;
+  if ((profile.outreachLog || []).length > 0) return false;
+  return true;
 }
 
 export function loadState() {
@@ -601,6 +620,7 @@ export function loadState() {
     }
     syncActiveFromRoot();
     if (state) {
+      needsWelcome = Object.keys(appRoot.profiles).length === 1 && isFirstTimeState(state);
       persist();
       return state;
     }
@@ -1220,15 +1240,73 @@ export function completeWelcome(displayName, focus = "both", appMode = "simple")
   notify();
 }
 
+export function quickStartStarterDay() {
+  needsWelcome = false;
+  if (appRoot?.profiles?.[appRoot.activeProfileId]) {
+    appRoot.profiles[appRoot.activeProfileId].preset = "blank";
+  }
+  const presetBlocks = BLOCK_PRESETS.morning;
+  const schedule = {};
+  for (let d = 0; d < 7; d++) {
+    schedule[String(d)] = presetBlocks.map((b) => ({
+      ...b,
+      id: uid("blk"),
+      tags: b.tags ? b.tags.map((t) => ({ ...t })) : [],
+    }));
+  }
+  patchState((s) => {
+    const existingName = String(s.settings?.displayName || "").trim().slice(0, 24);
+    const next = {
+      ...s,
+      preset: "blank",
+      schedule,
+      settings: {
+        ...s.settings,
+        displayName: existingName,
+        buildDays: [0, 1, 2],
+        appMode: "simple",
+        welcomeFocus: "both",
+        challengeLength: 30,
+        tourCompleted: true,
+        tourStep: 3,
+        onboardingCompleted: true,
+        setupWizardCompleted: true,
+        modulesUnlocked: {
+          proof: false,
+          miles: false,
+          hustle: true,
+          fitness: true,
+        },
+      },
+    };
+    return startChallenge(next);
+  });
+  setUi({
+    modal: null,
+    welcomeStage: null,
+    welcomeStep: 1,
+    tab: "today",
+    todayMode: "track",
+    selectedDate: todayKey(),
+    selectedDay: new Date().getDay(),
+    hustleView: "fitness",
+    fitnessTab: "today",
+  });
+  persist();
+  notify();
+  return state;
+}
+
 export function finishOnboarding({
-  displayName,
+  displayName = "",
   focus = "both",
   appMode = "simple",
   buildDays = [0, 1, 2],
   blockPreset = "morning",
   challengeLength = 30,
+  equipmentAvailable = null,
 } = {}) {
-  const name = String(displayName || "").trim().slice(0, 24) || "My track";
+  const name = String(displayName || "").trim().slice(0, 24);
   const mode = appMode === "full" ? "full" : "simple";
   needsWelcome = false;
   if (appRoot?.profiles?.[appRoot.activeProfileId]) {
@@ -1245,12 +1323,24 @@ export function finishOnboarding({
     30;
   const tab = focus === "fitness" ? "freelance" : "today";
   const hustleView = focus === "fitness" || focus === "both" ? "fitness" : "hustle";
+  const hasEquipment = Array.isArray(equipmentAvailable) && equipmentAvailable.length > 0;
 
   applySetupWizard({ buildDays, modules, blockPreset, hustlePack: "blank" });
 
   patchState((s) => {
+    const prevFit = { ...defaultFitnessSettings(), ...(s.fitnessSettings || {}) };
+    const nextFit = hasEquipment
+      ? {
+          ...prevFit,
+          equipmentAvailable: [...equipmentAvailable],
+          prefsCaptured: true,
+          goal: prevFit.goal || "build_muscle",
+          trainWhy: Array.isArray(prevFit.trainWhy) && prevFit.trainWhy.length ? prevFit.trainWhy : ["structure"],
+        }
+      : prevFit;
     const withSettings = {
       ...s,
+      fitnessSettings: nextFit,
       settings: {
         ...s.settings,
         displayName: name,
@@ -1271,6 +1361,7 @@ export function finishOnboarding({
 
   setUi({
     modal: null,
+    welcomeStage: null,
     welcomeStep: 1,
     tab,
     hustleView,
@@ -1361,7 +1452,8 @@ export function restartFromOnboarding() {
     selectedDate: todayKey(),
     overrideDate: todayKey(),
     shiftWeekOffset: 0,
-    modal: "welcome",
+    modal: null,
+    welcomeStage: "entry",
     welcomeStep: 1,
     welcomeName: "",
     welcomeFocus: null,
@@ -1371,6 +1463,8 @@ export function restartFromOnboarding() {
     welcomeFitnessLevel: null,
     welcomeEquipment: null,
     welcomeTrainWhy: [],
+    setupBuildDays: [0, 1, 2],
+    setupBlockPreset: "morning",
     welcomeChallengeLength: 30,
     editingBlock: null,
     editingEvent: null,
@@ -1383,11 +1477,13 @@ export function restartFromOnboarding() {
 }
 
 export function loadMarcoDemo() {
-  const profile = makeProfile("marco", "Sample day", defaultProfileData());
+  const sampleData = defaultProfileData();
+  sampleData.settings = { ...sampleData.settings, onboardingCompleted: true };
+  const profile = makeProfile("marco", "Sample day", sampleData);
   appRoot = { version: 4, activeProfileId: profile.id, profiles: { [profile.id]: profile } };
   syncActiveFromRoot();
   needsWelcome = false;
-  setUi({ modal: null, tab: "today", todayMode: "track", hustleView: "hustle" });
+  setUi({ modal: null, welcomeStage: null, tab: "today", todayMode: "track", hustleView: "hustle" });
   persist();
   notify();
 }

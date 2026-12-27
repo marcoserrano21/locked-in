@@ -85,6 +85,8 @@
   { "name": "Skull Crusher", "muscleGroup": "triceps", "equipment": ["barbell", "dumbbell"] },
   { "name": "Dip", "muscleGroup": "triceps", "equipment": ["bodyweight", "parallettes"] },
   { "name": "Bench Dip", "muscleGroup": "triceps", "equipment": ["bodyweight", "bench"] },
+  { "name": "Close-Grip Push-Up", "muscleGroup": "triceps", "equipment": ["bodyweight"], "category": "calisthenics" },
+  { "name": "Bodyweight Tricep Extension", "muscleGroup": "triceps", "equipment": ["bodyweight"], "category": "calisthenics" },
   { "name": "Overhead Tricep Extension", "muscleGroup": "triceps", "equipment": ["dumbbell", "cable"] },
   { "name": "Close-Grip Bench Press", "muscleGroup": "triceps", "equipment": ["barbell", "bench"] },
   { "name": "Kickback", "muscleGroup": "triceps", "equipment": ["dumbbell"], "laterality": "each" },

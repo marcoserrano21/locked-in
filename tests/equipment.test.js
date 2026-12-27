@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  APPARATUS_NAME_RE,
   EQUIPMENT_OPTIONS,
   defaultFitnessSettings,
   exerciseMatchesEquipment,
@@ -34,6 +35,8 @@ const FORBIDDEN_FOR_BW = [
 ];
 
 const APPARATUS_EXERCISES = [
+  "Bench Dip",
+  "Decline Sit-Up",
   "Pull-Up",
   "Chin-Up",
   "Archer Pull-Up",
@@ -49,6 +52,8 @@ const APPARATUS_EXERCISES = [
 
 test("bodyweight-only mode strictly excludes non-bodyweight and apparatus exercises", () => {
   assert.equal(exerciseMatchesEquipment({ equipment: ["bodyweight"] }, ["bodyweight"]), true);
+  assert.equal(exerciseMatchesEquipment({ name: "Bench Dip", equipment: ["bodyweight"] }, ["bodyweight"]), false);
+  assert.equal(exerciseMatchesEquipment({ name: "Chair Dip", equipment: ["bodyweight"] }, ["bodyweight"]), false);
   assert.equal(exerciseMatchesEquipment({ equipment: ["dumbbell", "bodyweight"] }, ["bodyweight"]), false);
   assert.equal(exerciseMatchesEquipment({ equipment: ["bodyweight", "bench"] }, ["bodyweight"]), false);
   assert.equal(exerciseMatchesEquipment({ equipment: ["bodyweight", "rings"] }, ["bodyweight"]), false);
@@ -62,6 +67,11 @@ test("bodyweight-only mode strictly excludes non-bodyweight and apparatus exerci
     assert.equal(bwNames.has(name), false, `${name} must not appear in bodyweight-only catalog`);
   }
   for (const ex of filtered) {
+    assert.equal(
+      APPARATUS_NAME_RE.test(ex.name),
+      false,
+      `${ex.name} matches apparatus name pattern in bodyweight-only filter`
+    );
     for (const bad of FORBIDDEN_FOR_BW) {
       assert.equal(
         (ex.equipment || []).includes(bad),
@@ -141,6 +151,12 @@ test("generateWorkoutPlan honors bodyweight-only across splits", () => {
     for (const ex of plan) {
       const eq = ex.equipment || [];
       assert.ok(eq.every((e) => e === "bodyweight"), `non-bodyweight item leaked: ${ex.name} [${eq}]`);
+      assert.notEqual(ex.name, "Bench Dip", `Bench Dip leaked into ${splitType} ${groups.join(",")}`);
+      assert.equal(
+        APPARATUS_NAME_RE.test(ex.name),
+        false,
+        `apparatus-named exercise leaked into ${splitType}: ${ex.name}`
+      );
     }
   }
 });

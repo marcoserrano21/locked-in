@@ -3,14 +3,16 @@ import { normalizeMuscleGroup } from "../fitness.js";
 import frontSvgRaw from "../assets/anatomy/front_muscles.svg?raw";
 import backSvgRaw from "../assets/anatomy/back_muscles.svg?raw";
 
-const SELECTED = "#3ECF8E";
-const MUTED = "rgba(139, 147, 167, 0.38)";
-const OUTLINE = "rgba(139, 147, 167, 0.2)";
-const STROKE = "rgba(42, 48, 64, 0.55)";
+const SELECTED = "var(--build, #3ECF8E)";
+const SELECTED_MID = "var(--muscle-selected-mid, #53b794)";
+const SELECTED_LOW = "var(--muscle-selected-low, #689f99)";
+const MUTED = "var(--muscle-muted, #8f9bb5)";
+const OUTLINE = "var(--muscle-outline, #525e78)";
+const STROKE = "var(--muscle-stroke, #141822)";
 
-/** Crop each side so the full figure (head → feet) fills the stage. */
-const FRONT_VB = "15 15 430 720";
-const BACK_VB = "435 15 430 720";
+/** Crop each side so the full figure (head → feet) fills the stage cleanly. */
+const FRONT_VB = "20 32 396 680";
+const BACK_VB = "442 32 396 680";
 
 /** Zoom crop boxes (wider / re-centered so thumbs are not right-biased). */
 const MUSCLE_ZOOM_VB = {
@@ -107,8 +109,8 @@ function fillColor(selectedSet, key, multi, intensityMap) {
   if (!selectedSet.has(key)) return MUTED;
   if (!multi) return SELECTED;
   const rank = intensityMap?.get?.(key);
-  if (rank === "low") return "rgba(62, 207, 142, 0.32)";
-  if (rank === "mid") return "rgba(62, 207, 142, 0.55)";
+  if (rank === "low") return SELECTED_LOW;
+  if (rank === "mid") return SELECTED_MID;
   return SELECTED;
 }
 
@@ -226,7 +228,7 @@ function paintBodyMap(side, selectedSet, { interactive = false, multi = false, i
 
     const skipInteractive = interactive && side === "front" && FRONT_INTERACTIVE_SKIP.has(group);
     path.setAttribute("stroke", STROKE);
-    path.setAttribute("stroke-width", interactive ? "2" : "6");
+    path.setAttribute("stroke-width", "6");
     path.setAttribute("stroke-linejoin", "round");
     path.setAttribute("fill", fillColor(selectedSet, group, multi, intensityMap));
     path.setAttribute("data-muscle-group", group);

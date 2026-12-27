@@ -171,9 +171,12 @@ export const REQUIRED_APPARATUS = new Set([
   "jump_rope",
 ]);
 
+export const APPARATUS_NAME_RE =
+  /\b(bench|chair|stool|box|rings?|parallettes?|pull-?up\s*bar|dip\s*bar|ab\s*wheel|jump\s*rope|battle\s*rope|cable|machine|barbell|dumbbell|kettlebell|smith|band(?:ed)?|hanging|inverted\s*row)\b/i;
+
 /**
  * Strict equipment match:
- * - Bodyweight-only mode returns ONLY pure bodyweight exercises (no dumbbell/machine/bench/rings/parallettes/pullup_bar/band/ab_wheel/jump_rope).
+ * - Bodyweight-only mode returns ONLY pure bodyweight exercises (no dumbbell/machine/bench/rings/parallettes/pullup_bar/band/ab_wheel/jump_rope) and excludes apparatus-named exercises.
  * - Multi-equipment bodyweight moves that require apparatus need that apparatus selected (selecting just the apparatus also matches).
  * - Non-bodyweight moves require at least one primary load gear item (bench alone won't match Barbell Bench Press).
  */
@@ -183,7 +186,7 @@ export function exerciseMatchesEquipment(exercise, available = []) {
   if (!avail.size) return false;
   if (!eq.length) return true;
   if (avail.size === 1 && avail.has("bodyweight")) {
-    return eq.every((e) => e === "bodyweight");
+    return eq.every((e) => e === "bodyweight") && !APPARATUS_NAME_RE.test(String(exercise?.name || ""));
   }
   if (eq.includes("bodyweight")) {
     const reqApparatus = eq.filter((e) => REQUIRED_APPARATUS.has(e));
