@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  EQUIPMENT_OPTIONS,
+  defaultFitnessSettings,
   exerciseMatchesEquipment,
   filterExercises,
   effectiveRestSeconds,
@@ -11,6 +13,8 @@ import {
   CALISTHENICS_PRESETS,
 } from "../src/fitness.js";
 import { generateWorkoutPlan, levelVolumeHint } from "../src/fitness-plan.js";
+import { defaultProfileData } from "../src/store.js";
+import { renderFitnessPrefsModal } from "../src/ui/fitness/FitnessPrefsModal.js";
 
 const FORBIDDEN_FOR_BW = [
   "barbell",
@@ -20,9 +24,27 @@ const FORBIDDEN_FOR_BW = [
   "kettlebell",
   "smith",
   "bench",
+  "band",
   "rings",
   "parallettes",
+  "pullup_bar",
+  "ab_wheel",
+  "jump_rope",
   "battle_rope",
+];
+
+const APPARATUS_EXERCISES = [
+  "Pull-Up",
+  "Chin-Up",
+  "Archer Pull-Up",
+  "Inverted Row",
+  "Dip",
+  "Hanging Leg Raise",
+  "Ab Wheel Rollout",
+  "Banded Monster Walk",
+  "Jump Rope",
+  "Copenhagen Plank",
+  "Nordic Curl",
 ];
 
 test("bodyweight-only mode strictly excludes non-bodyweight and apparatus exercises", () => {
@@ -35,6 +57,10 @@ test("bodyweight-only mode strictly excludes non-bodyweight and apparatus exerci
 
   const filtered = filterExercises("", "all", { equipment: ["bodyweight"] });
   assert.ok(filtered.length > 20, "expected pure bodyweight catalog");
+  const bwNames = new Set(filtered.map((ex) => ex.name));
+  for (const name of APPARATUS_EXERCISES) {
+    assert.equal(bwNames.has(name), false, `${name} must not appear in bodyweight-only catalog`);
+  }
   for (const ex of filtered) {
     for (const bad of FORBIDDEN_FOR_BW) {
       assert.equal(
@@ -44,6 +70,54 @@ test("bodyweight-only mode strictly excludes non-bodyweight and apparatus exerci
       );
     }
   }
+});
+
+test("apparatus equipment filters include matching moves and defaults keep full gym", () => {
+  const byGear = (eq) => new Set(filterExercises("", "all", { equipment: eq }).map((e) => e.name));
+
+  // pullup_bar selected alone and with bodyweight
+  for (const eq of [["pullup_bar"], ["bodyweight", "pullup_bar"]]) {
+    const names = byGear(eq);
+    for (const move of ["Pull-Up", "Chin-Up", "Archer Pull-Up", "Inverted Row", "Hanging Leg Raise"]) {
+      assert.equal(names.has(move), true, `${move} should match [${eq}]`);
+    }
+    assert.equal(names.has("Banded Monster Walk"), false, `Banded Monster Walk should not match [${eq}]`);
+    assert.equal(names.has("Copenhagen Plank"), false, `Copenhagen Plank should not match [${eq}]`);
+  }
+
+  // band selected
+  for (const eq of [["band"], ["bodyweight", "band"]]) {
+    assert.equal(byGear(eq).has("Banded Monster Walk"), true, `Banded Monster Walk should match [${eq}]`);
+  }
+
+  // bench selected
+  for (const eq of [["bench"], ["bodyweight", "bench"]]) {
+    const names = byGear(eq);
+    assert.equal(names.has("Bench Dip"), true, `Bench Dip should match [${eq}]`);
+    assert.equal(names.has("Copenhagen Plank"), true, `Copenhagen Plank should match [${eq}]`);
+    assert.equal(names.has("Nordic Curl"), true, `Nordic Curl should match [${eq}]`);
+    assert.equal(names.has("Barbell Bench Press"), false, `Barbell Bench Press must not match [${eq}]`);
+  }
+
+  // parallettes, ab_wheel, jump_rope
+  assert.equal(byGear(["parallettes"]).has("Dip"), true);
+  assert.equal(byGear(["ab_wheel"]).has("Ab Wheel Rollout"), true);
+  assert.equal(byGear(["jump_rope"]).has("Jump Rope"), true);
+
+  // Defaults & sample profile keep every EQUIPMENT_OPTIONS id and match all apparatus moves
+  const allIds = EQUIPMENT_OPTIONS.map((o) => o.id);
+  assert.deepEqual(defaultFitnessSettings().equipmentAvailable, allIds);
+  assert.deepEqual(defaultProfileData().fitnessSettings.equipmentAvailable, allIds);
+  const fullGymNames = byGear(allIds);
+  for (const move of APPARATUS_EXERCISES) {
+    assert.equal(fullGymNames.has(move), true, `${move} should be included in full gym`);
+  }
+
+  // Gear picker UI renders new options from EQUIPMENT_OPTIONS
+  const modalHtml = renderFitnessPrefsModal({}, defaultProfileData());
+  assert.match(modalHtml, /Pull-up bar/);
+  assert.match(modalHtml, /Ab wheel/);
+  assert.match(modalHtml, /Jump rope/);
 });
 
 test("generateWorkoutPlan honors bodyweight-only across splits", () => {

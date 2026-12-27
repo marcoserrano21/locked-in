@@ -14,6 +14,9 @@ export const EQUIPMENT_OPTIONS = [
   { id: "band", label: "Band" },
   { id: "rings", label: "Rings" },
   { id: "parallettes", label: "Parallettes" },
+  { id: "pullup_bar", label: "Pull-up bar" },
+  { id: "ab_wheel", label: "Ab wheel" },
+  { id: "jump_rope", label: "Jump rope" },
   { id: "battle_rope", label: "Battle rope" },
 ];
 
@@ -151,15 +154,27 @@ export const PRIMARY_LOAD_GEAR = new Set([
   "band",
   "rings",
   "parallettes",
+  "pullup_bar",
+  "ab_wheel",
+  "jump_rope",
   "battle_rope",
 ]);
 
-export const REQUIRED_APPARATUS = new Set(["machine", "rings", "parallettes", "bench"]);
+export const REQUIRED_APPARATUS = new Set([
+  "machine",
+  "rings",
+  "parallettes",
+  "bench",
+  "pullup_bar",
+  "band",
+  "ab_wheel",
+  "jump_rope",
+]);
 
 /**
  * Strict equipment match:
- * - Bodyweight-only mode returns ONLY pure bodyweight exercises (no dumbbell/machine/bench/rings/parallettes).
- * - Multi-equipment bodyweight moves that require apparatus (bench/machine/rings/parallettes) need that apparatus too.
+ * - Bodyweight-only mode returns ONLY pure bodyweight exercises (no dumbbell/machine/bench/rings/parallettes/pullup_bar/band/ab_wheel/jump_rope).
+ * - Multi-equipment bodyweight moves that require apparatus need that apparatus selected (selecting just the apparatus also matches).
  * - Non-bodyweight moves require at least one primary load gear item (bench alone won't match Barbell Bench Press).
  */
 export function exerciseMatchesEquipment(exercise, available = []) {
@@ -171,8 +186,9 @@ export function exerciseMatchesEquipment(exercise, available = []) {
     return eq.every((e) => e === "bodyweight");
   }
   if (eq.includes("bodyweight")) {
-    if (eq.some((e) => REQUIRED_APPARATUS.has(e))) {
-      return eq.every((e) => (e === "bodyweight" ? avail.has("bodyweight") : avail.has(e)));
+    const reqApparatus = eq.filter((e) => REQUIRED_APPARATUS.has(e));
+    if (reqApparatus.length) {
+      return reqApparatus.every((e) => avail.has(e));
     }
     return eq.some((e) => avail.has(e));
   }

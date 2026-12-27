@@ -1,6 +1,6 @@
 import "./style.css";
 import { inject } from "@vercel/analytics";
-import { UNDO_TOAST_MS, createUndoTimer } from "./undo-timer.js";
+import { UNDO_TOAST_MS, createToastController } from "./undo-timer.js";
 import {
   loadState,
   subscribe,
@@ -157,8 +157,9 @@ const app = document.getElementById("app");
 let pendingPlanAction = null;
 let pendingConfirmFn = null;
 let pendingUndoFn = null;
-const undoTimer = createUndoTimer();
-let toastTimer = null;
+const toastController = createToastController({
+  setToast: (toast) => setUi({ toast }),
+});
 /** When true, next subscribe render tries Today region patch instead of full remount. */
 let preferTodayPatch = false;
 /** When true, next subscribe render patches Fitness expand state instead of full remount. */
@@ -179,17 +180,7 @@ function currentTheme() {
 }
 
 function showToast(message) {
-  if (toastTimer) {
-    clearTimeout(toastTimer);
-    toastTimer = null;
-  }
-  undoTimer.clear();
-  pendingUndoFn = null;
-  setUi({ toast: { message } });
-  toastTimer = setTimeout(() => {
-    setUi({ toast: null });
-    toastTimer = null;
-  }, 2400);
+  toastController.showToast(message);
 }
 
 function openConfirm({ title, message, confirmLabel = "Confirm", cancelLabel = "Cancel", danger = false, onConfirm }) {
@@ -201,18 +192,16 @@ function openConfirm({ title, message, confirmLabel = "Confirm", cancelLabel = "
 }
 
 function offerUndo(message, restoreFn) {
-  if (toastTimer) {
-    clearTimeout(toastTimer);
-    toastTimer = null;
-  }
-  undoTimer.clear();
   pendingUndoFn = typeof restoreFn === "function" ? restoreFn : null;
-  setUi({
-    toast: { message, action: "app-undo", actionLabel: "Undo" },
-  });
-  undoTimer.start(UNDO_TOAST_MS, () => {
-    pendingUndoFn = null;
-    setUi({ toast: null });
+  if (ui.fitnessUndo) setUi({ fitnessUndo: null });
+  toastController.offerUndo({
+    message,
+    action: "app-undo",
+    actionLabel: "Undo",
+    durationMs: UNDO_TOAST_MS,
+    onExpire: () => {
+      pendingUndoFn = null;
+    },
   });
 }
 
@@ -937,10 +926,9 @@ app.addEventListener("click", (event) => {
   if (action === "app-undo") {
     const fn = pendingUndoFn;
     pendingUndoFn = null;
-    undoTimer.clear();
-    setUi({ toast: null });
+    toastController.completeUndo();
     if (fn) fn();
-    showToast("Undone");
+    toastController.showToast("Undone");
     return;
   }
 
@@ -1512,11 +1500,14 @@ app.addEventListener("click", (event) => {
 
   if (action === "fitness-undo") {
     const undo = ui.fitnessUndo;
-    if (!undo?.sessionId || !undo.exercises) { setUi({ fitnessUndo: null }); return; }
+    if (!undo?.sessionId || !undo.exercises) {
+      toastController.completeUndo();
+      setUi({ fitnessUndo: null });
+      return;
+    }
     const ok = restoreSessionExercises(undo.sessionId, undo.exercises);
-    undoTimer.clear();
     setUi({ fitnessUndo: null });
-    showToast(ok ? "Undone" : "Nothing to undo");
+    toastController.completeUndo(ok ? "Undone" : "Nothing to undo");
     return;
   }
 
@@ -3113,17 +3104,14 @@ function finishFitnessGripDrop() {
   }
   const ok = reorderFitnessUnits(sessionId, keys);
   if (ok && snapshot) {
-    undoTimer.clear();
-    if (toastTimer) {
-      clearTimeout(toastTimer);
-      toastTimer = null;
-    }
-    setUi({
-      fitnessUndo: { sessionId, exercises: snapshot },
-      toast: { message: "Exercise order updated", action: "fitness-undo" },
-    });
-    undoTimer.start(UNDO_TOAST_MS, () => {
-      setUi({ fitnessUndo: null, toast: null });
+    pendingUndoFn = null;
+    setUi({ fitnessUndo: { sessionId, exercises: snapshot } });
+    toastController.offerUndo({
+      message: "Exercise order updated",
+      action: "fitness-undo",
+      actionLabel: "Undo",
+      durationMs: UNDO_TOAST_MS,
+      onExpire: () => setUi({ fitnessUndo: null }),
     });
     announceFitnessDnD(`Moved to position ${toIndex + 1}`);
   } else {
@@ -3135,17 +3123,14 @@ function offerFitnessUndo(sessionId, label) {
   if (!sessionId) return;
   const exercises = cloneSessionExercises(sessionId);
   if (!exercises) return;
-  undoTimer.clear();
-  if (toastTimer) {
-    clearTimeout(toastTimer);
-    toastTimer = null;
-  }
-  setUi({
-    fitnessUndo: { sessionId, exercises },
-    toast: { message: label || "Done", action: "fitness-undo" },
-  });
-  undoTimer.start(UNDO_TOAST_MS, () => {
-    setUi({ fitnessUndo: null, toast: null });
+  pendingUndoFn = null;
+  setUi({ fitnessUndo: { sessionId, exercises } });
+  toastController.offerUndo({
+    message: label || "Done",
+    action: "fitness-undo",
+    actionLabel: "Undo",
+    durationMs: UNDO_TOAST_MS,
+    onExpire: () => setUi({ fitnessUndo: null }),
   });
 }
 
@@ -3812,21 +3797,21 @@ app.addEventListener("keydown", (event) => {
 })();
 
 app.addEventListener("mouseover", (event) => {
-  if (event.target.closest?.(".app-toast")) undoTimer.pause("hover");
+  if (event.target.closest?.(".app-toast")) toastController.pause("hover");
 });
 
 app.addEventListener("mouseout", (event) => {
   const toastEl = event.target.closest?.(".app-toast");
-  if (toastEl && !toastEl.contains(event.relatedTarget)) undoTimer.resume("hover");
+  if (toastEl && !toastEl.contains(event.relatedTarget)) toastController.resume("hover");
 });
 
 app.addEventListener("focusin", (event) => {
-  if (event.target.closest?.(".app-toast")) undoTimer.pause("focus");
+  if (event.target.closest?.(".app-toast")) toastController.pause("focus");
 });
 
 app.addEventListener("focusout", (event) => {
   const toastEl = event.target.closest?.(".app-toast");
-  if (toastEl && !toastEl.contains(event.relatedTarget)) undoTimer.resume("focus");
+  if (toastEl && !toastEl.contains(event.relatedTarget)) toastController.resume("focus");
 });
 
 window.addEventListener("beforeinstallprompt", (event) => {

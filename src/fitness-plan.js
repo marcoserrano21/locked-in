@@ -272,6 +272,7 @@ function isCalisthenicsExercise(ex) {
     eq.includes("bodyweight") ||
     eq.includes("rings") ||
     eq.includes("parallettes") ||
+    eq.includes("pullup_bar") ||
     eq.includes("band")
   );
 }

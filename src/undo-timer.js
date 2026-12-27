@@ -1,4 +1,5 @@
-export const UNDO_TOAST_MS = 12000;
+export const UNDO_TOAST_MS = 15000;
+export const PLAIN_TOAST_MS = 2400;
 
 /**
  * Undo toast timer with independent pause reasons ("hover", "focus").
@@ -48,6 +49,7 @@ export function createUndoTimer({
   }
 
   function pause(reason = "hover") {
+    if (!onExpire) return;
     pauseReasons.add(reason);
     if (timerId != null) {
       clearTimeoutFn(timerId);
@@ -76,5 +78,107 @@ export function createUndoTimer({
       if (timerId != null) return Math.max(0, deadline - nowFn());
       return remainingMs;
     },
+  };
+}
+
+/**
+ * Toast controller that ensures plain toasts never cancel or replace an active undo toast.
+ * Plain toasts arriving during an active undo window are queued and shown after expiry.
+ */
+export function createToastController({
+  setToast,
+  setTimeoutFn = (fn, ms) => setTimeout(fn, ms),
+  clearTimeoutFn = (id) => clearTimeout(id),
+  nowFn = () => Date.now(),
+  undoMs = UNDO_TOAST_MS,
+  plainMs = PLAIN_TOAST_MS,
+} = {}) {
+  const undoTimer = createUndoTimer({ setTimeoutFn, clearTimeoutFn, nowFn });
+  let plainTimerId = null;
+  let queuedPlainMessage = null;
+  let onUndoExpireCb = null;
+
+  function clearPlainTimer() {
+    if (plainTimerId != null) {
+      clearTimeoutFn(plainTimerId);
+      plainTimerId = null;
+    }
+  }
+
+  function showPlainNow(message) {
+    clearPlainTimer();
+    setToast?.({ message });
+    plainTimerId = setTimeoutFn(() => {
+      plainTimerId = null;
+      setToast?.(null);
+    }, plainMs);
+  }
+
+  function showToast(message) {
+    if (undoTimer.isActive()) {
+      queuedPlainMessage = message;
+      return false;
+    }
+    showPlainNow(message);
+    return true;
+  }
+
+  function offerUndo({
+    message,
+    action = "app-undo",
+    actionLabel = "Undo",
+    onExpire = null,
+    durationMs = undoMs,
+  } = {}) {
+    clearPlainTimer();
+    queuedPlainMessage = null;
+    undoTimer.clear();
+    onUndoExpireCb = typeof onExpire === "function" ? onExpire : null;
+    setToast?.({ message, action, actionLabel });
+    undoTimer.start(durationMs, () => {
+      const expireCb = onUndoExpireCb;
+      onUndoExpireCb = null;
+      if (typeof expireCb === "function") expireCb();
+      if (queuedPlainMessage != null) {
+        const nextMsg = queuedPlainMessage;
+        queuedPlainMessage = null;
+        showPlainNow(nextMsg);
+      } else {
+        setToast?.(null);
+      }
+    });
+  }
+
+  function completeUndo(confirmationMessage = null) {
+    clearPlainTimer();
+    queuedPlainMessage = null;
+    onUndoExpireCb = null;
+    undoTimer.clear();
+    if (confirmationMessage != null) {
+      showPlainNow(confirmationMessage);
+    } else {
+      setToast?.(null);
+    }
+  }
+
+  function clear() {
+    clearPlainTimer();
+    queuedPlainMessage = null;
+    onUndoExpireCb = null;
+    undoTimer.clear();
+    setToast?.(null);
+  }
+
+  return {
+    showToast,
+    offerUndo,
+    completeUndo,
+    pause: (reason = "hover") => undoTimer.pause(reason),
+    resume: (reason = "hover") => undoTimer.resume(reason),
+    clear,
+    isUndoActive: () => undoTimer.isActive(),
+    isPaused: () => undoTimer.isPaused(),
+    getRemainingMs: () => undoTimer.getRemainingMs(),
+    getQueuedMessage: () => queuedPlainMessage,
   };
 }

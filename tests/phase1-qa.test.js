@@ -42,7 +42,7 @@ const { renderProof } = await import("../src/ui/Proof.js");
 const { renderProfile, profileAppModeCopy } = await import("../src/ui/Profile.js");
 const { tabLabelFor } = await import("../src/ui/Nav.js");
 const { renderWorkoutBuilderModal } = await import("../src/ui/fitness/WorkoutBuilderModal.js");
-const { UNDO_TOAST_MS, createUndoTimer } = await import("../src/undo-timer.js");
+const { UNDO_TOAST_MS, PLAIN_TOAST_MS, createUndoTimer, createToastController } = await import("../src/undo-timer.js");
 
 const BANNED_STRINGS = [
   "girlfriend",
@@ -300,8 +300,8 @@ test("WorkoutBuilderModal shows singular/plural muscle group save label, expecte
   assert.doesNotMatch(fourHtml, /already locked in/i);
 });
 
-test("createUndoTimer uses >=12s window and pauses independently on hover and focus", () => {
-  assert.ok(UNDO_TOAST_MS >= 12000, `expected UNDO_TOAST_MS >= 12000, got ${UNDO_TOAST_MS}`);
+test("createUndoTimer uses >=15s window and pauses independently on hover and focus", () => {
+  assert.ok(UNDO_TOAST_MS >= 15000, `expected UNDO_TOAST_MS >= 15000, got ${UNDO_TOAST_MS}`);
 
   let now = 0;
   let nextId = 1;
@@ -336,6 +336,7 @@ test("createUndoTimer uses >=12s window and pauses independently on hover and fo
   assert.equal(fakeTimer.isPaused(), true);
   assert.equal(timers.size, 0);
   assert.equal(fakeTimer.getRemainingMs(), UNDO_TOAST_MS - 4000);
+  assert.ok(fakeTimer.getRemainingMs() >= 10000);
 
   // Focus enters while hovered, then mouse leaves — timer must stay paused.
   fakeTimer.pause("focus");
@@ -343,7 +344,7 @@ test("createUndoTimer uses >=12s window and pauses independently on hover and fo
   assert.equal(fakeTimer.isPaused(), true);
   assert.equal(timers.size, 0);
 
-  // Focus leaves — timer resumes with remaining time.
+  // Focus leaves — timer resumes with full remaining time.
   now = 9000;
   fakeTimer.resume("focus");
   assert.equal(fakeTimer.isPaused(), false);
@@ -351,8 +352,17 @@ test("createUndoTimer uses >=12s window and pauses independently on hover and fo
   const [entry] = timers.values();
   assert.equal(entry.at, 9000 + (UNDO_TOAST_MS - 4000));
 
+  // Second pause/resume cycle preserves exact remaining window.
+  now = 12000;
+  fakeTimer.pause("hover");
+  assert.equal(fakeTimer.getRemainingMs(), UNDO_TOAST_MS - 7000);
+  now = 18000;
+  fakeTimer.resume("hover");
+  const [entry2] = timers.values();
+  assert.equal(entry2.at, 18000 + (UNDO_TOAST_MS - 7000));
+
   // Firing callback expires cleanly.
-  entry.fn();
+  entry2.fn();
   assert.equal(expired, 1);
   assert.equal(fakeTimer.isActive(), false);
 
@@ -364,4 +374,100 @@ test("createUndoTimer uses >=12s window and pauses independently on hover and fo
   fakeTimer.clear();
   assert.equal(timers.size, 0);
   assert.equal(fakeTimer.isActive(), false);
+
+  // Pausing when inactive is a no-op.
+  fakeTimer.pause("hover");
+  assert.equal(fakeTimer.isPaused(), false);
+});
+
+test("createToastController protects active undo from plain showToast and queues/clears properly", () => {
+  let now = 0;
+  let nextId = 1;
+  let currentToast = null;
+  const timers = new Map();
+  const fireNextAt = () => {
+    const entries = [...timers.entries()].sort((a, b) => a[1].at - b[1].at);
+    if (!entries.length) return false;
+    const [id, item] = entries[0];
+    timers.delete(id);
+    now = item.at;
+    item.fn();
+    return true;
+  };
+
+  const ctrl = createToastController({
+    setToast: (t) => {
+      currentToast = t;
+    },
+    nowFn: () => now,
+    setTimeoutFn: (fn, ms) => {
+      const id = nextId++;
+      timers.set(id, { fn, at: now + ms });
+      return id;
+    },
+    clearTimeoutFn: (id) => {
+      timers.delete(id);
+    },
+  });
+
+  // 1) Plain toast while undo is active does NOT cancel/replace undo.
+  let expiredCount = 0;
+  ctrl.offerUndo({
+    message: "Exercise removed",
+    action: "fitness-undo",
+    actionLabel: "Undo",
+    onExpire: () => {
+      expiredCount += 1;
+    },
+  });
+  assert.equal(currentToast?.action, "fitness-undo");
+  assert.equal(ctrl.isUndoActive(), true);
+
+  now = 2000;
+  const shownImmediately = ctrl.showToast("Equipment updated");
+  assert.equal(shownImmediately, false);
+  assert.equal(currentToast?.message, "Exercise removed");
+  assert.equal(currentToast?.action, "fitness-undo");
+  assert.equal(ctrl.getQueuedMessage(), "Equipment updated");
+  assert.ok(ctrl.getRemainingMs() === UNDO_TOAST_MS - 2000);
+
+  // Hover pause keeps undo alive past original deadline.
+  now = 5000;
+  ctrl.pause("hover");
+  now = 20000;
+  assert.equal(ctrl.isUndoActive(), true);
+  assert.equal(currentToast?.action, "fitness-undo");
+  ctrl.resume("hover");
+
+  // Natural expiry invokes onExpire and then shows queued plain toast for PLAIN_TOAST_MS.
+  assert.equal(fireNextAt(), true);
+  assert.equal(expiredCount, 1);
+  assert.equal(now, 20000 + (UNDO_TOAST_MS - 5000));
+  assert.equal(ctrl.isUndoActive(), false);
+  assert.equal(currentToast?.message, "Equipment updated");
+  assert.equal(currentToast?.action, undefined);
+
+  // Plain toast clears after PLAIN_TOAST_MS.
+  assert.equal(fireNextAt(), true);
+  assert.equal(now, 20000 + (UNDO_TOAST_MS - 5000) + PLAIN_TOAST_MS);
+  assert.equal(currentToast, null);
+
+  // 2) Clicking Undo discards any queued plain toast and shows "Undone" confirmation.
+  ctrl.offerUndo({ message: "Workout removed", action: "app-undo", actionLabel: "Undo" });
+  ctrl.showToast("Incidental toast");
+  ctrl.completeUndo("Undone");
+  assert.equal(ctrl.isUndoActive(), false);
+  assert.equal(ctrl.getQueuedMessage(), null);
+  assert.equal(currentToast?.message, "Undone");
+  assert.equal(currentToast?.action, undefined);
+  assert.equal(fireNextAt(), true);
+  assert.equal(currentToast, null);
+
+  // 3) New offerUndo resets to a fresh full window.
+  now = 1000;
+  ctrl.offerUndo({ message: "First", action: "app-undo" });
+  now = 11000;
+  ctrl.offerUndo({ message: "Second", action: "fitness-undo" });
+  assert.equal(currentToast?.message, "Second");
+  assert.equal(ctrl.getRemainingMs(), UNDO_TOAST_MS);
 });
