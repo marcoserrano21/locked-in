@@ -2,6 +2,7 @@ import {
   activeSessionForDate,
   canCompleteWorkout,
   completedSessions,
+  defaultFitnessSettings,
   EQUIPMENT_OPTIONS,
   MAIN_MUSCLE_GROUPS,
   ACCESSORY_MUSCLE_GROUPS,
@@ -317,8 +318,9 @@ function renderPairGroup(group, session, settings, log, ui, fallbackId) {
   `;
 }
 
-function renderWarmupStrip(session, ui) {
-  const moves = warmupMovesForSession(session);
+function renderWarmupStrip(session, ui, settings = null) {
+  const equipment = settings?.equipmentAvailable || defaultFitnessSettings().equipmentAvailable;
+  const moves = warmupMovesForSession(session, equipment);
   const checked = new Set(ui.fitnessWarmupChecked || []);
   const doneCount = moves.filter((m) => checked.has(m.id)).length;
   const collapsed = Boolean(ui.fitnessWarmupCollapsed);
@@ -375,7 +377,7 @@ function renderTodayPanel(state, ui) {
         <h2 class="display text-4xl">Ready to train?</h2>
         <p class="mt-2 text-sm" style="color:var(--mute)">Build a session from your level, gear, and goals.</p>
         ${whyLine ? `<p class="mt-2 text-xs" style="color:var(--build)">${escapeHtml(whyLine)}</p>` : ""}
-        ${renderWarmupStrip(null, ui)}
+        ${renderWarmupStrip(null, ui, settings)}
         <button type="button" class="btn btn-primary mt-5 w-full" data-action="open-workout-builder">
           Build workout
         </button>
@@ -419,7 +421,7 @@ function renderTodayPanel(state, ui) {
           }
         </div>
       </div>
-      ${renderWarmupStrip(session, ui)}
+      ${renderWarmupStrip(session, ui, settings)}
       ${renderSessionTimerBar(session)}
       ${renderRestTimerBar(ui, settings)}
       ${

@@ -4,6 +4,7 @@ import { formatDisplayDate, todayKey } from "../dates.js";
 import { escapeHtml, icon } from "./dom.js";
 import { paginate, renderPager } from "./Pagination.js";
 import { renderDateField } from "./DatePicker.js";
+import { tabLabelFor } from "./Nav.js";
 
 function isHoursMode(state) {
   if (state?.preset === "marco") return false;
@@ -25,7 +26,7 @@ export function renderMiles(state, ui = {}) {
   const hoursMode = isHoursMode(state);
   const unitShort = hoursMode ? "hr" : "mi";
   const unitLabel = hoursMode ? "hours" : "miles used";
-  const rateLabel = hoursMode ? `~$${rate}/hr` : `~$${rate}/mi after energy`;
+  const rateLabel = hoursMode ? `~$${rate}/hr` : `~$${rate}/mi`;
   const remainLabel = hoursMode
     ? `${remaining} hours remaining · soft stop at ${soft}`
     : `${remaining} miles remaining · soft stop at ${soft}`;
@@ -52,12 +53,12 @@ export function renderMiles(state, ui = {}) {
     )
     .join("");
 
-  const isMarco = state.preset === "marco";
-  const title = isMarco ? "Miles" : "Money";
-  const eyebrow = isMarco ? "Bridge income" : "Side income";
-  const subtitle = isMarco
-    ? `Sample rideshare tracker. Bridge income, not identity. ${CHALLENGE_META.uberNightsPerWeek} nights / week · ${CHALLENGE_META.uberWindow}`
-    : `${escapeHtml(state.settings?.moneyLabel || "Side income")}. Soft stop then hard ceiling. Numbers, not vibes.`;
+  const isSample = state.preset === "marco";
+  const title = tabLabelFor("miles", state);
+  const eyebrow = isSample ? "Side income · Sample" : "Side income";
+  const subtitle = isSample
+    ? "Sample session tracker. Set a soft stop and hard cap to keep side work in bounds."
+    : `${state.settings?.moneyLabel || "Side income"}. Soft stop then hard ceiling. Numbers, not vibes.`;
 
   return `
     <section class="screen">
@@ -76,7 +77,7 @@ export function renderMiles(state, ui = {}) {
           <p class="help-text">of ${cap} cap</p>
         </div>
         <div>
-          <p class="help-text">$</p>
+          <p class="help-text">earnings</p>
           <p class="display text-4xl">$${earn}</p>
           <p class="help-text">${escapeHtml(rateLabel)}</p>
         </div>

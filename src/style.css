@@ -170,6 +170,7 @@ body {
   font-size: var(--fs-body);
   line-height: 1.45;
   -webkit-tap-highlight-color: transparent;
+  --nav-h: 3.35rem;
 }
 
 #app {
@@ -184,7 +185,7 @@ body {
 @layer components {
   .screen {
     @apply px-4;
-    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--nav-h) + 4.75rem + env(safe-area-inset-bottom));
     padding-top: calc(1.55rem + env(safe-area-inset-top));
     display: flex;
     flex-direction: column;
@@ -1135,15 +1136,27 @@ body {
     padding-inline: 0.5rem;
   }
 
-  .app-toast {
+  .toast-lane {
     position: fixed;
     left: 50%;
-    bottom: calc(5.25rem + env(safe-area-inset-bottom));
+    bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 0.35rem);
     z-index: 70;
     transform: translateX(-50%);
-    max-width: min(92vw, 360px);
-    padding: 0.7rem 1rem;
-    border-radius: 999px;
+    width: 100%;
+    max-width: 440px;
+    padding: 0 1rem;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    pointer-events: none;
+  }
+
+  .app-toast {
+    pointer-events: auto;
+    width: 100%;
+    max-width: 100%;
+    padding: 0.6rem 0.9rem;
+    border-radius: 0.9rem;
     font-size: 0.85rem;
     font-weight: 600;
     text-align: center;
@@ -1153,22 +1166,29 @@ body {
   }
 
   .app-toast-with-action {
-    display: inline-flex;
+    display: flex;
     align-items: center;
-    gap: 0.65rem;
+    justify-content: space-between;
+    gap: 0.75rem;
     text-align: left;
-    border-radius: 1rem;
   }
 
   .app-toast-action {
     flex-shrink: 0;
+    min-height: 36px;
     border: 0;
-    background: transparent;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--build) 14%, transparent);
     color: var(--build);
     font: inherit;
     font-weight: 700;
     cursor: pointer;
-    padding: 0.15rem 0.2rem;
+    padding: 0.25rem 0.75rem;
+  }
+
+  .app-toast-action:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--text-soft);
   }
 
   .sr-only {

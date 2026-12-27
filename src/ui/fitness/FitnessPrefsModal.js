@@ -109,7 +109,7 @@ export function renderFitnessPrefsModal(ui, state) {
             </div>
           </div>
 
-          <div>
+          <div id="fitness-prefs-equipment">
             <div class="flex items-center justify-between gap-2 mb-2">
               <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Equipment <span class="field-req" aria-hidden="true">*</span></p>
               <div class="flex gap-1.5">
@@ -164,7 +164,7 @@ export function renderFitnessPrefsModal(ui, state) {
 
         <div class="shrink-0 pt-4 pb-1 border-t mt-4 space-y-2" style="border-color:var(--rail)">
           <button type="button" class="btn btn-primary w-full !min-h-11" data-action="workout-setup-continue" ${canContinue ? "" : "disabled"}>
-            ${mode === "edit" ? "Save setup" : "Continue"}
+            ${mode === "edit" ? "Save setup" : ui.workoutSetupPreserveSelection ? "Save gear & continue" : "Continue"}
           </button>
           ${!canContinue ? `<p class="form-missing-hint text-center">Select ${escapeHtml(missing.join(", "))} to continue.</p>` : ""}
         </div>

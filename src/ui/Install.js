@@ -19,7 +19,8 @@ export function isIosDevice() {
  * @param {{ canInstall?: boolean }} opts
  */
 export function renderInstallTip(state, opts = {}) {
-  if (isStandaloneDisplay()) return "";
+  const standalone = opts.standalone ?? isStandaloneDisplay();
+  if (standalone) return "";
   if (state.settings?.installTipDismissed) return "";
 
   const canInstall = Boolean(opts.canInstall);
@@ -36,15 +37,15 @@ export function renderInstallTip(state, opts = {}) {
   } else if (ios) {
     body = `
       <p class="text-sm" style="color:var(--text-soft)">On iPhone: Share → Add to Home Screen. Offline after first open.</p>
-      <button type="button" class="btn mt-3 w-full" data-action="dismiss-install">Got it</button>`;
+      <button type="button" class="btn mt-3 w-full" data-action="dismiss-install">Not now</button>`;
   } else {
     body = `
       <p class="text-sm" style="color:var(--text-soft)">Add this app to your home screen from the browser menu for one-tap daily check-ins.</p>
-      <button type="button" class="btn mt-3 w-full" data-action="dismiss-install">Got it</button>`;
+      <button type="button" class="btn mt-3 w-full" data-action="dismiss-install">Not now</button>`;
   }
 
   return `
-    <aside class="panel-quiet install-tip" role="status" aria-label="Install tip">
+    <aside class="panel-quiet install-tip" data-region="today-nudge" role="status" aria-label="Install tip">
       <p class="eyebrow mb-1">Home screen</p>
       ${body}
     </aside>

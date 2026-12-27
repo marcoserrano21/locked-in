@@ -5,7 +5,7 @@ export const HUSTLE_PACKS = {
     id: "freelance",
     label: "Freelance web",
     niche: "Local service businesses · landing pages and retainers",
-    positioning: "I turn messy operations into clear websites that book work.",
+    positioning: "I build clear, fast websites that help local businesses book more work.",
     moneyBlock: "Monday money block: research, post, send, follow up.",
     weeklyFlow: [
       { id: "flow-research", label: "Research 5 targets", detail: "Local businesses that need a site or refresh" },
@@ -23,7 +23,7 @@ export const HUSTLE_PACKS = {
       warmDm:
         "Hey {name}, I help local businesses get clearer websites that book more work. Taking 1-2 projects this month. Open to a quick look?",
       contraHeadline: "Landing pages for local service businesses that convert",
-      socialPost: "Taking 1-2 web projects this month for Orlando locals. Proof over vibes.",
+      socialPost: "Taking 1-2 web projects this month for local businesses. Proof over vibes.",
       discoveryOpener: "What does a booked week look like for you right now?",
     },
   },

@@ -986,11 +986,12 @@ export function isEachSideExercise(name = "", catalog = null) {
 }
 
 export const DYNAMIC_WARMUP = [
-  { id: "leg-swings", name: "Leg swings", seconds: 40 },
-  { id: "worlds-greatest", name: "World's greatest", seconds: 45 },
-  { id: "band-dislocates", name: "Band dislocates", seconds: 40 },
-  { id: "arm-circles", name: "Arm circles", seconds: 30 },
-  { id: "bodyweight-squats", name: "Bodyweight squats", seconds: 40 },
+  { id: "leg-swings", name: "Leg swings", seconds: 40, equipment: ["bodyweight"] },
+  { id: "worlds-greatest", name: "World's greatest", seconds: 45, equipment: ["bodyweight"] },
+  { id: "band-dislocates", name: "Band dislocates", seconds: 40, equipment: ["band"] },
+  { id: "arm-circles", name: "Arm circles", seconds: 30, equipment: ["bodyweight"] },
+  { id: "bodyweight-squats", name: "Bodyweight squats", seconds: 40, equipment: ["bodyweight"] },
+  { id: "inchworms", name: "Inchworms", seconds: 40, equipment: ["bodyweight"] },
 ];
 
 export const STATIC_COOLDOWN = [
@@ -1005,17 +1006,29 @@ function sessionMuscleSet(session) {
   return new Set((session?.exercises || []).map((ex) => normalizeMuscleGroup(ex.muscleGroup)).filter(Boolean));
 }
 
-export function warmupMovesForSession(session) {
+export function warmupMovesForSession(session, equipment = null) {
+  const eqList = Array.isArray(equipment)
+    ? equipment
+    : Array.isArray(equipment?.equipmentAvailable)
+      ? equipment.equipmentAvailable
+      : Array.isArray(session?.equipmentAvailable)
+        ? session.equipmentAvailable
+        : null;
+  const pool = eqList
+    ? DYNAMIC_WARMUP.filter((m) =>
+        (m.equipment || ["bodyweight"]).every((req) => req === "bodyweight" || eqList.includes(req))
+      )
+    : DYNAMIC_WARMUP;
   const groups = sessionMuscleSet(session);
   const legs = groups.has("quads") || groups.has("hamstrings") || groups.has("glutes") || groups.has("calves");
   const upper = groups.has("chest") || groups.has("back") || groups.has("shoulders");
   if (legs && !upper) {
-    return DYNAMIC_WARMUP.filter((m) => m.id !== "band-dislocates").slice(0, 4);
+    return pool.filter((m) => m.id !== "band-dislocates").slice(0, 4);
   }
   if (upper && !legs) {
-    return DYNAMIC_WARMUP.filter((m) => m.id !== "leg-swings").slice(0, 4);
+    return pool.filter((m) => m.id !== "leg-swings").slice(0, 4);
   }
-  return DYNAMIC_WARMUP.slice(0, 5);
+  return pool.slice(0, 5);
 }
 
 export function cooldownMovesForSession(session) {

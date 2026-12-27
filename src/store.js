@@ -251,8 +251,8 @@ function marcoDemoSeeds(schedule, workOverrides) {
     ],
     outreachLog: [
       { id: uid("out"), date: shiftDateKey(today, -5), who: "Local cafe owner", channel: "dm", status: "sent", note: "Site refresh pitch" },
-      { id: uid("out"), date: shiftDateKey(today, -2), who: "Alumni PM", channel: "email", status: "replied", note: "Intro to design lead" },
-      { id: uid("out"), date: shiftDateKey(today, -1), who: "Gym owner", channel: "dm", status: "sent", note: "Booking page demo" },
+      { id: uid("out"), date: shiftDateKey(today, -2), who: "Studio owner", channel: "email", status: "replied", note: "Booking flow demo" },
+      { id: uid("out"), date: shiftDateKey(today, -1), who: "Gym owner", channel: "dm", status: "sent", note: "Mobile page audit" },
     ],
     hustleChecks: {
       "flow-research": true,
@@ -276,16 +276,16 @@ function marcoDemoSeeds(schedule, workOverrides) {
       gymDaysPerWeek: 4,
       restSeconds: 120,
     },
-    hustlePlaybook: getHustlePack("freelance"),
+    hustlePlaybook: null,
   };
 }
 
-function defaultProfileData() {
+export function defaultProfileData() {
   const schedule = cloneSeedSchedule();
   const workOverrides = {
-    "2026-08-09": { type: "work", start: "10:00 AM", end: "6:30 PM", note: "Sunday shift" },
-    "2026-08-10": { type: "off", note: "Off - workout with coworker still on" },
-    "2026-08-11": { type: "off", note: "Off" },
+    "2026-08-09": { type: "work", start: "10:00 AM", end: "6:30 PM", note: "Day shift" },
+    "2026-08-10": { type: "off", note: "Scheduled day off" },
+    "2026-08-11": { type: "off", note: "Scheduled day off" },
     "2026-08-12": { type: "work", start: "10:00 AM", end: "7:30 PM" },
     "2026-08-13": { type: "work", start: "10:00 AM", end: "7:30 PM" },
     "2026-08-14": { type: "work", start: "10:00 AM", end: "7:30 PM" },
@@ -314,10 +314,10 @@ function defaultProfileData() {
       yesterdayCatchUp: true,
       theme: "dark",
       textSize: "default",
-      displayName: "Marco",
-      bio: "Product builder who turns messy operations into clear tools.",
-      portfolioUrl: "https://marco-serrano.netlify.app/",
-      linkedinUrl: "https://linkedin.com/in/marco-serrano25",
+      displayName: "Sample profile",
+      bio: "Sample profile: testing daily blocks, training, and weekly proof.",
+      portfolioUrl: "",
+      linkedinUrl: "",
       lastBackupAt: null,
       installTipDismissed: false,
       challengeLength: 30,
@@ -383,6 +383,68 @@ function migrateCompletions(raw) {
   return out;
 }
 
+export function scrubLegacySampleProfile(profile) {
+  if (!profile || profile.preset !== "marco") return profile;
+  const settings = { ...(profile.settings || {}) };
+  if (settings.displayName === "Marco") {
+    settings.displayName = "Sample profile";
+  }
+  if (typeof settings.bio === "string" && /messy operations/i.test(settings.bio)) {
+    settings.bio = "Sample profile: testing daily blocks, training, and weekly proof.";
+  }
+  if (typeof settings.portfolioUrl === "string" && /marco-serrano/i.test(settings.portfolioUrl)) {
+    settings.portfolioUrl = "";
+  }
+  if (typeof settings.linkedinUrl === "string" && /marco-serrano/i.test(settings.linkedinUrl)) {
+    settings.linkedinUrl = "";
+  }
+  if (
+    settings.hustlePlaybook &&
+    /orlando|tesla|demo drive hub|messy operations|marco-serrano/i.test(
+      JSON.stringify(settings.hustlePlaybook)
+    )
+  ) {
+    settings.hustlePlaybook = null;
+  }
+
+  let schedule = profile.schedule;
+  if (
+    schedule &&
+    /girlfriend|tesla shift|family video call|uber block|w3-tesla/i.test(JSON.stringify(schedule))
+  ) {
+    schedule = cloneSeedSchedule();
+  }
+
+  let day30Questions = profile.day30Questions;
+  if (
+    Array.isArray(day30Questions) &&
+    /uber|family call|wednesday assignments/i.test(JSON.stringify(day30Questions))
+  ) {
+    day30Questions = [...(CHALLENGE_META.reviewQuestions || [])];
+  }
+
+  let workOverrides = profile.workOverrides;
+  if (workOverrides && typeof workOverrides === "object") {
+    const nextOverrides = {};
+    for (const [k, v] of Object.entries(workOverrides)) {
+      if (v && typeof v === "object" && typeof v.note === "string" && /coworker/i.test(v.note)) {
+        nextOverrides[k] = { ...v, note: "Scheduled day off" };
+      } else {
+        nextOverrides[k] = v;
+      }
+    }
+    workOverrides = nextOverrides;
+  }
+
+  return {
+    ...profile,
+    settings,
+    schedule,
+    day30Questions,
+    workOverrides,
+  };
+}
+
 function normalizeProfileData(parsed = {}, preset = null) {
   const effectivePreset =
     preset ||
@@ -421,7 +483,7 @@ function normalizeProfileData(parsed = {}, preset = null) {
   delete merged.version;
   delete merged.profiles;
   delete merged.activeProfileId;
-  return merged;
+  return isMarco ? scrubLegacySampleProfile({ ...merged, preset: "marco" }) : merged;
 }
 
 function makeProfile(preset, displayName, data) {
@@ -502,7 +564,7 @@ export function setUi(patch) {
 }
 
 function bootFromV3(parsed) {
-  const profile = makeProfile("marco", parsed?.settings?.displayName || "Marco", parsed);
+  const profile = makeProfile("marco", parsed?.settings?.displayName || "Sample profile", parsed);
   appRoot = {
     version: 4,
     activeProfileId: profile.id,

@@ -247,6 +247,7 @@ export function renderFreelance(state, ui) {
   const focus = state.settings?.welcomeFocus;
   const fallbackView = focus === "schedule" ? "hustle" : "fitness";
   const view = ui.hustleView || fallbackView;
+  const isSample = state.preset === "marco";
   const subtitle = view === "fitness" ? "Fitness" : "Hustle";
 
   // Both views are always reachable.
@@ -264,7 +265,7 @@ export function renderFreelance(state, ui) {
   return `
     <section class="screen">
       <header class="page-header">
-        <p class="eyebrow">${escapeHtml(subtitle)}</p>
+        <p class="eyebrow">${escapeHtml(subtitle)}${isSample ? " · Sample" : ""}</p>
         <h1 class="display">Train</h1>
       </header>
       ${viewToggle}

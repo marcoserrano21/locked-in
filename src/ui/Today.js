@@ -103,11 +103,24 @@ function renderBackupBanner(state) {
   const age =
     since == null ? `${BACKUP_STALE_DAYS}+ days` : `${since} day${since === 1 ? "" : "s"}`;
   return `
-    <div class="banner banner-warn flex flex-wrap items-center gap-2 !py-2.5" data-region="backup-banner" role="status">
-      <span class="text-xs flex-1 min-w-0" style="color:var(--text-soft)">No fresh export (${escapeHtml(age)}). Export is your account on this phone.</span>
-      <button type="button" class="coach-strip-link !text-xs" data-action="export-backup">Export</button>
-      <button type="button" class="coach-strip-link !text-xs" data-action="dismiss-backup-nudge">Not now</button>
-    </div>`;
+    <aside class="panel-quiet" data-region="today-nudge" role="status" aria-label="Backup reminder">
+      <p class="eyebrow mb-1" style="color:var(--maintain)">Backup</p>
+      <p class="text-sm" style="color:var(--text-soft)">No fresh export (${escapeHtml(age)}). Export is your account on this phone.</p>
+      <div class="mt-3 flex gap-2">
+        <button type="button" class="btn btn-primary flex-1" data-action="export-backup">Export JSON</button>
+        <button type="button" class="btn flex-1" data-action="dismiss-backup-nudge">Not now</button>
+      </div>
+    </aside>`;
+}
+
+function renderTodayNudge(state, opts = {}) {
+  return (
+    renderBackupBanner(state) ||
+    renderInstallTip(state, {
+      canInstall: Boolean(opts.canInstall),
+      standalone: opts.standalone,
+    })
+  );
 }
 
 function renderStatusBanner(state, ui, ctx) {
@@ -363,13 +376,13 @@ export function patchTodayTrack(root, state, ui, opts = {}) {
   const stats = screen.querySelector('[data-region="stats-rail"]');
   if (stats) stats.outerHTML = renderStatsRail(state, ctx.selectedDate);
 
-  const backup = screen.querySelector('[data-region="backup-banner"]');
-  const backupHtml = renderBackupBanner(state);
-  if (backup && backupHtml) backup.outerHTML = backupHtml;
-  else if (backup && !backupHtml) backup.remove();
-  else if (!backup && backupHtml) {
+  const nudge = screen.querySelector('[data-region="today-nudge"]');
+  const nudgeHtml = renderTodayNudge(state, opts);
+  if (nudge && nudgeHtml) nudge.outerHTML = nudgeHtml;
+  else if (nudge && !nudgeHtml) nudge.remove();
+  else if (!nudge && nudgeHtml) {
     const dayPanel = screen.querySelector('[data-region="day-panel"]');
-    if (dayPanel) dayPanel.insertAdjacentHTML("afterend", backupHtml);
+    if (dayPanel) dayPanel.insertAdjacentHTML("afterend", nudgeHtml);
   }
 
   const coach = screen.querySelector('[data-region="coach-banners"]');
@@ -403,13 +416,14 @@ export function renderToday(state, ui, opts = {}) {
   const length = prog.lengthDays;
 
   if (todayMode === "edit") {
+    const isSample = state.preset === "marco";
     return `
       <section class="screen">
         <header class="page-header">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="eyebrow">${copy.today.editEyebrow}</p>
-              <h1 class="display">${copy.today.editTitle}</h1>
+              <p class="eyebrow">${isSample ? `${copy.today.editTitle} · Sample` : copy.today.editTitle}</p>
+              <h1 class="display">Today</h1>
               <p class="mt-2 text-sm" style="color:var(--mute)">${copy.today.editSubtitle(dayNum, length)}</p>
             </div>
             ${editToggleBtn(todayMode)}
@@ -462,8 +476,7 @@ export function renderToday(state, ui, opts = {}) {
       ${showCoachStrip || ""}
       ${renderDayPanel(state, ui, ctx)}
 
-      ${renderBackupBanner(state)}
-      ${renderInstallTip(state, { canInstall: Boolean(opts.canInstall) })}
+      ${renderTodayNudge(state, opts)}
     </section>
   `;
 }

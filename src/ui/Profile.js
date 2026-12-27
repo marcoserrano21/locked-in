@@ -11,6 +11,12 @@ import { escapeHtml, icon } from "./dom.js";
 import { renderFlash } from "./Install.js";
 import { renderDay30Editor } from "./Day30Editor.js";
 import { copy } from "../copy/voice.js";
+import { tabLabelFor } from "./Nav.js";
+
+export function profileAppModeCopy(state) {
+  const extraTab = tabLabelFor("miles", state);
+  return `Simple has 4 tabs (Today, Train, Proof, Profile). Full adds ${extraTab} (5 tabs).`;
+}
 
 const THEMES = [
   { id: "dark", label: "dark" },
@@ -42,6 +48,9 @@ export function renderProfile(state, ui = {}, profiles = []) {
   const rawDisplayName = String(s.displayName || "").trim();
   const displayName = rawDisplayName || "My track";
   const bio = s.bio || "Build the day. Keep the streak.";
+  const isSample = state.preset === "marco";
+  const isFullMode = s.appMode === "full";
+  const isSimpleMode = !isFullMode;
   const betaLinks = listBetaGuestLinks();
   const insights = computeBetaInsights(state);
 
@@ -70,7 +79,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
   return `
     <section class="screen space-y-3">
       <header class="page-header">
-        <p class="eyebrow">You</p>
+        <p class="eyebrow">${isSample ? "You · Sample" : "You"}</p>
         <h1 class="display">Profile</h1>
         <p class="mt-1 text-base font-semibold" style="color:var(--text-soft)">${escapeHtml(displayName)}</p>
         <p class="mt-1 text-sm" style="color:var(--mute)">${escapeHtml(bio)}</p>
@@ -103,12 +112,12 @@ export function renderProfile(state, ui = {}, profiles = []) {
           <p class="mt-2 help-text">Scales type across Today, Fitness, Profile, and modals.</p>
         </div>
         <div>
-          <p class="mb-2 help-text">App mode</p>
-          <div class="segment" role="group" aria-label="App mode">
-            <button type="button" class="segment-btn ${(s.appMode || "simple") === "simple" ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="simple">Simple</button>
-            <button type="button" class="segment-btn ${s.appMode === "full" ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="full">Full</button>
+          <p class="mb-2 help-text" id="app-mode-label">App mode</p>
+          <div class="segment" role="group" aria-labelledby="app-mode-label">
+            <button type="button" class="segment-btn ${isSimpleMode ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="simple" aria-pressed="${isSimpleMode}">Simple</button>
+            <button type="button" class="segment-btn ${isFullMode ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="full" aria-pressed="${isFullMode}">Full</button>
           </div>
-          <p class="mt-2 help-text">Simple has 4 tabs (Today, Train, Proof, Profile). Full adds Money (5 tabs).</p>
+          <p class="mt-2 help-text">${escapeHtml(profileAppModeCopy(state))}</p>
         </div>
         <label class="flex min-h-tap flex-col gap-2 text-sm">
           <span class="flex items-center justify-between gap-3">

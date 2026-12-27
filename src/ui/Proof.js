@@ -20,6 +20,7 @@ import { completionForDate } from "../streaks.js";
 import { resolveBlocksForDate } from "../work.js";
 import { escapeHtml, icon, pctLabel } from "./dom.js";
 import { copy } from "../copy/voice.js";
+import { tabLabelFor } from "./Nav.js";
 
 const STATUSES = [
   { id: "yes", label: "Yes" },
@@ -28,19 +29,19 @@ const STATUSES = [
   { id: "skip", label: "Skip" },
 ];
 
-const COACH_MARCO = {
+const COACH_SAMPLE = {
   q0: {
-    text: "Wednesday assignments slipped. Put the due block on Sunday night in Edit, then protect it in Track.",
+    text: "Deep work slipped. Move the priority block earlier in Edit, then protect it in Track.",
     action: "open-edit",
     actionLabel: "Open Edit",
   },
   q1: {
-    text: "Apartment drift. Add a short tidy block on a build day so Sunday is not a scramble.",
+    text: "Weekly reset drifted. Add a short tidy block on a build day so Sunday stays light.",
     action: "open-edit",
     actionLabel: "Open Edit",
   },
   q2: {
-    text: "Uber math is fuzzy. Log every night and respect soft stop before the hard cap.",
+    text: "Side-income math is fuzzy. Log every session and respect the soft stop before the hard cap.",
     action: "open-miles",
     actionLabel: "Open Miles",
   },
@@ -50,7 +51,7 @@ const COACH_MARCO = {
     actionLabel: "Open Hustle Flow",
   },
   q4: {
-    text: "Family call skipped. Put a soft reminder on the calendar day and treat it as a kept promise.",
+    text: "Check-in call skipped. Put a soft reminder on the calendar day and treat it as a kept promise.",
     action: "today-mode",
     actionLabel: "Open Today Track",
     mode: "track",
@@ -164,7 +165,9 @@ export function renderProof(state, ui) {
   const earlyNudge = nearEnd && !unlocked;
   const sectionOpen =
     ui.day30SectionOpen != null ? Boolean(ui.day30SectionOpen) : unlocked || nearEnd;
-  const coachNotes = state.preset === "marco" ? COACH_MARCO : COACH_GENERIC;
+  const isSample = state.preset === "marco";
+  const coachNotes = isSample ? COACH_SAMPLE : COACH_GENERIC;
+  const milesTabLabel = tabLabelFor("miles", state);
 
   const log = state.fitnessLog || [];
   const settings = { ...defaultFitnessSettings(), ...(state.fitnessSettings || {}) };
@@ -243,9 +246,10 @@ export function renderProof(state, ui) {
         coach.action === "today-mode"
           ? `data-action="set-tab" data-tab="today"`
           : `data-action="${coach.action}"`;
+      const label = coach.action === "open-miles" ? `Open ${milesTabLabel}` : coach.actionLabel;
       return `<li class="space-y-2">
         <p class="text-sm" style="color:var(--text-soft)"><span class="font-semibold" style="color:var(--text)">Q${i + 1}:</span> ${escapeHtml(coach.text)}</p>
-        <button type="button" class="btn !min-h-11 !text-xs w-full" ${actionAttr}>${escapeHtml(coach.actionLabel)}</button>
+        <button type="button" class="btn !min-h-11 !text-xs w-full" ${actionAttr}>${escapeHtml(label)}</button>
       </li>`;
     })
     .filter(Boolean)
@@ -271,7 +275,7 @@ export function renderProof(state, ui) {
   return `
     <section class="screen">
       <header class="page-header">
-        <p class="eyebrow">Numbers only</p>
+        <p class="eyebrow">${isSample ? "Numbers only · Sample" : "Numbers only"}</p>
         <h1 class="display">Proof</h1>
         <p class="serif-accent mt-2 text-xl" style="color:var(--mute)">Momentum you can audit.</p>
       </header>

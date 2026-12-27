@@ -5,6 +5,7 @@ import {
   filterExercises,
   effectiveRestSeconds,
   restSecondsForGoal,
+  warmupMovesForSession,
   PPL_PRESETS,
   UL_PRESETS,
   CALISTHENICS_PRESETS,
@@ -90,4 +91,51 @@ test("effectiveRestSeconds stays consistent with exercise, set, settings, and go
   assert.equal(effectiveRestSeconds({}, { restSeconds: 75 }, { restSeconds: 90, goal: "strength" }), 75);
   assert.equal(effectiveRestSeconds({}, {}, { restSeconds: 150, goal: "build_muscle" }), 150);
   assert.equal(effectiveRestSeconds({}, {}, { goal: "strength" }), restSecondsForGoal("strength"));
+});
+
+test("warmupMovesForSession excludes band moves when equipment lacks bands", () => {
+  const upperSession = {
+    exercises: [
+      { name: "Push-Up", muscleGroup: "chest" },
+      { name: "Inverted Row", muscleGroup: "back" },
+    ],
+  };
+  const fullSession = {
+    exercises: [
+      { name: "Push-Up", muscleGroup: "chest" },
+      { name: "Bodyweight Squat", muscleGroup: "quads" },
+    ],
+  };
+
+  for (const session of [upperSession, fullSession, null]) {
+    const bwMoves = warmupMovesForSession(session, ["bodyweight"]);
+    assert.ok(bwMoves.length >= 3, "expected bodyweight warm-up moves");
+    for (const m of bwMoves) {
+      assert.notEqual(m.id, "band-dislocates", "bodyweight warm-up must not include band dislocates");
+      assert.ok(
+        (m.equipment || ["bodyweight"]).every((eq) => eq === "bodyweight"),
+        `non-bodyweight warm-up leaked: ${m.name} [${m.equipment}]`
+      );
+    }
+
+    const noBandGymMoves = warmupMovesForSession(session, ["barbell", "dumbbell", "bodyweight"]);
+    assert.equal(
+      noBandGymMoves.some((m) => m.id === "band-dislocates"),
+      false,
+      "gym without bands must not include band dislocates"
+    );
+  }
+
+  const bandMovesUpper = warmupMovesForSession(upperSession, ["band", "bodyweight"]);
+  assert.equal(
+    bandMovesUpper.some((m) => m.id === "band-dislocates"),
+    true,
+    "band-equipped upper session may include band dislocates"
+  );
+  const bandMovesFull = warmupMovesForSession(fullSession, ["band", "bodyweight"]);
+  assert.equal(
+    bandMovesFull.some((m) => m.id === "band-dislocates"),
+    true,
+    "band-equipped full session may include band dislocates"
+  );
 });

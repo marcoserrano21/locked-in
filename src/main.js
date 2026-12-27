@@ -1,5 +1,6 @@
 import "./style.css";
 import { inject } from "@vercel/analytics";
+import { UNDO_TOAST_MS, createUndoTimer } from "./undo-timer.js";
 import {
   loadState,
   subscribe,
@@ -156,7 +157,7 @@ const app = document.getElementById("app");
 let pendingPlanAction = null;
 let pendingConfirmFn = null;
 let pendingUndoFn = null;
-let appUndoTimer = null;
+const undoTimer = createUndoTimer();
 let toastTimer = null;
 /** When true, next subscribe render tries Today region patch instead of full remount. */
 let preferTodayPatch = false;
@@ -178,7 +179,12 @@ function currentTheme() {
 }
 
 function showToast(message) {
-  if (toastTimer) clearTimeout(toastTimer);
+  if (toastTimer) {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+  }
+  undoTimer.clear();
+  pendingUndoFn = null;
   setUi({ toast: { message } });
   toastTimer = setTimeout(() => {
     setUi({ toast: null });
@@ -199,27 +205,30 @@ function offerUndo(message, restoreFn) {
     clearTimeout(toastTimer);
     toastTimer = null;
   }
-  if (appUndoTimer) {
-    clearTimeout(appUndoTimer);
-    appUndoTimer = null;
-  }
+  undoTimer.clear();
   pendingUndoFn = typeof restoreFn === "function" ? restoreFn : null;
   setUi({
     toast: { message, action: "app-undo", actionLabel: "Undo" },
   });
-  appUndoTimer = setTimeout(() => {
+  undoTimer.start(UNDO_TOAST_MS, () => {
     pendingUndoFn = null;
-    appUndoTimer = null;
     setUi({ toast: null });
-  }, 8000);
+  });
 }
 
 function patchToastInPlace() {
-  const existing = app.querySelector(".app-toast");
+  const lane = app.querySelector('[data-region="toast-lane"]');
   const html = renderToast(ui.toast);
+  if (lane) {
+    lane.innerHTML = html;
+    return;
+  }
+  const existing = app.querySelector(".app-toast");
   if (existing && html) existing.outerHTML = html;
   else if (existing && !html) existing.remove();
-  else if (!existing && html) app.insertAdjacentHTML("beforeend", html);
+  else if (!existing && html) {
+    app.insertAdjacentHTML("beforeend", `<div class="toast-lane" data-region="toast-lane">${html}</div>`);
+  }
 }
 
 function focusExerciseSearch() {
@@ -449,7 +458,7 @@ function render() {
     ${needsCommit ? "" : renderNav(ui.tab, state)}
     ${modal}
     ${celebrate}
-    ${toast}
+    <div class="toast-lane" data-region="toast-lane">${toast}</div>
   `;
 
   if (savedModalScroll != null && scrollModals.has(ui.modal)) {
@@ -704,6 +713,7 @@ function clearModalState() {
     fitnessSearch: "",
     fitnessMuscle: "all",
     fitnessListFilter: "all",
+    workoutSetupPreserveSelection: false,
     fitnessEquipmentFilter: null,
     viewingWorkoutId: null,
     shiftSheetType: null,
@@ -927,10 +937,7 @@ app.addEventListener("click", (event) => {
   if (action === "app-undo") {
     const fn = pendingUndoFn;
     pendingUndoFn = null;
-    if (appUndoTimer) {
-      clearTimeout(appUndoTimer);
-      appUndoTimer = null;
-    }
+    undoTimer.clear();
     setUi({ toast: null });
     if (fn) fn();
     showToast("Undone");
@@ -1036,6 +1043,7 @@ app.addEventListener("click", (event) => {
       selectedMuscleGroups: [],
       workoutBuilderPreset: "custom",
       workoutBuilderFromSetup: false,
+      workoutSetupPreserveSelection: false,
     });
     if (prefs) {
       requestAnimationFrame(() => {
@@ -1044,6 +1052,22 @@ app.addEventListener("click", (event) => {
         document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
+    return;
+  }
+
+  if (action === "workout-builder-change-gear") {
+    setUi({
+      modal: "workout-setup",
+      fitnessPrefsMode: "build",
+      workoutSetupPreserveSelection: true,
+    });
+    requestAnimationFrame(() => {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      document.getElementById("fitness-prefs-equipment")?.scrollIntoView({
+        behavior: reduced ? "auto" : "smooth",
+        block: "start",
+      });
+    });
     return;
   }
 
@@ -1088,11 +1112,13 @@ app.addEventListener("click", (event) => {
       showToast("Training setup saved · active workout kept");
       return;
     }
+    const preserve = Boolean(ui.workoutSetupPreserveSelection);
     setUi({
       modal: "workout-builder",
-      selectedMuscleGroups: [],
-      workoutBuilderPreset: "custom",
+      selectedMuscleGroups: preserve ? ui.selectedMuscleGroups || [] : [],
+      workoutBuilderPreset: preserve ? ui.workoutBuilderPreset || "custom" : "custom",
       workoutBuilderFromSetup: true,
+      workoutSetupPreserveSelection: false,
     });
     requestAnimationFrame(() => {
       const scroller = document.querySelector(".modal-scroll-inner");
@@ -1488,10 +1514,7 @@ app.addEventListener("click", (event) => {
     const undo = ui.fitnessUndo;
     if (!undo?.sessionId || !undo.exercises) { setUi({ fitnessUndo: null }); return; }
     const ok = restoreSessionExercises(undo.sessionId, undo.exercises);
-    if (fitnessUndoTimer) {
-      clearTimeout(fitnessUndoTimer);
-      fitnessUndoTimer = null;
-    }
+    undoTimer.clear();
     setUi({ fitnessUndo: null });
     showToast(ok ? "Undone" : "Nothing to undo");
     return;
@@ -2184,6 +2207,7 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "dismiss-install") {
+    preferTodayPatch = ui.tab === "today" && (ui.todayMode || "track") === "track";
     updateSettings({ installTipDismissed: true });
     return;
   }
@@ -2457,7 +2481,7 @@ app.addEventListener("click", (event) => {
     const entry = { ...log[idx] };
     openConfirm({
       title: "Delete session?",
-      message: "Remove this money session log? You can undo right after.",
+      message: "Remove this session log? You can undo right after.",
       confirmLabel: "Delete",
       danger: true,
       onConfirm: () => {
@@ -2858,7 +2882,6 @@ let fitnessDragStartIndex = -1;
 let fitnessDragLastIndex = -1;
 let fitnessDragAnnounceAt = 0;
 let fitnessSuppressClick = false;
-let fitnessUndoTimer = null;
 let fitnessAutoScrollRaf = null;
 let fitnessLastClientY = 0;
 
@@ -3090,10 +3113,7 @@ function finishFitnessGripDrop() {
   }
   const ok = reorderFitnessUnits(sessionId, keys);
   if (ok && snapshot) {
-    if (fitnessUndoTimer) {
-      clearTimeout(fitnessUndoTimer);
-      fitnessUndoTimer = null;
-    }
+    undoTimer.clear();
     if (toastTimer) {
       clearTimeout(toastTimer);
       toastTimer = null;
@@ -3102,10 +3122,9 @@ function finishFitnessGripDrop() {
       fitnessUndo: { sessionId, exercises: snapshot },
       toast: { message: "Exercise order updated", action: "fitness-undo" },
     });
-    fitnessUndoTimer = setTimeout(() => {
+    undoTimer.start(UNDO_TOAST_MS, () => {
       setUi({ fitnessUndo: null, toast: null });
-      fitnessUndoTimer = null;
-    }, 8000);
+    });
     announceFitnessDnD(`Moved to position ${toIndex + 1}`);
   } else {
     announceFitnessDnD("Reorder cancelled");
@@ -3116,10 +3135,7 @@ function offerFitnessUndo(sessionId, label) {
   if (!sessionId) return;
   const exercises = cloneSessionExercises(sessionId);
   if (!exercises) return;
-  if (fitnessUndoTimer) {
-    clearTimeout(fitnessUndoTimer);
-    fitnessUndoTimer = null;
-  }
+  undoTimer.clear();
   if (toastTimer) {
     clearTimeout(toastTimer);
     toastTimer = null;
@@ -3128,10 +3144,9 @@ function offerFitnessUndo(sessionId, label) {
     fitnessUndo: { sessionId, exercises },
     toast: { message: label || "Done", action: "fitness-undo" },
   });
-  fitnessUndoTimer = setTimeout(() => {
+  undoTimer.start(UNDO_TOAST_MS, () => {
     setUi({ fitnessUndo: null, toast: null });
-    fitnessUndoTimer = null;
-  }, 8000);
+  });
 }
 
 app.addEventListener(
@@ -3795,6 +3810,24 @@ app.addEventListener("keydown", (event) => {
     if (activeRow) positionCard(activeRow);
   }, true);
 })();
+
+app.addEventListener("mouseover", (event) => {
+  if (event.target.closest?.(".app-toast")) undoTimer.pause("hover");
+});
+
+app.addEventListener("mouseout", (event) => {
+  const toastEl = event.target.closest?.(".app-toast");
+  if (toastEl && !toastEl.contains(event.relatedTarget)) undoTimer.resume("hover");
+});
+
+app.addEventListener("focusin", (event) => {
+  if (event.target.closest?.(".app-toast")) undoTimer.pause("focus");
+});
+
+app.addEventListener("focusout", (event) => {
+  const toastEl = event.target.closest?.(".app-toast");
+  if (toastEl && !toastEl.contains(event.relatedTarget)) undoTimer.resume("focus");
+});
 
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
