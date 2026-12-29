@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { ICON_GEOMETRY, renderIconPng } from "../scripts/icon-art.mjs";
+import { FAVICON_ICO_SIZES, ICON_GEOMETRY, renderFaviconIco, renderIconPng } from "../scripts/icon-art.mjs";
 
 const REPO = new URL("../", import.meta.url);
 const readText = (rel) => readFileSync(new URL(rel, REPO), "utf8");
@@ -141,6 +141,7 @@ test("index.html references app-icon paths, theme-color, OG meta, splash SVG, an
   const html = readText("index.html");
   assert.doesNotMatch(html, LEGACY_PNG_RE, "index.html must not reference legacy PNG filenames");
   assert.match(html, /<meta\s+name="theme-color"\s+content="#0B0E14"\s*\/>/);
+  assert.match(html, /<link\s+rel="icon"\s+href="\/favicon\.ico"\s+sizes="16x16 32x32 48x48"\s*\/>/);
   assert.match(html, /<link\s+rel="icon"\s+href="\/icons\/icon\.svg"\s+type="image\/svg\+xml"\s*\/>/);
   assert.match(html, /<link\s+rel="icon"\s+href="\/icons\/app-icon-32\.png"\s+type="image\/png"\s+sizes="32x32"\s*\/>/);
   assert.match(html, /<link\s+rel="icon"\s+href="\/icons\/app-icon-16\.png"\s+type="image\/png"\s+sizes="16x16"\s*\/>/);
@@ -167,7 +168,29 @@ test("public/icons/icon.svg and icons/icon.svg are identical and contain the che
   assert.doesNotMatch(pubSvg, /Marco Tracker/);
 });
 
-test("service worker cache is bumped to locked-in-v12", () => {
+test("service worker cache is bumped to locked-in-v13 and precaches favicon fallbacks", () => {
   const sw = readText("public/sw.js");
-  assert.match(sw, /const\s+CACHE\s*=\s*"locked-in-v12";/);
+  assert.match(sw, /const\s+CACHE\s*=\s*"locked-in-v13";/);
+  for (const url of ["./favicon.ico", "./icons/icon.svg", "./icons/app-icon-16.png", "./icons/app-icon-32.png", "./icons/app-icon-180.png"]) {
+    assert.ok(sw.includes(`"${url}"`), `precache includes ${url}`);
+  }
+});
+
+test("renderFaviconIco produces a valid multi-size ICO with PNG entries", () => {
+  const ico = renderFaviconIco();
+  assert.equal(ico.readUInt16LE(0), 0, "reserved");
+  assert.equal(ico.readUInt16LE(2), 1, "type icon");
+  assert.equal(ico.readUInt16LE(4), FAVICON_ICO_SIZES.length, "entry count");
+  FAVICON_ICO_SIZES.forEach((size, i) => {
+    const entry = 6 + i * 16;
+    assert.equal(ico.readUInt8(entry), size, `entry ${i} width`);
+    assert.equal(ico.readUInt8(entry + 1), size, `entry ${i} height`);
+    assert.equal(ico.readUInt16LE(entry + 6), 32, `entry ${i} bpp`);
+    const bytes = ico.readUInt32LE(entry + 8);
+    const offset = ico.readUInt32LE(entry + 12);
+    assert.ok(offset + bytes <= ico.length, `entry ${i} within file`);
+    assert.ok(ico.subarray(offset, offset + 8).equals(PNG_SIG), `entry ${i} PNG signature`);
+    assert.equal(ico.readUInt32BE(offset + 16), size, `entry ${i} PNG width`);
+    assert.equal(ico.readUInt32BE(offset + 20), size, `entry ${i} PNG height`);
+  });
 });
