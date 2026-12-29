@@ -50,7 +50,6 @@ export function renderNav(activeTab, state) {
           <button type="button" class="nav-item ${isActive ? "is-active" : ""}" data-action="set-tab" data-tab="${t.id}"${isActive ? ' aria-current="page"' : ""}>
             <span class="nav-icon">${icon(t.icon, "h-[18px] w-[18px]")}</span>
             <span class="nav-label">${t.label}</span>
-            ${isActive ? `<span class="nav-check" aria-hidden="true">${icon("check", "h-3.5 w-3.5")}</span>` : ""}
           </button>`;
           })
           .join("")}

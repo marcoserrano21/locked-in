@@ -46,8 +46,12 @@ const beta = await import("../src/beta.js");
 const theme = await import("../src/theme.js");
 const { findNextCoreBlock, isLateRetroactiveCheck, RETROACTIVE_THRESHOLD_MINUTES } = await import("../src/work.js");
 const { renderToday } = await import("../src/ui/Today.js");
+const { renderNav } = await import("../src/ui/Nav.js");
 const { renderWelcomeModal } = await import("../src/ui/Welcome.js");
 const { renderWorkoutBuilderModal } = await import("../src/ui/fitness/WorkoutBuilderModal.js");
+const { renderFitnessPrefsModal } = await import("../src/ui/fitness/FitnessPrefsModal.js");
+const { renderWorkoutCompletion } = await import("../src/ui/fitness/WorkoutCompletion.js");
+const { renderBlockEditorModal } = await import("../src/ui/Plan.js");
 const { renderFitness } = await import("../src/ui/Fitness.js");
 const { renderProfile, renderResetConfirmModal } = await import("../src/ui/Profile.js");
 const { renderFreelance, renderOutreachEditorModal } = await import("../src/ui/Freelance.js");
@@ -70,6 +74,7 @@ const { hustleModeConfig } = await import("../src/hustle-packs.js");
 
 const indexHtml = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const mainJs = fs.readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+const styleCss = fs.readFileSync(new URL("../src/style.css", import.meta.url), "utf8");
 
 function shift(base, delta) {
   return dateKey(addDays(parseDateKey(base), delta));
@@ -471,4 +476,120 @@ test("Defect 8: disabled Remove sole profile shows accessible reason text", () =
   ]);
   assert.doesNotMatch(multiHtml, /id="sole-profile-delete-reason"/);
   assert.doesNotMatch(multiHtml, /aria-describedby="sole-profile-delete-reason"/);
+});
+
+test("Selection checkmark removal: fill + bold only for selections while completion checks and real checkboxes stay intact", () => {
+  // 1. No selection checkmark CSS or dead classes
+  assert.doesNotMatch(styleCss, /content:\s*["'][^"']*[✓✔]/);
+  assert.doesNotMatch(styleCss, /content:\s*["'][^"']*\\271[34]/);
+  assert.doesNotMatch(styleCss, /\.segment-btn\.is-active::before/);
+  assert.doesNotMatch(styleCss, /chip-build::before/);
+  assert.doesNotMatch(styleCss, /\[aria-pressed="true"\]::before/);
+  assert.doesNotMatch(styleCss, /\.prefs-tile\.is-selected::before/);
+  assert.doesNotMatch(styleCss, /\.profile-track-chip\.is-active::before/);
+  assert.doesNotMatch(styleCss, /\.nav-check\b/);
+  assert.doesNotMatch(styleCss, /\.choice-tile-check\b/);
+
+  // 2. Nav renders no nav-check or check SVG, keeps is-active + aria-current="page"
+  const navHtml = renderNav("today", makeDayState());
+  assert.match(navHtml, /class="nav-item is-active"/);
+  assert.match(navHtml, /aria-current="page"/);
+  assert.doesNotMatch(navHtml, /nav-check/);
+  assert.doesNotMatch(navHtml, /M5 13l4 4L19 7/);
+
+  // 3. Selected controls keep fill + bold in style.css
+  const fillBoldPatterns = [
+    /\.segment-btn\.is-active,\s*\.segment-btn\.accent\.is-active\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /button\.chip:not\(\.date-cal-today\)\.chip-build,\s*button\.chip:not\(\.date-cal-today\)\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /\.pill-day\.is-active,\s*\.pill-day\.is-active\.foundation,\s*\.pill-day\.is-active\.maintenance\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /\.nav-item\.is-active\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /\.prefs-tile\.is-selected\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /\.profile-track-chip\.is-active\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /\.date-cal-day\.is-selected\s*\{[^}]*background:\s*var\(--build\);[^}]*font-weight:\s*700;/,
+    /\.muscle-pick-cell\.is-selected\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /\.chip-data\.is-active,\s*\.chip\.chip-data\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /\.muscle-rail-cell\.is-selected\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /\.choice-tile\.is-selected\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+    /\.equipment-preset-btn\.is-selected\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
+  ];
+  for (const re of fillBoldPatterns) {
+    assert.match(styleCss, re, `expected fill+bold CSS matching ${re}`);
+  }
+
+  // Rendered selection UIs keep aria/selected classes with no checkmark glyphs or SVGs
+  const baseState = store.defaultProfileData();
+  const w1 = renderWelcomeModal({ welcomeStep: 1, welcomeFocus: "both" }, baseState);
+  const w2 = renderWelcomeModal({ welcomeStep: 2, setupBuildDays: [0, 1], setupBlockPreset: "student" }, baseState);
+  const w3 = renderWelcomeModal({ welcomeStep: 3, welcomeEquipment: ["bodyweight"] }, baseState);
+  const prefsHtml = renderFitnessPrefsModal(
+    { fitnessPrefsMode: "edit" },
+    {
+      ...baseState,
+      fitnessSettings: {
+        ...baseState.fitnessSettings,
+        goal: "strength",
+        trainWhy: ["energy"],
+        equipmentAvailable: ["bodyweight"],
+      },
+    }
+  );
+  const profileHtml = renderProfile(makeDayState(), {}, [
+    { id: "p1", preset: "blank", displayName: "Primary", active: true },
+  ]);
+
+  assert.match(w1, /choice-tile is-selected[^>]*aria-pressed="true"/);
+  assert.match(w2, /chip chip-build[^>]*aria-pressed="true"/);
+  assert.match(w3, /equipment-preset-btn[^>]*is-selected[^>]*aria-pressed="true"/);
+  assert.match(prefsHtml, /prefs-tile is-selected[^>]*aria-pressed="true"/);
+  assert.match(profileHtml, /profile-track-chip is-active[^>]*aria-current="true"/);
+
+  for (const html of [w1, w2, w3, prefsHtml]) {
+    assert.doesNotMatch(html, /nav-check|choice-tile-check|[✓✔]|M5 13l4 4L19 7/);
+  }
+  assert.doesNotMatch(profileHtml, /nav-check|choice-tile-check|[✓✔]|M5 13l4 4L19 7/);
+
+  // 4. Completion checks stay intact
+  const today = todayKey();
+  const sealedState = makeDayState({
+    startDate: today,
+    completions: { [today]: { morning: true, deep: true, evening: true } },
+  });
+  const sealedTodayHtml = renderToday(sealedState, { tab: "today", todayMode: "track", selectedDate: today });
+  assert.match(sealedTodayHtml, /Day sealed[\s\S]*M5 13l4 4L19 7/);
+  assert.match(sealedTodayHtml, /class="check shrink-0 is-done"[\s\S]*M5 13l4 4L19 7/);
+
+  const doneFitState = makeDayState();
+  doneFitState.fitnessLog = [
+    {
+      id: "ws-1",
+      date: today,
+      startedAt: new Date().toISOString(),
+      exercises: [
+        {
+          id: "e1",
+          name: "Push-Up",
+          muscleGroup: "chest",
+          sets: [{ id: "s1", weight: 0, reps: 10, done: true }],
+        },
+      ],
+    },
+  ];
+  const doneFitHtml = renderFitness(doneFitState, { fitnessTab: "today" });
+  assert.match(doneFitHtml, /class="check shrink-0 is-done"[\s\S]*M5 13l4 4L19 7/);
+
+  const completionHtml = renderWorkoutCompletion(
+    { mode: "complete", tier: "standard", sessionId: "ws-1", muscleGroups: ["chest"] },
+    {}
+  );
+  assert.match(completionHtml, /class="wc-badge"[^>]*>[\s\S]*M5 13l4 4L19 7/);
+
+  assert.match(styleCss, /\.check\s*\{/);
+  assert.match(styleCss, /\.check\.is-done\s*\{/);
+
+  // 5. Real <input type="checkbox"> controls stay intact
+  assert.match(profileHtml, /<input type="checkbox" data-action="toggle-catchup"/);
+  assert.match(profileHtml, /<input type="checkbox" data-action="toggle-block-reminders"/);
+  assert.match(profileHtml, /<input type="checkbox" data-action="toggle-premium-beta"/);
+  const blockModalHtml = renderBlockEditorModal({ selectedDay: 0, overrideDate: today });
+  assert.match(blockModalHtml, /<input type="checkbox" name="soft"/);
 });

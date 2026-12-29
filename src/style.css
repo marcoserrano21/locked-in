@@ -327,12 +327,6 @@ body {
     box-shadow: none;
   }
 
-  .segment-btn.is-active::before,
-  .segment-btn.accent.is-active::before {
-    content: "✓ ";
-    font-weight: 700;
-  }
-
   .segment-sm {
     gap: 0.25rem;
     padding: 0.2rem;
@@ -1330,12 +1324,6 @@ body {
     outline: none;
   }
 
-  button.chip:not(.date-cal-today).chip-build::before,
-  button.chip:not(.date-cal-today)[aria-pressed="true"]::before {
-    content: "✓ ";
-    font-weight: 700;
-  }
-
   .chip-soft {
     background: var(--soft);
     color: var(--soft-ink);
@@ -1428,18 +1416,6 @@ body {
     width: 2.15rem;
     height: 1.7rem;
     border-radius: 0.6rem;
-  }
-
-  .nav-check {
-    position: absolute;
-    top: 4px;
-    right: 5px;
-    display: inline-flex;
-    width: 12px;
-    height: 12px;
-    align-items: center;
-    justify-content: center;
-    color: currentColor;
   }
 
   .nav-item.is-active {
@@ -2158,11 +2134,6 @@ body {
     outline: none;
   }
 
-  .prefs-tile.is-selected::before {
-    content: "✓ ";
-    font-weight: 700;
-  }
-
   .prefs-tile.is-disabled {
     opacity: 0.4;
   }
@@ -2329,11 +2300,6 @@ body {
     color: var(--control-selected-text);
     font-weight: 700;
     border: none;
-  }
-
-  .profile-track-chip.is-active::before {
-    content: "✓";
-    font-weight: 700;
   }
 
   .beta-link-row {
@@ -3649,14 +3615,6 @@ body {
   font-weight: 400;
 }
 
-.choice-tile-check {
-  width: 1.25rem;
-  height: 1.25rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .choice-tile.is-selected {
   background: var(--control-selected-bg);
   color: var(--control-selected-text);
@@ -3813,13 +3771,6 @@ body {
   .nav-icon {
     width: 1.5rem;
     height: 1.5rem;
-  }
-
-  .nav-check {
-    position: static;
-    margin-left: auto;
-    width: 16px;
-    height: 16px;
   }
 
   .nav-item.is-active {
