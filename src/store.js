@@ -1,4 +1,5 @@
-import { cloneSeedSchedule, CHALLENGE_META, uid } from "./schedule.js";
+import { cloneSeedSchedule, CHALLENGE_META, uid, defaultBuildDays } from "./schedule.js";
+import { modulesForFocus } from "./modules.js";
 import { todayKey, dateKey, addDays, parseDateKey } from "./dates.js";
 import { validateBackupText } from "./backup.js";
 import { BLANK_DAY30 } from "./constants.js";
@@ -161,7 +162,7 @@ export let ui = {
   rebuildSessionId: null,
   todayView: "list",
   setupWizardStep: 1,
-  setupBuildDays: [0, 1, 2],
+  setupBuildDays: defaultBuildDays(),
   setupModules: { fitness: true, money: false, hustle: false },
   setupBlockPreset: "morning",
   setupHustlePack: "blank",
@@ -1263,11 +1264,7 @@ export function completeWelcome(displayName, focus = "both", appMode = "simple")
   if (appRoot?.profiles?.[appRoot.activeProfileId]) {
     appRoot.profiles[appRoot.activeProfileId].preset = "blank";
   }
-  const modulesFromFocus = {
-    fitness: focus === "fitness" || focus === "both",
-    money: mode === "full",
-    hustle: focus !== "fitness",
-  };
+  const modulesFromFocus = { ...modulesForFocus(focus), money: mode === "full" };
   patchState((s) => ({
     ...s,
     settings: {
@@ -1275,10 +1272,12 @@ export function completeWelcome(displayName, focus = "both", appMode = "simple")
       displayName: name,
       appMode: mode,
       welcomeFocus: focus,
-      modulesUnlocked:
-        mode === "full"
-          ? { proof: false, miles: true }
-          : { proof: false, miles: false },
+      modulesUnlocked: {
+        proof: false,
+        miles: mode === "full",
+        fitness: modulesFromFocus.fitness,
+        hustle: modulesFromFocus.hustle,
+      },
     },
   }));
   setUi({
@@ -1314,7 +1313,7 @@ export function quickStartStarterDay() {
       settings: {
         ...s.settings,
         displayName: existingName,
-        buildDays: [0, 1, 2],
+        buildDays: defaultBuildDays(),
         appMode: "simple",
         welcomeFocus: "both",
         challengeLength: 30,
@@ -1352,7 +1351,7 @@ export function finishOnboarding({
   displayName = "",
   focus = "both",
   appMode = "simple",
-  buildDays = [0, 1, 2],
+  buildDays = defaultBuildDays(),
   blockPreset = "morning",
   challengeLength = 30,
   equipmentAvailable = null,
@@ -1364,18 +1363,14 @@ export function finishOnboarding({
   if (appRoot?.profiles?.[appRoot.activeProfileId]) {
     appRoot.profiles[appRoot.activeProfileId].preset = "blank";
   }
-  const modules = {
-    fitness: focus === "fitness" || focus === "both",
-    money: mode === "full",
-    hustle: focus !== "fitness",
-  };
+  const modules = { ...modulesForFocus(focus), money: mode === "full" };
   const lengthDays =
     resolveChallengeLength(challengeLength, false) ??
     resolveChallengeLength(30, false) ??
     30;
   const tab = focus === "fitness" ? "freelance" : "today";
   const hustleView = focus === "fitness" || focus === "both" ? "fitness" : "hustle";
-  const hasEquipment = Array.isArray(equipmentAvailable) && equipmentAvailable.length > 0;
+  const hasEquipment = modules.fitness && Array.isArray(equipmentAvailable) && equipmentAvailable.length > 0;
   const normalizedLevel = experienceLevel != null ? normalizeExperienceLevel(experienceLevel) : null;
 
   applySetupWizard({ buildDays, modules, blockPreset, hustlePack: "blank" });
@@ -1406,10 +1401,12 @@ export function finishOnboarding({
         tourCompleted: true,
         tourStep: 3,
         onboardingCompleted: true,
-        modulesUnlocked:
-          mode === "full"
-            ? { ...(s.settings?.modulesUnlocked || {}), proof: Boolean(s.settings?.modulesUnlocked?.proof), miles: true }
-            : { ...(s.settings?.modulesUnlocked || {}), proof: Boolean(s.settings?.modulesUnlocked?.proof), miles: false },
+        modulesUnlocked: {
+          proof: Boolean(s.settings?.modulesUnlocked?.proof),
+          miles: mode === "full",
+          fitness: modules.fitness,
+          hustle: modules.hustle,
+        },
       },
     };
     return startChallenge(withSettings);
@@ -1429,12 +1426,22 @@ export function finishOnboarding({
 }
 
 export function applySetupWizard({
-  buildDays = [0, 1, 2],
+  buildDays = defaultBuildDays(),
   modules = {},
   blockPreset = "morning",
   hustlePack = "blank",
 } = {}) {
-  const presetBlocks = BLOCK_PRESETS[blockPreset] || BLOCK_PRESETS.morning;
+  const basePreset = BLOCK_PRESETS[blockPreset] || BLOCK_PRESETS.morning;
+  const hasWorkout = basePreset.some(
+    (b) => (b.tags || []).some((t) => t.label === "workout") || /workout/i.test(b.label)
+  );
+  const presetBlocks =
+    modules.fitness && !hasWorkout
+      ? [
+          ...basePreset,
+          { label: "Workout", time: "5:30 PM", soft: false, tags: [{ label: "workout", tone: "build" }] },
+        ]
+      : basePreset;
   const schedule = {};
   for (let d = 0; d < 7; d++) {
     schedule[String(d)] = presetBlocks.map((b) => ({
@@ -1457,7 +1464,7 @@ export function applySetupWizard({
         proof: Boolean(s.settings?.modulesUnlocked?.proof),
         miles: Boolean(modules.money),
         hustle: Boolean(modules.hustle),
-        fitness: modules.fitness !== false,
+        fitness: Boolean(modules.fitness),
       },
       hustlePlaybook: pack
         ? {
@@ -1525,7 +1532,7 @@ export function restartFromOnboarding() {
     welcomeFitnessLevel: null,
     welcomeEquipment: null,
     welcomeTrainWhy: [],
-    setupBuildDays: [0, 1, 2],
+    setupBuildDays: defaultBuildDays(),
     setupBlockPreset: "morning",
     welcomeChallengeLength: 30,
     editingBlock: null,

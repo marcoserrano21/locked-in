@@ -384,13 +384,13 @@ function resolveVolume(splitType, level, goalCfg, sessionMinutes = 60) {
     let max;
     if (mins <= 30) {
       min = 4;
-      max = 5;
+      max = 4;
     } else if (mins <= 60) {
-      min = 5;
-      max = 6;
+      min = 4;
+      max = 5;
     } else {
-      min = 6;
-      max = 8;
+      min = 5;
+      max = 5;
     }
     if (goalCfg.durationMaxDelta != null) {
       max = Math.max(min, max + goalCfg.durationMaxDelta);
@@ -439,8 +439,8 @@ export function isBodyweightExercise(ex = {}) {
 function setSeedForGoal(goal, goalCfg, level) {
   const mid = Math.round(((goalCfg.repsMin || 8) + (goalCfg.repsMax || 12)) / 2);
   const lvl = normalizeExperienceLevel(level);
-  let sets = lvl === "advanced" ? 4 : 3;
-  if (goal === "strength") sets = 4;
+  let sets = lvl === "advanced" ? 4 : lvl === "beginner" ? 2 : 3;
+  if (goal === "strength") sets = lvl === "beginner" ? 3 : 4;
   if (goal === "conditioning") sets = lvl === "advanced" ? 5 : 4;
   if (goal === "rehab") sets = 3;
   if (goal === "lose_weight" || goal === "tone") sets = 3;
@@ -531,7 +531,7 @@ export function levelVolumeHint(level = "beginner", groupCount = 1, splitType = 
     max: volume.max,
     predicted: target,
     sessionMinutes: volume.sessionMinutes,
-    sets: lvl === "advanced" ? 4 : 3,
+    sets: lvl === "advanced" ? 4 : lvl === "beginner" ? 2 : 3,
     reps: 10,
     label: `${lvl[0].toUpperCase()}${lvl.slice(1)} · ${volume.sessionMinutes}m · ${volume.min}-${volume.max} exercises`,
   };
@@ -579,6 +579,13 @@ export function generateWorkoutPlan({
   const blockedSet = new Set((blocked || []).map((n) => String(n).trim().toLowerCase()));
   const hit = musclesHitRecently(log, 2);
   const usedNames = new Set();
+  const usedFamilies = new Set();
+  const familyOf = (name) =>
+    String(name || "")
+      .toLowerCase()
+      .replace(/^(knee|incline|decline|wall|assisted|band|elevated|paused|tempo)\s+/, "")
+      .replace(/\s*\(.*\)$/, "")
+      .trim();
   const picks = [];
   const hiitMode = splitType === "hiit";
   const ctx = { equipment, blockedSet, log, hit, goalCfg, splitType, level };
@@ -639,9 +646,11 @@ export function generateWorkoutPlan({
     const candidates = candidatesForGroup(group, ctx);
     for (const ex of candidates) {
       if (usedNames.has(ex.name.toLowerCase())) continue;
+      if (level === "beginner" && usedFamilies.has(familyOf(ex.name))) continue;
       if (goalCfg.preferIsolation && isCompound(ex) && picks.length >= min) continue;
       picks.push(buildPick(ex));
       usedNames.add(ex.name.toLowerCase());
+      usedFamilies.add(familyOf(ex.name));
       break;
     }
   }
@@ -653,8 +662,10 @@ export function generateWorkoutPlan({
       if (picks.length >= fillTarget) break;
       for (const ex of candidatesForGroup(group, ctx)) {
         if (usedNames.has(ex.name.toLowerCase())) continue;
+        if (level === "beginner" && usedFamilies.has(familyOf(ex.name))) continue;
         picks.push(buildPick(ex));
         usedNames.add(ex.name.toLowerCase());
+        usedFamilies.add(familyOf(ex.name));
         if (picks.length >= fillTarget) break;
       }
     }

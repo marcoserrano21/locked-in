@@ -10,7 +10,7 @@ import {
   parseDateKey,
 } from "../dates.js";
 import { challengeProgress } from "../challenge.js";
-import { computeStreak, completionForDate, isDone } from "../streaks.js";
+import { computeStreak, completionForDate, isDone, isPreStartDate } from "../streaks.js";
 import {
   describeOverride,
   resolveBlocksForDate,
@@ -146,6 +146,16 @@ function renderStatusBanner(state, ui, ctx) {
         <div class="min-w-0 flex-1">
           <p class="status-banner-text">Preview · ${escapeHtml(formatDisplayDate(selectedDate))}</p>
           <p class="status-banner-sub">Preview only. Blocks unlock on ${escapeHtml(formatDisplayDate(selectedDate))}.</p>
+        </div>
+      </div>`;
+  }
+
+  if (ctx.isPreStart) {
+    return `
+      <div class="status-banner" data-region="now-card" role="status">
+        <div class="min-w-0 flex-1">
+          <p class="status-banner-text">Before your track</p>
+          <p class="status-banner-sub">Your track starts ${escapeHtml(formatDisplayDate(state.challenge.startDate))}. This day cannot be checked or sealed.</p>
         </div>
       </div>`;
   }
@@ -290,7 +300,9 @@ function renderDayPanel(state, ui, ctx) {
         ? `Preview · ${DAY_NAMES_FULL[selectedDay]} blocks`
         : `${formatDisplayDate(selectedDate)} blocks`;
 
-  const lockHelper = isFuture
+  const lockHelper = ctx.isPreStart
+    ? `<p class="help-text mb-2">Before your track starts — view only.</p>`
+    : isFuture
     ? `<p class="help-text mb-2">Preview only. Checks unlock on ${escapeHtml(formatDisplayDate(selectedDate))}.</p>`
     : isPastLocked
       ? `<p class="help-text mb-2">Past day — view only.</p>`
@@ -341,7 +353,8 @@ function buildTrackContext(state, ui, opts = {}) {
   const isToday = selectedDate === realToday;
   const isYesterday = selectedDate === yesterdayKey();
   const isFuture = selectedDate > realToday;
-  const canEdit = isToday || (isYesterday && state.settings.yesterdayCatchUp !== false);
+  const isPreStart = isPreStartDate(state, selectedDate);
+  const canEdit = !isPreStart && (isToday || (isYesterday && state.settings.yesterdayCatchUp !== false));
   const isPastLocked = !isToday && !isFuture && !canEdit;
   const blocks = resolveBlocksForDate(state, selectedDate);
   const completion = completionForDate(state, selectedDate);
@@ -365,6 +378,7 @@ function buildTrackContext(state, ui, opts = {}) {
     isYesterday,
     isFuture,
     isPastLocked,
+    isPreStart,
     canEdit,
     blocks,
     completion,

@@ -27,6 +27,12 @@ export function blocksFor(state, dayIdx) {
   return state.schedule?.[key] || [];
 }
 
+/** Default Build days: today and the next two days, never yesterday. */
+export function defaultBuildDays(from = new Date()) {
+  const start = from.getDay();
+  return [0, 1, 2].map((i) => (start + i) % 7).sort((a, b) => a - b);
+}
+
 export function dayType(dayIdx, state = null) {
   if (state?.settings?.buildDays && Array.isArray(state.settings.buildDays)) {
     return state.settings.buildDays.includes(Number(dayIdx)) ? "foundation" : "maintenance";

@@ -161,10 +161,10 @@ test("generateWorkoutPlan honors bodyweight-only across splits", () => {
   }
 });
 
-test("beginner default plan targets 5-6 exercises at 45-60 min", () => {
+test("beginner default plan targets 4-5 exercises at 45-60 min", () => {
   const hint60 = levelVolumeHint("beginner", 4, "ppl", 60);
-  assert.equal(hint60.min, 5);
-  assert.equal(hint60.max, 6);
+  assert.equal(hint60.min, 4);
+  assert.equal(hint60.max, 5);
 
   const plan = generateWorkoutPlan({
     selectedGroups: PPL_PRESETS.push,
@@ -173,7 +173,7 @@ test("beginner default plan targets 5-6 exercises at 45-60 min", () => {
     goal: "build_muscle",
     sessionMinutes: 60,
   });
-  assert.ok(plan.length >= 5 && plan.length <= 6, `expected 5-6 exercises, got ${plan.length}`);
+  assert.ok(plan.length >= 4 && plan.length <= 5, `expected 4-5 exercises, got ${plan.length}`);
 });
 
 test("effectiveRestSeconds stays consistent with exercise, set, settings, and goal defaults", () => {

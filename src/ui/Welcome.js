@@ -1,5 +1,5 @@
 import { escapeHtml, primaryBtn, icon } from "./dom.js";
-import { DAY_NAMES } from "../schedule.js";
+import { DAY_NAMES, defaultBuildDays } from "../schedule.js";
 import {
   EQUIPMENT_OPTIONS,
   EXPERIENCE_LEVELS,
@@ -8,7 +8,7 @@ import {
   normalizeExperienceLevel,
 } from "../fitness.js";
 
-const BUILD_DEFAULT = [0, 1, 2];
+const BUILD_DEFAULT = defaultBuildDays();
 export const WELCOME_NAME_MAX = 24;
 export const ONBOARDING_TOTAL_STEPS = 3;
 
@@ -214,7 +214,8 @@ export function renderWelcomeModal(ui, state) {
     `;
   }
 
-  const equipmentOk = coachEquipment.length > 0;
+  const isScheduleOnly = focus === "schedule";
+  const equipmentOk = isScheduleOnly || coachEquipment.length > 0;
   const level = normalizeExperienceLevel(ui.welcomeFitnessLevel || state?.fitnessSettings?.experienceLevel || "beginner");
   return `
     <div class="modal-backdrop modal-enter" data-stop>
@@ -225,8 +226,9 @@ export function renderWelcomeModal(ui, state) {
           skipAction: "welcome-skip-step",
           skipStep: "finish",
         })}
-        <h2 class="display text-4xl mt-3 shrink-0">Gear and run length</h2>
+        <h2 class="display text-4xl mt-3 shrink-0">${isScheduleOnly ? "Run length" : "Gear and run length"}</h2>
         <div class="modal-scroll-inner scroll-touch mt-4 space-y-4">
+          ${isScheduleOnly ? "" : `
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Training level</p>
             <div class="segment" role="group" aria-label="Training level">
@@ -251,7 +253,7 @@ export function renderWelcomeModal(ui, state) {
                 return `<button type="button" class="chip ${on ? "chip-build" : ""}" data-action="welcome-fitness-equipment" data-id="${escapeHtml(opt.id)}" aria-pressed="${on}">${escapeHtml(opt.label)}</button>`;
               }).join("")}
             </div>
-          </div>
+          </div>`}
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Challenge length</p>
             <div class="segment flex-wrap" role="group" aria-label="Challenge length">

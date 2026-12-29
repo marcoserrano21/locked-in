@@ -93,7 +93,7 @@ export const SESSION_DURATIONS = [
 ];
 
 export const EXPERIENCE_LEVELS = [
-  { id: "beginner", label: "Beginner", detail: "5-6 exercises default" },
+  { id: "beginner", label: "Beginner", detail: "4-5 exercises default" },
   { id: "intermediate", label: "Intermediate", detail: "Mid session band" },
   { id: "advanced", label: "Advanced", detail: "Fuller end of session band" },
 ];

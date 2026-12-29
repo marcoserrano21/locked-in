@@ -88,7 +88,8 @@ import {
 } from "./store.js";
 import { summarizeBackupImport } from "./storage.js";
 import { challengeProgress, startChallenge, challengeDayNumber, isChallengeUnlocked } from "./challenge.js";
-import { blocksFor, uid, DAY_NAMES, dayType } from "./schedule.js";
+import { blocksFor, uid, DAY_NAMES, dayType, defaultBuildDays } from "./schedule.js";
+import { modulesForFocus, surfaceModules } from "./modules.js";
 import { todayKey, yesterdayKey, nowMinutes, formatDisplayDate, snapTimeInputValue, dateKey, addDays, parseDateKey } from "./dates.js";
 import { resolveBlocksForDate, findNextCoreBlock, sortBlocksChronological, isLateRetroactiveCheck } from "./work.js";
 import { formatTimeShort } from "./ui/plan/ScheduleTimeline.js";
@@ -386,7 +387,7 @@ function renderDesktopAside(curState, curUi) {
   if (curUi.tab === "today") {
     const buildDays = Array.isArray(curState.settings?.buildDays)
       ? curState.settings.buildDays
-      : [0, 1, 2];
+      : defaultBuildDays();
     const buildLabels = DAY_NAMES.filter((_, idx) => buildDays.includes(idx));
     const maintLabels = DAY_NAMES.filter((_, idx) => !buildDays.includes(idx));
     const tomorrow = dateKey(addDays(parseDateKey(realToday), 1));
@@ -2204,7 +2205,7 @@ app.addEventListener("click", (event) => {
     if (nextStep === "3") {
       const curDays = Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length
         ? ui.setupBuildDays
-        : [0, 1, 2];
+        : defaultBuildDays();
       setUi({ setupBuildDays: curDays, welcomeStep: 3 });
       return;
     }
@@ -2218,7 +2219,7 @@ app.addEventListener("click", (event) => {
         displayName: ui.welcomeName || "",
         focus,
         appMode: ui.welcomeAppMode || "simple",
-        buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : [0, 1, 2],
+        buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : defaultBuildDays(),
         blockPreset: ui.setupBlockPreset || "morning",
         challengeLength: ui.welcomeChallengeLength || 30,
         equipmentAvailable: eq,
@@ -2297,7 +2298,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "welcome-toggle-build-day") {
     const day = Number(t.dataset.day);
-    const current = Array.isArray(ui.setupBuildDays) ? ui.setupBuildDays : [0, 1, 2];
+    const current = Array.isArray(ui.setupBuildDays) ? ui.setupBuildDays : defaultBuildDays();
     const next = current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort();
     setUi({ setupBuildDays: next });
     return;
@@ -2325,7 +2326,7 @@ app.addEventListener("click", (event) => {
   if (action === "welcome-finish") {
     const focus = ui.welcomeFocus || state.settings?.welcomeFocus || "both";
     const eq = Array.isArray(ui.welcomeEquipment) ? ui.welcomeEquipment : defaultFitnessSettings().equipmentAvailable;
-    if (!eq.length) {
+    if (focus !== "schedule" && !eq.length) {
       showToast("Pick at least one equipment option");
       return;
     }
@@ -2333,7 +2334,7 @@ app.addEventListener("click", (event) => {
       displayName: ui.welcomeName || "",
       focus,
       appMode: ui.welcomeAppMode || state.settings?.appMode || "simple",
-      buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : [0, 1, 2],
+      buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : defaultBuildDays(),
       blockPreset: ui.setupBlockPreset || "morning",
       challengeLength: ui.welcomeChallengeLength || state.settings?.challengeLength || 30,
       equipmentAvailable: eq,
@@ -2676,6 +2677,14 @@ app.addEventListener("click", (event) => {
     return;
   }
 
+  if (action === "toggle-surface") {
+    const surface = t.dataset.surface === "hustle" ? "hustle" : "fitness";
+    updateSettings({
+      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), [surface]: Boolean(t.checked) },
+    });
+    return;
+  }
+
   if (action === "open-reset") {
     setUi({ modal: "reset-confirm" });
     return;
@@ -2878,11 +2887,15 @@ app.addEventListener("click", (event) => {
     const id = t.dataset.id;
     if (!id || !date) return;
     const realToday = todayKey();
+    const trackStart = state.challenge?.startDate;
+    const isPreStart = Boolean(trackStart && date < trackStart);
     const isEditable =
-      date === realToday || (date === yesterdayKey() && state.settings.yesterdayCatchUp !== false);
+      !isPreStart &&
+      (date === realToday || (date === yesterdayKey() && state.settings.yesterdayCatchUp !== false));
     if (!isEditable) {
-      const msg =
-        date > realToday
+      const msg = isPreStart
+        ? `Before your track — starts ${formatDisplayDate(trackStart)}`
+        : date > realToday
           ? `Preview only — unlocks on ${formatDisplayDate(date)}`
           : "Past day — view only";
       showToast(msg);
@@ -2936,7 +2949,7 @@ app.addEventListener("click", (event) => {
         const timePart = block?.time ? ` (${formatTimeShort(block.time)})` : "";
         openConfirm({
           title: "Confirm late check?",
-          message: `${block?.label || "This block"}${timePart} ended about ${lateText} ago. Only check it if you actually finished it. Honest streaks only.`,
+          message: date < realToday ? `${block?.label || "This block"}${timePart} was yesterday. Only check it if you actually finished it. Honest streaks only.` : `${block?.label || "This block"}${timePart} ended about ${lateText} ago. Only check it if you actually finished it. Honest streaks only.`,
           confirmLabel: "Yes, I finished it",
           cancelLabel: "Leave missed",
           onConfirm: () => {
@@ -2967,7 +2980,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "setup-toggle-build-day") {
     const day = Number(t.dataset.day);
-    const current = Array.isArray(ui.setupBuildDays) ? [...ui.setupBuildDays] : [0, 1, 2];
+    const current = Array.isArray(ui.setupBuildDays) ? [...ui.setupBuildDays] : defaultBuildDays();
     const next = current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort();
     setUi({ setupBuildDays: next });
     return;
@@ -3245,6 +3258,13 @@ app.addEventListener("change", async (event) => {
   }
   if (input?.dataset?.action === "toggle-catchup") {
     updateSettings({ yesterdayCatchUp: Boolean(input.checked) });
+    return;
+  }
+  if (input?.dataset?.action === "toggle-surface") {
+    const surface = input.dataset.surface === "hustle" ? "hustle" : "fitness";
+    updateSettings({
+      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), [surface]: Boolean(input.checked) },
+    });
     return;
   }
   if (input?.dataset?.action === "toggle-premium-beta") {
@@ -3919,11 +3939,7 @@ app.addEventListener("submit", (event) => {
       showToast("Pick a starting lane");
       return;
     }
-    const modulesFromFocus = {
-      fitness: focus === "fitness" || focus === "both",
-      money: false,
-      hustle: focus !== "fitness",
-    };
+    const modulesFromFocus = { ...modulesForFocus(focus), money: false };
     setUi({
       welcomeStep: 3,
       welcomeName: name,
@@ -4207,8 +4223,14 @@ app.addEventListener("keydown", (event) => {
     const rect = row.getBoundingClientRect();
     const pad = 8;
     const width = Math.min(288, window.innerWidth - pad * 2);
-    let left = Math.min(Math.max(pad, rect.left), window.innerWidth - width - pad);
-    let top = rect.bottom + 6;
+    // Beside the row, never over it or the next row.
+    let left = rect.right + 8;
+    if (left + width > window.innerWidth - pad) left = rect.left - width - 8;
+    let top = Math.max(pad, rect.top);
+    if (left < pad) {
+      left = Math.min(Math.max(pad, rect.left), window.innerWidth - width - pad);
+      top = rect.bottom + 6;
+    }
     el.style.width = `${width}px`;
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
@@ -4238,6 +4260,8 @@ app.addEventListener("keydown", (event) => {
 
   function openFor(row) {
     if (!row || row.disabled || row.getAttribute("aria-disabled") === "true") return;
+    // Narrow screens: the row already shows label/time; a card would cover rows.
+    if (window.innerWidth < 900) return;
     clearTimeout(closeTimer);
     closeTimer = null;
     if (activeRow && activeRow !== row) {

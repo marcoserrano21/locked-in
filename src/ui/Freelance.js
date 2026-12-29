@@ -5,6 +5,7 @@ import { formatDisplayDate, todayKey } from "../dates.js";
 import { escapeHtml, icon } from "./dom.js";
 import { renderDateField } from "./DatePicker.js";
 import { renderFitness } from "./Fitness.js";
+import { surfaceModules } from "../modules.js";
 import { paginate, renderPager } from "./Pagination.js";
 
 const HUSTLE_TABS = [
@@ -247,14 +248,19 @@ function renderHustlePanel(state, ui) {
 }
 
 export function renderFreelance(state, ui) {
-  const focus = state.settings?.welcomeFocus;
-  const fallbackView = focus === "schedule" ? "hustle" : "fitness";
-  const view = ui.hustleView || fallbackView;
+  const surfaces = surfaceModules(state);
+  const fallbackView = surfaces.fitness ? "fitness" : "hustle";
+  const requested = ui.hustleView || fallbackView;
+  const view =
+    requested === "hustle" && !surfaces.hustle
+      ? "fitness"
+      : requested === "fitness" && !surfaces.fitness
+        ? "hustle"
+        : requested;
   const isSample = state.preset === "marco";
   const subtitle = view === "fitness" ? "Fitness" : "Hustle";
 
-  // Both views are always reachable.
-  const viewToggle = `
+  const viewToggle = !(surfaces.fitness && surfaces.hustle) ? "" : `
     <div class="segment mb-3" role="group" aria-label="Train views">
       ${VIEW_TABS.map(
         (t) =>
@@ -269,7 +275,7 @@ export function renderFreelance(state, ui) {
     <section class="screen">
       <header class="page-header">
         <p class="eyebrow">${escapeHtml(subtitle)}${isSample ? " · Sample" : ""}</p>
-        <h1 class="display">Train</h1>
+        <h1 class="display">${surfaces.fitness ? "Train" : "Hustle"}</h1>
       </header>
       ${viewToggle}
       ${body}

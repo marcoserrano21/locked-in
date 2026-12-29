@@ -68,9 +68,14 @@ export function isLateRetroactiveCheck(
     thresholdMinutes = RETROACTIVE_THRESHOLD_MINUTES,
   } = {}
 ) {
-  if (!block || block.soft || date !== today || nowMins == null) {
+  if (!block || block.soft || !date || date > today) {
     return { late: false, minutesLate: 0 };
   }
+  if (date < today) {
+    // Yesterday catch-up: always honest attestation before it can seal.
+    return { late: true, minutesLate: 24 * 60 };
+  }
+  if (nowMins == null) return { late: false, minutesLate: 0 };
   const sorted = sortBlocksChronological(blocks);
   const { end } = blockTimeWindow(block, sorted);
   if (end == null) return { late: false, minutesLate: 0 };

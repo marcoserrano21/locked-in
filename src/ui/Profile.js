@@ -16,11 +16,14 @@ import { escapeHtml, icon } from "./dom.js";
 import { renderFlash } from "./Install.js";
 import { renderDay30Editor } from "./Day30Editor.js";
 import { copy } from "../copy/voice.js";
-import { tabLabelFor } from "./Nav.js";
+import { tabLabelFor, visibleTabs } from "./Nav.js";
+import { surfaceModules } from "../modules.js";
 
 export function profileAppModeCopy(state) {
   const extraTab = tabLabelFor("miles", state);
-  return `Simple has 4 tabs (Today, Train, Proof, Profile). Full adds ${extraTab} (5 tabs).`;
+  const simple = visibleTabs({ ...state, settings: { ...(state?.settings || {}), appMode: "simple" } });
+  const names = simple.map((t) => t.label).join(", ");
+  return `Simple has ${simple.length} tabs (${names}). Full adds ${extraTab} (${simple.length + 1} tabs).`;
 }
 
 const THEMES = [
@@ -40,7 +43,8 @@ export function renderProfile(state, ui = {}, profiles = []) {
   const stale = isBackupNagEligible(state);
   const since = daysSinceBackup(s.lastBackupAt);
   const lastLabel = formatBackupDate(s.lastBackupAt);
-  const lengthChoice = Number(s.challengeLength || length || 30);
+  const lengthChoice = Number(state.challenge?.lengthDays || s.challengeLength || length || 30);
+  const surfaces = surfaceModules(state);
   const premium = Boolean(s.premiumUnlocked);
   const isCustomLength = ![7, 14, 30, 90].includes(lengthChoice);
   const canDelete = profiles.length > 1;
@@ -128,7 +132,15 @@ export function renderProfile(state, ui = {}, profiles = []) {
             <span id="catchup-label">Yesterday catch-up</span>
             <input type="checkbox" data-action="toggle-catchup" ${s.yesterdayCatchUp !== false ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="catchup-label" aria-describedby="catchup-help" />
           </span>
-          <span id="catchup-help" class="help-text">Check yesterday's core blocks until midnight. Today stays the main track.</span>
+          <span id="catchup-help" class="help-text">Check yesterday's core blocks until midnight, only inside your track. Today stays the main track.</span>
+        </label>
+        <label class="flex min-h-tap cursor-pointer items-center justify-between gap-3 text-sm">
+          <span id="surface-train-label">Train tab</span>
+          <input type="checkbox" data-action="toggle-surface" data-surface="fitness" ${surfaces.fitness ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="surface-train-label" />
+        </label>
+        <label class="flex min-h-tap cursor-pointer items-center justify-between gap-3 text-sm">
+          <span id="surface-hustle-label">Hustle flow</span>
+          <input type="checkbox" data-action="toggle-surface" data-surface="hustle" ${surfaces.hustle ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="surface-hustle-label" />
         </label>
       </section>
 
@@ -256,12 +268,12 @@ export function renderProfile(state, ui = {}, profiles = []) {
             ${[7, 14, 30]
               .map(
                 (d) =>
-                  `<button type="button" class="segment-btn ${lengthChoice === d ? "is-active accent" : ""}" data-action="set-challenge-length" data-days="${d}">${d} Days</button>`
+                  `<button type="button" class="segment-btn ${lengthChoice === d ? "is-active accent" : ""}" data-action="set-challenge-length" data-days="${d}" aria-pressed="${lengthChoice === d}">${d} Days</button>`
               )
               .join("")}
             ${
               premium
-                ? `<button type="button" class="segment-btn ${lengthChoice === 90 ? "is-active accent" : ""}" data-action="set-challenge-length" data-days="90">90 Days</button>`
+                ? `<button type="button" class="segment-btn ${lengthChoice === 90 ? "is-active accent" : ""}" data-action="set-challenge-length" data-days="90" aria-pressed="${lengthChoice === 90}">90 Days</button>`
                 : `<button type="button" class="segment-btn challenge-length-locked" data-action="set-challenge-length" data-days="90" title="${escapeHtml(copy.challenge.locked90)}">90 Days · Beta</button>`
             }
           </div>

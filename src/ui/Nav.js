@@ -1,4 +1,5 @@
 import { escapeHtml, icon } from "./dom.js";
+import { surfaceModules } from "../modules.js";
 
 const TABS = [
   { id: "today", label: "Today", icon: "today" },
@@ -13,19 +14,21 @@ export function visibleTabs(state) {
   const isFull = s.appMode === "full";
   const isMarco = state?.preset === "marco";
   const moneyLabel = isMarco ? "Miles" : "Money";
+  const surfaces = surfaceModules(state);
   return TABS.filter((t) => {
     if (t.id === "miles") return isFull;
-    return t.id === "today" || t.id === "freelance" || t.id === "proof" || t.id === "profile";
+    if (t.id === "freelance") return surfaces.fitness || surfaces.hustle;
+    return t.id === "today" || t.id === "proof" || t.id === "profile";
   }).map((t) => {
     if (t.id === "miles") return { ...t, label: moneyLabel };
-    if (t.id === "freelance") return { ...t, label: "Train" };
+    if (t.id === "freelance") return { ...t, label: surfaces.fitness ? "Train" : "Hustle" };
     return t;
   });
 }
 
 export function tabLabelFor(tabId, state) {
   const isMarco = state?.preset === "marco";
-  if (tabId === "freelance") return "Train";
+  if (tabId === "freelance") return surfaceModules(state).fitness ? "Train" : "Hustle";
   if (tabId === "miles") return isMarco ? "Miles" : "Money";
   if (tabId === "proof") return "Proof";
   if (tabId === "profile") return "Profile";
