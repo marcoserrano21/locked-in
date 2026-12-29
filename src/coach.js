@@ -57,7 +57,7 @@ export function coachHints(state, opts = {}) {
     if (flowIncomplete) {
       hints.push({
         id: "monday-flow",
-        message: copy.coach.mondayFlow,
+        message: state.settings?.hustleMode === "creator" ? "Weekly creator flow is still open." : copy.coach.mondayFlow,
         action: "open-hustle-flow",
         actionLabel: "Open Hustle Flow",
       });

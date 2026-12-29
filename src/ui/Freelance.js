@@ -1,12 +1,12 @@
 import playbookSeed from "../../content/freelance.playbook.json" with { type: "json" };
 import { mergePlaybookFor } from "../hustle-playbook.js";
+import { hustleModeConfig } from "../hustle-packs.js";
 import { formatDisplayDate, todayKey } from "../dates.js";
 import { escapeHtml, icon } from "./dom.js";
 import { renderDateField } from "./DatePicker.js";
 import { renderFitness } from "./Fitness.js";
 import { paginate, renderPager } from "./Pagination.js";
 
-const STATUSES = ["sent", "replied", "call", "won", "lost"];
 const HUSTLE_TABS = [
   { id: "flow", label: "Flow" },
   { id: "ramp", label: "Ramp" },
@@ -17,13 +17,6 @@ const HUSTLE_TABS = [
 const VIEW_TABS = [
   { id: "fitness", label: "Fitness" },
   { id: "hustle", label: "Hustle" },
-];
-
-const SCRIPT_KEYS = [
-  { key: "warmDm", label: "Warm DM" },
-  { key: "contraHeadline", label: "Contra headline" },
-  { key: "socialPost", label: "Social post" },
-  { key: "discoveryOpener", label: "Discovery opener" },
 ];
 
 function weekKeys() {
@@ -55,15 +48,24 @@ function progressRail(done, total, label) {
 
 function renderHustlePanel(state, ui) {
   const playbook = mergePlaybookFor(state);
+  const cfg = hustleModeConfig(state.settings?.hustleMode);
+  const modeToggle = `
+    <div class="segment mb-3" role="group" aria-label="Hustle mode">
+      <button type="button" class="segment-btn ${cfg.id === "outreach" ? "is-active accent" : ""}" data-action="set-hustle-mode" data-mode="outreach" aria-pressed="${cfg.id === "outreach"}">Outreach</button>
+      <button type="button" class="segment-btn ${cfg.id === "creator" ? "is-active accent" : ""}" data-action="set-hustle-mode" data-mode="creator" aria-pressed="${cfg.id === "creator"}">Creator</button>
+    </div>`;
+
   // No niche yet means a blank playbook (guests start empty). Don't render
-  // the stats and panels around nothing — point at the editor instead.
+  // the stats and panels around nothing - point at the editor or optional starter.
   if (!playbook.niche?.trim()) {
     return `
+    ${modeToggle}
     <section class="panel space-y-3">
-      <p class="eyebrow">Command center</p>
-      <p class="text-sm font-semibold">Set your niche to start the Hustle loop</p>
-      <p class="text-sm" style="color:var(--mute)">Pick a niche, then add your weekly flow, ramp, and scripts. Nothing here is pre-filled.</p>
-      <button type="button" class="btn btn-primary w-full" data-action="open-hustle-editor">Set your niche</button>
+      <p class="eyebrow">${escapeHtml(cfg.modeLabel)}</p>
+      <p class="text-sm font-semibold">${escapeHtml(cfg.emptyTitle)}</p>
+      <p class="text-sm" style="color:var(--mute)">${escapeHtml(cfg.emptyBody)}</p>
+      <button type="button" class="btn btn-primary w-full" data-action="open-hustle-editor">${escapeHtml(cfg.emptyCta)}</button>
+      <button type="button" class="btn w-full" data-action="load-hustle-starter" data-pack="${escapeHtml(cfg.starterPackId)}">${escapeHtml(cfg.starterLabel)}</button>
     </section>
   `;
   }
@@ -74,8 +76,8 @@ function renderHustlePanel(state, ui) {
   const keysThisWeek = weekKeys();
   const thisWeek = log.filter((e) => keysThisWeek.includes(e.date));
   const sent = thisWeek.length;
-  const replies = thisWeek.filter((e) => ["replied", "call", "won"].includes(e.status)).length;
-  const won = log.filter((e) => e.status === "won").length;
+  const replies = thisWeek.filter((e) => cfg.progressStatuses.includes(e.status)).length;
+  const won = log.filter((e) => cfg.wonStatuses.includes(e.status)).length;
   const flowDone = playbook.weeklyFlow.filter((f) => checks[f.id]).length;
   const rampDone = playbook.ramp.filter((w) => checks[w.id]).length;
   const portfolio = settings.portfolioUrl || playbook.proofPrimary.links.portfolio;
@@ -143,7 +145,7 @@ function renderHustlePanel(state, ui) {
     panel = `
       <section class="panel space-y-3">
         <p class="eyebrow">Scripts</p>
-        ${SCRIPT_KEYS.map(
+        ${cfg.scriptKeys.map(
           (s) => `
           <div class="rounded-2xl px-3 py-3" style="background:var(--bg-elev)">
             <div class="mb-2 flex items-center justify-between gap-2">
@@ -166,7 +168,7 @@ function renderHustlePanel(state, ui) {
               <p class="task-title">${escapeHtml(e.who)}</p>
               <div class="task-meta">
                 <span>${formatDisplayDate(e.date)}</span>
-                <span>${escapeHtml(e.channel || "dm")}</span>
+                <span>${escapeHtml(e.channel || cfg.defaultChannel)}</span>
                 <span>${escapeHtml(e.status)}</span>
               </div>
               ${e.note ? `<p class="mt-1 text-xs" style="color:var(--text-soft)">${escapeHtml(e.note)}</p>` : ""}
@@ -177,7 +179,7 @@ function renderHustlePanel(state, ui) {
             </div>
           </div>
           <div class="segment mt-2">
-            ${STATUSES.map(
+            ${cfg.statuses.map(
               (s) =>
                 `<button type="button" class="segment-btn ${e.status === s ? "is-active accent" : ""}" data-action="set-outreach-status" data-id="${escapeHtml(e.id)}" data-status="${s}">${s}</button>`
             ).join("")}
@@ -188,35 +190,36 @@ function renderHustlePanel(state, ui) {
     panel = `
       <section class="panel">
         <div class="mb-3 flex items-center justify-between gap-2">
-          <p class="eyebrow mb-0">Pipeline</p>
+          <p class="eyebrow mb-0">${escapeHtml(cfg.pipelineTitle)}</p>
           <button type="button" class="btn btn-primary gap-2 !min-h-11" data-action="add-outreach">
-            ${icon("plus", "h-4 w-4")} Add log
+            ${icon("plus", "h-4 w-4")} ${escapeHtml(cfg.addLogLabel)}
           </button>
         </div>
         ${rows ? `<div class="plan-row-stack">${rows}</div>` : `<div class="py-4 text-center">
-          <p class="text-sm" style="color:var(--mute)">Monday money block is empty = no outreach = no clients.</p>
-          <button type="button" class="btn btn-primary mt-3 w-full" data-action="add-outreach">Log first touch</button>
+          <p class="text-sm" style="color:var(--mute)">${escapeHtml(cfg.emptyLogLine)}</p>
+          <button type="button" class="btn btn-primary mt-3 w-full" data-action="add-outreach">${escapeHtml(cfg.emptyLogCta)}</button>
         </div>`}
         ${renderPager(page, totalPages, "hustle")}
       </section>`;
   }
 
   return `
+    ${modeToggle}
     <div class="mb-3 flex justify-end">
       <button type="button" class="btn !min-h-11 !text-xs" data-action="open-hustle-editor">Edit command center</button>
     </div>
     <section class="panel space-y-3">
       <div class="grid grid-cols-3 gap-3">
         <div>
-          <p class="text-xs" style="color:var(--mute)">this week</p>
+          <p class="text-xs" style="color:var(--mute)">${escapeHtml(cfg.stats[0])}</p>
           <p class="display text-3xl" style="color:var(--build)">${sent}</p>
         </div>
         <div>
-          <p class="text-xs" style="color:var(--mute)">replies+</p>
+          <p class="text-xs" style="color:var(--mute)">${escapeHtml(cfg.stats[1])}</p>
           <p class="display text-3xl">${replies}</p>
         </div>
         <div>
-          <p class="text-xs" style="color:var(--mute)">won</p>
+          <p class="text-xs" style="color:var(--mute)">${escapeHtml(cfg.stats[2])}</p>
           <p class="display text-3xl">${won}</p>
         </div>
       </div>
@@ -225,7 +228,7 @@ function renderHustlePanel(state, ui) {
     </section>
 
     <section class="panel-quiet">
-      <p class="eyebrow mb-1">Brief</p>
+      <p class="eyebrow mb-1">${escapeHtml(cfg.modeLabel)} · Brief</p>
       <p class="text-sm font-semibold">${escapeHtml(playbook.niche)}</p>
       <p class="mt-1 text-sm" style="color:var(--text-soft)">${escapeHtml(playbook.proofPrimary.line)}</p>
       ${
@@ -276,31 +279,33 @@ export function renderFreelance(state, ui) {
 
 export { playbookSeed as hustlePlaybook };
 
-export function renderOutreachEditorModal(ui) {
+export function renderOutreachEditorModal(ui, state = {}) {
+  const cfg = hustleModeConfig(state?.settings?.hustleMode);
   const draft = ui.editingOutreach || {
     id: "",
     date: todayKey(),
     who: "",
-    channel: "dm",
-    status: "sent",
+    channel: cfg.defaultChannel,
+    status: cfg.defaultStatus,
     note: "",
   };
   const isNew = !draft.id;
   const whoVal = String(draft.who || "");
   const noteVal = String(draft.note || "");
   const canSave = whoVal.trim().length > 0;
+  const statuses = cfg.statuses.includes(draft.status) ? cfg.statuses : [...cfg.statuses, draft.status].filter(Boolean);
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="${isNew ? "Add outreach" : "Edit outreach"}" data-stop>
-        <h2 class="display text-3xl">${isNew ? "Add log" : "Edit log"}</h2>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="${isNew ? `Add ${cfg.id === "creator" ? "content piece" : "outreach"}` : `Edit ${cfg.id === "creator" ? "content piece" : "outreach"}`}" data-stop>
+        <h2 class="display text-3xl">${isNew ? cfg.addLogLabel : cfg.id === "creator" ? "Edit piece" : "Edit log"}</h2>
         <form class="mt-4 space-y-3" data-action="save-outreach">
           <input type="hidden" name="id" value="${escapeHtml(draft.id || "")}" />
           <div>
             <div class="mb-1 flex items-center justify-between gap-2">
-              <label class="block help-text" for="out-who">Who <span class="field-req" aria-hidden="true">*</span></label>
+              <label class="block help-text" for="out-who">${escapeHtml(cfg.whoLabel)} <span class="field-req" aria-hidden="true">*</span></label>
               <span class="field-counter" data-counter-for="out-who">${whoVal.length}/80</span>
             </div>
-            <input class="input" id="out-who" name="who" required maxlength="80" placeholder="Name or business" value="${escapeHtml(whoVal)}" />
+            <input class="input" id="out-who" name="who" required maxlength="80" placeholder="${escapeHtml(cfg.whoPlaceholder)}" value="${escapeHtml(whoVal)}" />
           </div>
           ${renderDateField({
             id: "out-date",
@@ -311,13 +316,13 @@ export function renderOutreachEditorModal(ui) {
           })}
           <div class="flex gap-2">
             <div class="flex-1">
-              <label class="mb-1 block help-text" for="out-channel">Channel</label>
-              <input class="input" id="out-channel" name="channel" maxlength="40" placeholder="DM, email, Contra..." value="${escapeHtml(draft.channel || "")}" />
+              <label class="mb-1 block help-text" for="out-channel">${escapeHtml(cfg.channelLabel)}</label>
+              <input class="input" id="out-channel" name="channel" maxlength="40" placeholder="${escapeHtml(cfg.channelPlaceholder)}" value="${escapeHtml(draft.channel || "")}" />
             </div>
             <div class="flex-1">
-              <label class="mb-1 block help-text" for="out-status">Status</label>
-              <select class="input" id="out-status" name="status" aria-label="Status">
-                ${STATUSES.map((s) => `<option value="${s}" ${draft.status === s ? "selected" : ""}>${s}</option>`).join("")}
+              <label class="mb-1 block help-text" for="out-status">${escapeHtml(cfg.statusLabel)}</label>
+              <select class="input" id="out-status" name="status" aria-label="${escapeHtml(cfg.statusLabel)}">
+                ${statuses.map((s) => `<option value="${s}" ${draft.status === s ? "selected" : ""}>${s}</option>`).join("")}
               </select>
             </div>
           </div>
@@ -328,7 +333,7 @@ export function renderOutreachEditorModal(ui) {
             </div>
             <input class="input" id="out-note" name="note" maxlength="240" placeholder="Next step or context" value="${escapeHtml(noteVal)}" />
           </div>
-          <p class="form-missing-hint" data-missing-hint ${canSave ? "hidden" : ""}>Enter who you contacted to save.</p>
+          <p class="form-missing-hint" data-missing-hint ${canSave ? "hidden" : ""}>${escapeHtml(cfg.whoMissing)}</p>
           <div class="flex gap-2 pt-2">
             ${
               !isNew

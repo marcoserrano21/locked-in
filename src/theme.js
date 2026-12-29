@@ -1,10 +1,8 @@
 import { themeKeyForGuest } from "./beta.js";
 
-const THEME_KEY = themeKeyForGuest();
-
-export function getStoredTheme() {
+export function getStoredTheme(guestId) {
   try {
-    return localStorage.getItem(THEME_KEY) || "dark";
+    return localStorage.getItem(themeKeyForGuest(guestId)) || "dark";
   } catch {
     return "dark";
   }
@@ -36,7 +34,7 @@ export function applyTheme(theme, opts = {}) {
     document.body.style.backgroundColor = THEME_BG[next];
   }
   try {
-    localStorage.setItem(THEME_KEY, next);
+    localStorage.setItem(themeKeyForGuest(opts?.guestId), next);
   } catch {
     /* ignore restricted storage */
   }

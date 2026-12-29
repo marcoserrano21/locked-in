@@ -95,8 +95,27 @@ export const SESSION_DURATIONS = [
 export const EXPERIENCE_LEVELS = [
   { id: "beginner", label: "Beginner", detail: "5-6 exercises default" },
   { id: "intermediate", label: "Intermediate", detail: "Mid session band" },
-  { id: "expert", label: "Expert", detail: "Fuller end of session band" },
+  { id: "advanced", label: "Advanced", detail: "Fuller end of session band" },
 ];
+
+export function normalizeExperienceLevel(raw) {
+  const key = String(raw || "").trim().toLowerCase();
+  if (key === "advanced" || key === "expert") return "advanced";
+  if (key === "intermediate") return "intermediate";
+  return "beginner";
+}
+
+export const BEGINNER_EXCLUDED_RE =
+  /\b(pistol|shrimp|jump\s*squat|skater\s*hop|handstand|archer|planche|muscle-?up|front\s*lever|l-?sit|nordic|copenhagen|burpee)\b/i;
+
+export function exerciseAllowedForLevel(exercise, level = "beginner") {
+  const lvl = normalizeExperienceLevel(level);
+  if (lvl !== "beginner") return true;
+  const diff = String(exercise?.difficulty || "").trim().toLowerCase();
+  if (diff === "advanced" || diff === "intermediate") return false;
+  if (BEGINNER_EXCLUDED_RE.test(String(exercise?.name || ""))) return false;
+  return true;
+}
 
 /** Physical program drivers */
 export const FITNESS_GOALS = [
@@ -617,6 +636,7 @@ export function filterExercises(query = "", muscleGroup = "all", opts = {}) {
     if (equipment && Array.isArray(equipment)) {
       if (!exerciseMatchesEquipment(ex, equipment)) return false;
     }
+    if (opts.level && !exerciseAllowedForLevel(ex, opts.level)) return false;
     if (listFilter === "favorites" && !favorites.has(nameKey)) return false;
     if (listFilter === "recent" && !recent.includes(nameKey)) return false;
     if (!q) return true;
@@ -863,9 +883,36 @@ export function restPresetsForGoal(goal = "build_muscle") {
       return [15, 20, 30];
     case "rehab":
       return [45, 60, 90];
+    case "longevity":
+      return [60, 75, 120];
     default:
       return [60, 90, 180];
   }
+}
+
+export function restPresetsForSettings(settings = {}) {
+  const goal = settings?.goal || "build_muscle";
+  const base = restPresetsForGoal(goal);
+  const def = Number(settings?.restSeconds) || restSecondsForGoal(goal);
+  return [...new Set([...base, def])].sort((a, b) => a - b);
+}
+
+export function sessionRestSummary(session, settings = {}) {
+  const defaultSeconds = Number(settings?.restSeconds) || restSecondsForGoal(settings?.goal || "build_muscle");
+  const presets = restPresetsForSettings(settings);
+  const vals = (session?.exercises || [])
+    .map((ex) => effectiveRestSeconds(ex, ex.sets?.[0], settings))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  if (!vals.length) {
+    return { defaultSeconds, presets, minSeconds: defaultSeconds, maxSeconds: defaultSeconds, copyLabel: `${defaultSeconds}s default` };
+  }
+  const minSeconds = Math.min(...vals);
+  const maxSeconds = Math.max(...vals);
+  const copyLabel =
+    minSeconds === maxSeconds
+      ? `${minSeconds}s default`
+      : `${minSeconds}-${maxSeconds}s per move · ${defaultSeconds}s default`;
+  return { defaultSeconds, presets, minSeconds, maxSeconds, copyLabel };
 }
 
 export function canCompleteWorkout(session) {

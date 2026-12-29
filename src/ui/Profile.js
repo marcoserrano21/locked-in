@@ -1,9 +1,14 @@
 import { challengeProgress } from "../challenge.js";
 import { formatDisplayDate } from "../dates.js";
-import { BACKUP_STALE_DAYS, daysSinceBackup, isBackupStale } from "../backup.js";
+import {
+  BACKUP_STALE_DAYS,
+  daysSinceBackup,
+  isBackupNagEligible,
+  formatBackupDate,
+} from "../backup.js";
 import { MAX_PROFILES } from "../store.js";
 import {
-  activeGuestId,
+  getActiveGuestId,
   computeBetaInsights,
   listBetaGuestLinks,
 } from "../beta.js";
@@ -32,11 +37,9 @@ export function renderProfile(state, ui = {}, profiles = []) {
   const length = state.challenge?.lengthDays || s.challengeLength || 30;
   const start = state.challenge?.startDate;
   const statusLabel = prog.statusLabel;
-  const stale = isBackupStale(s.lastBackupAt);
+  const stale = isBackupNagEligible(state);
   const since = daysSinceBackup(s.lastBackupAt);
-  const lastLabel = s.lastBackupAt
-    ? formatDisplayDate(s.lastBackupAt.slice(0, 10))
-    : "never";
+  const lastLabel = formatBackupDate(s.lastBackupAt);
   const lengthChoice = Number(s.challengeLength || length || 30);
   const premium = Boolean(s.premiumUnlocked);
   const isCustomLength = ![7, 14, 30, 90].includes(lengthChoice);
@@ -51,6 +54,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
   const isSample = state.preset === "marco";
   const isFullMode = s.appMode === "full";
   const isSimpleMode = !isFullMode;
+  const guestId = getActiveGuestId();
   const betaLinks = listBetaGuestLinks();
   const insights = computeBetaInsights(state);
 
@@ -70,7 +74,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
         <p class="text-sm min-w-0 truncate">${escapeHtml(p.displayName)}${p.preset === "marco" ? ' <span style="color:var(--mute)">· sample</span>' : ""}${p.active ? ' <span style="color:var(--mute)">· active</span>' : ""}</p>
         <div class="flex shrink-0 gap-1">
           <button type="button" class="icon-btn" data-action="edit-profile" data-id="${escapeHtml(p.id)}" aria-label="Edit ${escapeHtml(p.displayName)}">${icon("edit", "h-4 w-4")}</button>
-          <button type="button" class="icon-btn" data-action="delete-profile" data-id="${escapeHtml(p.id)}" aria-label="Remove ${escapeHtml(p.displayName)}" ${canDelete ? "" : "disabled"}>${icon("trash", "h-4 w-4")}</button>
+          <button type="button" class="icon-btn" data-action="delete-profile" data-id="${escapeHtml(p.id)}" aria-label="Remove ${escapeHtml(p.displayName)}" ${canDelete ? "" : 'disabled aria-describedby="sole-profile-delete-reason" title="At least one profile is required. Add another track before removing this one."'}>${icon("trash", "h-4 w-4")}</button>
         </div>
       </div>`
     )
@@ -177,6 +181,11 @@ export function renderProfile(state, ui = {}, profiles = []) {
         <details class="text-sm">
           <summary class="cursor-pointer help-text font-semibold">Edit or remove</summary>
           <div class="mt-2 space-y-1">${trackActions}</div>
+          ${
+            !canDelete && profiles.length > 0
+              ? `<p id="sole-profile-delete-reason" class="form-missing-hint mt-2">At least one profile is required. Add another track to remove this one.</p>`
+              : ""
+          }
           ${
             atProfileCap
               ? ""
@@ -326,7 +335,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
           <span id="premium-beta-help" class="help-text">Beta preview. Not a purchase. Unlocks 90-day and custom challenge lengths.</span>
         </label>
         ${
-          !activeGuestId
+          !guestId
             ? `<p class="help-text">
           Share one guest link per friend. Each tester gets separate data on their own device. No account wall.
         </p>
@@ -346,7 +355,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
             .join("")}
         </div>
         <button type="button" class="btn w-full !text-xs" data-action="copy-all-beta-links">Copy all 10 links</button>`
-            : ""
+            : `<p class="help-text">Guest session: <strong>${escapeHtml(guestId)}</strong> · isolated on this device.</p>`
         }
         </div>
       </details>
@@ -441,7 +450,7 @@ export function renderImportPreviewModal(ui, profiles = []) {
 }
 
 export function renderResetConfirmModal(state) {
-  const stale = isBackupStale(state?.settings?.lastBackupAt);
+  const stale = isBackupNagEligible(state);
   return `
     <div class="modal-backdrop">
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Confirm reset" data-stop tabindex="-1">
@@ -461,7 +470,7 @@ export function renderResetConfirmModal(state) {
 }
 
 export function renderRestartOnboardingModal(state) {
-  const stale = isBackupStale(state?.settings?.lastBackupAt);
+  const stale = isBackupNagEligible(state);
   return `
     <div class="modal-backdrop">
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Restart from onboarding" data-stop>

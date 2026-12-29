@@ -1,5 +1,10 @@
 import { escapeHtml } from "../dom.js";
-import { defaultFitnessSettings, EQUIPMENT_OPTIONS } from "../../fitness.js";
+import {
+  defaultFitnessSettings,
+  EQUIPMENT_OPTIONS,
+  EXPERIENCE_LEVELS,
+  normalizeExperienceLevel,
+} from "../../fitness.js";
 import { levelVolumeHint } from "../../fitness-plan.js";
 import { renderMuscleGroupPicker } from "./MuscleGroupPicker.js";
 
@@ -38,7 +43,7 @@ export function renderWorkoutBuilderModal(ui, state) {
   const count = selected.length;
   const preset = ui.workoutBuilderPreset || "custom";
   const settings = { ...defaultFitnessSettings(), ...(state.fitnessSettings || {}) };
-  const level = settings.experienceLevel || "beginner";
+  const level = normalizeExperienceLevel(settings.experienceLevel);
   const splitType = ["ppl", "ul", "calisthenics", "hiit"].includes(settings.splitType)
     ? settings.splitType
     : "ppl";
@@ -75,6 +80,15 @@ export function renderWorkoutBuilderModal(ui, state) {
         <div class="mt-2 flex items-center justify-between gap-2 shrink-0">
           <p class="help-text">Gear: <strong style="color:var(--text-soft)">${escapeHtml(gearSummary)}</strong></p>
           <button type="button" class="btn !min-h-11 !px-3 !text-xs shrink-0" data-action="workout-builder-change-gear">Change gear</button>
+        </div>
+        <div class="mt-2 shrink-0">
+          <p class="text-xs font-semibold uppercase tracking-wide mb-1.5" style="color:var(--mute)">Level</p>
+          <div class="segment" role="group" aria-label="Training level">
+            ${EXPERIENCE_LEVELS.map(
+              (l) =>
+                `<button type="button" class="segment-btn ${level === l.id ? "is-active accent" : ""}" data-action="set-fitness-level" data-level="${l.id}" aria-pressed="${level === l.id}">${escapeHtml(l.label)}</button>`
+            ).join("")}
+          </div>
         </div>
 
         <div class="segment mt-4 shrink-0" role="group" aria-label="Workout preset">

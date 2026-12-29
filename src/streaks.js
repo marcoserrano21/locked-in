@@ -141,6 +141,7 @@ export function weekSplit(state, refDateKey = todayKey()) {
 }
 
 export function streakAtRisk(state, refDateKey = todayKey()) {
+  if (computeStreak(state, refDateKey) <= 0) return false;
   const c = dayCompletion(state, 0, refDateKey);
   if (c.complete || c.coreCount === 0) return false;
   const hour = new Date().getHours();

@@ -24,22 +24,21 @@ import { renderPlan } from "./Plan.js";
 import { renderFlash, renderInstallTip } from "./Install.js";
 import { coachHints } from "../coach.js";
 import { mergePlaybookFor } from "../hustle-playbook.js";
-import { isBackupStale, daysSinceBackup, BACKUP_STALE_DAYS } from "../backup.js";
+import { isBackupNagEligible, daysSinceBackup, BACKUP_STALE_DAYS } from "../backup.js";
 import { copy } from "../copy/voice.js";
 import { renderDateField } from "./DatePicker.js";
 
 const AT_RISK_HOUR = 18; // 6pm local
 
-function isAtRisk(blocks, doneLookup, completion, isToday) {
-  if (!isToday || completion.complete || !completion.coreCount) return false;
-  const mins = nowMinutes();
-  if (mins >= AT_RISK_HOUR * 60) return true;
+function isAtRisk(blocks, doneLookup, completion, isToday, streak = 0, nowMins = nowMinutes()) {
+  if (!isToday || completion.complete || !completion.coreCount || streak <= 0) return false;
+  if (nowMins >= AT_RISK_HOUR * 60) return true;
   const incompleteCores = blocks.filter((b) => !b.soft && !doneLookup[b.id]);
   if (!incompleteCores.length) return false;
   const lastStart = Math.max(
     ...incompleteCores.map((b) => parseTimeToMinutes(b.time)).filter((n) => n != null)
   );
-  return Number.isFinite(lastStart) && mins >= lastStart;
+  return Number.isFinite(lastStart) && nowMins >= lastStart;
 }
 
 function editToggleBtn(todayMode) {
@@ -96,9 +95,7 @@ export function renderStatsRail(state, selectedDate) {
 function renderBackupBanner(state) {
   const s = state.settings || {};
   if (s.backupNudgeDismissed) return "";
-  if (!isBackupStale(s.lastBackupAt)) return "";
-  const dayNum = challengeProgress(state.challenge).dayNumber;
-  if (dayNum > 0 && dayNum < 3) return "";
+  if (!isBackupNagEligible(state)) return "";
   const since = daysSinceBackup(s.lastBackupAt);
   const age =
     since == null ? `${BACKUP_STALE_DAYS}+ days` : `${since} day${since === 1 ? "" : "s"}`;
@@ -133,6 +130,8 @@ function renderStatusBanner(state, ui, ctx) {
     completion,
     blocks,
     focus,
+    mode,
+    missed = [],
     softRemaining,
     override,
     selectedDate,
@@ -185,10 +184,19 @@ function renderStatusBanner(state, ui, ctx) {
     : left > 0
       ? `${left} core block${left === 1 ? "" : "s"} left`
       : "Core complete";
-  const nextLine =
-    focus && !completion.complete
-      ? `Next: ${escapeHtml(focus.label)}${focus.time ? `, ${escapeHtml(formatTimeShort(focus.time))}` : ""}`
-      : "";
+  const focusTime = focus?.time ? `, ${escapeHtml(formatTimeShort(focus.time))}` : "";
+  const missedCount = isToday ? missed.length : 0;
+  let nextLine = "";
+  if (focus && !completion.complete) {
+    if (mode === "now") nextLine = `Now: ${escapeHtml(focus.label)}${focusTime}`;
+    else if (mode === "catchup") nextLine = `Catch-up (missed): ${escapeHtml(focus.label)}${focusTime}`;
+    else if (mode === "next") nextLine = `Next: ${escapeHtml(focus.label)}${focusTime}`;
+    else nextLine = `Open: ${escapeHtml(focus.label)}`;
+    if (missedCount > 0 && mode !== "catchup") {
+      nextLine += ` · ${missedCount} missed earlier`;
+    }
+  }
+  const ctaLabel = mode === "catchup" ? "Catch up" : "Check";
 
   return `
     <div class="status-banner ${riskClass}" data-region="now-card">
@@ -203,7 +211,7 @@ function renderStatusBanner(state, ui, ctx) {
       </div>
       ${
         focus && canEdit && !completion.complete
-          ? `<button type="button" class="btn btn-primary !min-h-11 !px-4 !text-xs shrink-0" data-action="toggle-block" data-id="${escapeHtml(focus.id)}" data-date="${selectedDate}" data-source="header">Check</button>`
+          ? `<button type="button" class="btn btn-primary !min-h-11 !px-4 !text-xs shrink-0" data-action="toggle-block" data-id="${escapeHtml(focus.id)}" data-date="${selectedDate}" data-source="header">${ctaLabel}</button>`
           : ""
       }
     </div>`;
@@ -228,16 +236,18 @@ function coachHasEditHint(state) {
   return coachHints(state, { playbook }).some((h) => h.action === "open-edit");
 }
 
-function renderHybridBlockList(state, blocks, selectedDate, canEdit, focusId) {
+function renderHybridBlockList(state, blocks, selectedDate, canEdit, focusId, missedIds = []) {
   const sorted = sortBlocksChronological(blocks);
+  const missedSet = new Set(missedIds);
   return sorted
     .map((b) => {
       const done = isDone(state, selectedDate, b.id);
       const isFocus = canEdit && focusId && b.id === focusId;
-      const chips = tagChips(b.tags, b.soft);
+      const isMissed = !done && !b.soft && missedSet.has(b.id);
+      const chips = `${isMissed ? `<span class="chip chip-missed">Missed</span>` : ""}${tagChips(b.tags, b.soft)}`;
       const tagPreview = tagsToFormValue(b.tags || []);
       return `
-        <button type="button" class="hybrid-row ${done ? "is-done" : ""} ${isFocus ? "is-focus" : ""} ${canEdit ? "" : "is-locked"}" data-action="toggle-block" data-id="${escapeHtml(b.id)}" data-date="${selectedDate}" data-block-id="${escapeHtml(b.id)}" data-preview-label="${escapeHtml(b.label || "")}" data-preview-time="${escapeHtml(formatTimeShort(b.time))}" data-preview-tags="${escapeHtml(tagPreview)}" data-preview-soft="${b.soft ? "1" : "0"}" data-preview-details="${escapeHtml(b.details || "")}" ${canEdit ? "" : 'aria-disabled="true"'} aria-pressed="${done}">
+        <button type="button" class="hybrid-row ${done ? "is-done" : ""} ${isFocus ? "is-focus" : ""} ${isMissed ? "is-missed" : ""} ${canEdit ? "" : "is-locked"}" data-action="toggle-block" data-id="${escapeHtml(b.id)}" data-date="${selectedDate}" data-block-id="${escapeHtml(b.id)}" data-preview-label="${escapeHtml(b.label || "")}" data-preview-time="${escapeHtml(formatTimeShort(b.time))}" data-preview-tags="${escapeHtml(tagPreview)}" data-preview-soft="${b.soft ? "1" : "0"}" data-preview-details="${escapeHtml(b.details || "")}" ${canEdit ? "" : 'aria-disabled="true"'} aria-pressed="${done}">
           <span class="hybrid-rail" aria-hidden="true">
             <span class="hybrid-time">${escapeHtml(formatTimeShort(b.time))}</span>
             <span class="hybrid-dot"></span>
@@ -253,7 +263,7 @@ function renderHybridBlockList(state, blocks, selectedDate, canEdit, focusId) {
 }
 
 function renderDayPanel(state, ui, ctx) {
-  const { selectedDate, selectedDay, canEdit, isToday, isYesterday, isFuture, isPastLocked, blocks, completion, type, override, focus } = ctx;
+  const { selectedDate, selectedDay, canEdit, isToday, isYesterday, isFuture, isPastLocked, blocks, completion, type, override, focus, missedIds = [] } = ctx;
   const week = Array.from({ length: 7 }, (_, i) => dateKey(addDays(parseDateKey(todayKey()), i)));
   const realToday = todayKey();
   const pills = week
@@ -289,7 +299,7 @@ function renderDayPanel(state, ui, ctx) {
   const hideEmptyEdit = coachHasEditHint(state);
   const listHtml = `<div class="hybrid-list" data-region="block-list">${
     blocks.length
-      ? renderHybridBlockList(state, blocks, selectedDate, canEdit, focus?.id)
+      ? renderHybridBlockList(state, blocks, selectedDate, canEdit, focus?.id, isToday ? missedIds : [])
       : `<div class="py-4 text-center">
           <p class="text-sm" style="color:var(--mute)">No blocks for this day.</p>
           ${hideEmptyEdit ? "" : `<button type="button" class="btn btn-primary mt-3 w-full" data-action="today-mode" data-mode="edit">Open Edit</button>`}
@@ -324,7 +334,7 @@ function renderDayPanel(state, ui, ctx) {
     </section>`;
 }
 
-function buildTrackContext(state, ui) {
+function buildTrackContext(state, ui, opts = {}) {
   const realToday = todayKey();
   const selectedDate = ui.selectedDate || realToday;
   const selectedDay = new Date(`${selectedDate}T12:00:00`).getDay();
@@ -337,11 +347,17 @@ function buildTrackContext(state, ui) {
   const completion = completionForDate(state, selectedDate);
   const type = dayType(selectedDay, state);
   const doneLookup = state.completions?.[selectedDate] || {};
-  const { focus, mode } = findNextCoreBlock(blocks, doneLookup, nowMinutes());
+  const currentNowMins = opts.nowMins != null ? opts.nowMins : nowMinutes();
+  const { focus, mode, missed = [], missedIds = [] } = findNextCoreBlock(
+    blocks,
+    doneLookup,
+    isToday ? currentNowMins : null
+  );
   const softRemaining = blocks.filter((b) => b.soft && !doneLookup[b.id]).length;
   const override = state.workOverrides?.[selectedDate];
   const pct = completion.coreCount ? Math.round((completion.doneCore / completion.coreCount) * 100) : 0;
-  const atRisk = isAtRisk(blocks, doneLookup, completion, isToday);
+  const streak = computeStreak(state);
+  const atRisk = isAtRisk(blocks, doneLookup, completion, isToday, streak, currentNowMins);
   return {
     selectedDate,
     selectedDay,
@@ -356,6 +372,8 @@ function buildTrackContext(state, ui) {
     doneLookup,
     focus,
     mode,
+    missed,
+    missedIds,
     softRemaining,
     override,
     pct,
@@ -391,7 +409,7 @@ export function patchTodayTrack(root, state, ui, opts = {}) {
   const screen = root.querySelector("[data-today-track]");
   if (!screen) return false;
 
-  const ctx = buildTrackContext(state, ui);
+  const ctx = buildTrackContext(state, ui, opts);
   const stats = screen.querySelector('[data-region="stats-rail"]');
   if (stats) stats.outerHTML = renderStatsRail(state, ctx.selectedDate);
 
@@ -447,7 +465,7 @@ export function renderToday(state, ui, opts = {}) {
     `;
   }
 
-  const ctx = buildTrackContext(state, ui);
+  const ctx = buildTrackContext(state, ui, opts);
   const displayName = String(state.settings?.displayName || "").trim();
   const isSample = state.preset === "marco";
   const showCoachStrip =

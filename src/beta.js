@@ -7,11 +7,13 @@ export const BETA_GUEST_IDS = Array.from({ length: 10 }, (_, i) => `beta-${Strin
 const STORE_BASE = "marco-tracker-v4";
 const THEME_BASE = "marco-theme";
 
+const GUEST_ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+
 export function sanitizeGuestId(raw) {
   const id = String(raw || "")
     .trim()
     .toLowerCase();
-  return BETA_GUEST_IDS.includes(id) ? id : null;
+  return GUEST_ID_RE.test(id) ? id : null;
 }
 
 export function resolveGuestIdFromLocation(search = typeof window !== "undefined" ? window.location.search : "") {
@@ -23,15 +25,21 @@ export function resolveGuestIdFromLocation(search = typeof window !== "undefined
   }
 }
 
+export function getActiveGuestId(search = typeof window !== "undefined" ? window.location.search : "") {
+  return resolveGuestIdFromLocation(search);
+}
+
 /** Active guest for this page load (null = founder / default store). */
 export const activeGuestId = resolveGuestIdFromLocation();
 
-export function storeKeyForGuest(guestId = activeGuestId) {
-  return guestId ? `${STORE_BASE}:guest:${guestId}` : STORE_BASE;
+export function storeKeyForGuest(guestId = undefined) {
+  const id = guestId === undefined ? resolveGuestIdFromLocation() : sanitizeGuestId(guestId);
+  return id ? `${STORE_BASE}:guest:${id}` : STORE_BASE;
 }
 
-export function themeKeyForGuest(guestId = activeGuestId) {
-  return guestId ? `${THEME_BASE}:guest:${guestId}` : THEME_BASE;
+export function themeKeyForGuest(guestId = undefined) {
+  const id = guestId === undefined ? resolveGuestIdFromLocation() : sanitizeGuestId(guestId);
+  return id ? `${THEME_BASE}:guest:${id}` : THEME_BASE;
 }
 
 export function betaShareBaseUrl() {
@@ -62,7 +70,7 @@ export function computeBetaInsights(state) {
   const streak = computeStreak(state);
   const longest = longestStreak(state);
   return {
-    guestId: activeGuestId,
+    guestId: getActiveGuestId(),
     completedWorkouts,
     sealedDays,
     daysWithChecks,

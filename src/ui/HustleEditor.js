@@ -1,16 +1,11 @@
 import { escapeHtml } from "./dom.js";
 import { mergePlaybookFor } from "../hustle-playbook.js";
+import { hustleModeConfig } from "../hustle-packs.js";
 import { uid } from "../schedule.js";
-
-const SCRIPT_KEYS = [
-  { key: "warmDm", label: "Warm DM" },
-  { key: "contraHeadline", label: "Contra headline" },
-  { key: "socialPost", label: "Social post" },
-  { key: "discoveryOpener", label: "Discovery opener" },
-];
 
 export function renderHustleEditorModal(state, ui) {
   const playbook = mergePlaybookFor(state);
+  const cfg = hustleModeConfig(state?.settings?.hustleMode);
   const tab = ui.hustleEditorTab || "brief";
   const tabs = [
     { id: "brief", label: "Brief" },
@@ -31,7 +26,7 @@ export function renderHustleEditorModal(state, ui) {
             <label class="block help-text" for="h-niche">Niche</label>
             <span class="field-counter" data-counter-for="h-niche">${nicheVal.length}/120</span>
           </div>
-          <input class="input" id="h-niche" name="niche" maxlength="120" placeholder="e.g. Web design for local cafes" value="${escapeHtml(nicheVal)}" />
+          <input class="input" id="h-niche" name="niche" maxlength="120" placeholder="${escapeHtml(cfg.nichePlaceholder)}" value="${escapeHtml(nicheVal)}" />
         </div>
         <div>
           <div class="mb-1 flex items-center justify-between gap-2">
@@ -42,10 +37,10 @@ export function renderHustleEditorModal(state, ui) {
         </div>
         <div>
           <div class="mb-1 flex items-center justify-between gap-2">
-            <label class="block help-text" for="h-money">Money block note</label>
+            <label class="block help-text" for="h-money">${escapeHtml(cfg.moneyBlockLabel)}</label>
             <span class="field-counter" data-counter-for="h-money">${moneyVal.length}/120</span>
           </div>
-          <input class="input" id="h-money" name="moneyBlock" maxlength="120" placeholder="e.g. Monday 9-11am outreach block" value="${escapeHtml(moneyVal)}" />
+          <input class="input" id="h-money" name="moneyBlock" maxlength="120" placeholder="${escapeHtml(cfg.moneyBlockPlaceholder)}" value="${escapeHtml(moneyVal)}" />
         </div>
         <div>
           <label class="mb-1 block help-text" for="h-port">Portfolio URL</label>
@@ -122,7 +117,7 @@ export function renderHustleEditorModal(state, ui) {
   } else {
     body = `
       <form class="space-y-3" data-action="save-hustle-scripts">
-        ${SCRIPT_KEYS.map((s) => {
+        ${cfg.scriptKeys.map((s) => {
           const val = String(playbook.scripts?.[s.key] || "");
           return `
           <div>

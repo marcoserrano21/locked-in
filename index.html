@@ -54,8 +54,9 @@
       (function () {
         var theme = "dark";
         try {
-          var guest = new URLSearchParams(location.search).get("guest");
-          var key = /^beta-(0[1-9]|10)$/.test(guest || "")
+          var rawGuest = new URLSearchParams(location.search).get("guest");
+          var guest = String(rawGuest || "").trim().toLowerCase();
+          var key = /^[a-z0-9][a-z0-9_-]{0,31}$/.test(guest)
             ? "marco-theme:guest:" + guest
             : "marco-theme";
           var stored = localStorage.getItem(key);
