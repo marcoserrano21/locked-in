@@ -1,6 +1,6 @@
-const CACHE = "locked-in-v11";
+const CACHE = "locked-in-v13";
 
-const PRECACHE = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg"];
+const PRECACHE = ["./", "./index.html", "./manifest.webmanifest", "./favicon.ico", "./icons/icon.svg", "./icons/app-icon-16.png", "./icons/app-icon-32.png", "./icons/app-icon-180.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
