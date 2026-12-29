@@ -19,4 +19,10 @@ export const BLOCK_PRESETS = {
     { label: "Workout", time: "8:30 PM", soft: false, tags: [{ label: "workout", tone: "build" }] },
     { label: "Shutdown", time: "10:00 PM", soft: true, tags: [{ label: "soft", tone: "neutral" }] },
   ],
+  student: [
+    { label: "Classes / lectures", time: "9:00 AM", soft: false, tags: [{ label: "class", tone: "build" }] },
+    { label: "Study session", time: "2:00 PM", soft: false, tags: [{ label: "study", tone: "build" }] },
+    { label: "Assignments / review", time: "5:00 PM", soft: false, tags: [{ label: "study", tone: "maintain" }] },
+    { label: "Prep tomorrow / wind down", time: "9:00 PM", soft: true, tags: [{ label: "soft", tone: "neutral" }] },
+  ],
 };

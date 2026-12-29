@@ -1,9 +1,14 @@
 import { challengeProgress } from "../challenge.js";
 import { formatDisplayDate } from "../dates.js";
-import { BACKUP_STALE_DAYS, daysSinceBackup, isBackupStale } from "../backup.js";
+import {
+  BACKUP_STALE_DAYS,
+  daysSinceBackup,
+  isBackupNagEligible,
+  formatBackupDate,
+} from "../backup.js";
 import { MAX_PROFILES } from "../store.js";
 import {
-  activeGuestId,
+  getActiveGuestId,
   computeBetaInsights,
   listBetaGuestLinks,
 } from "../beta.js";
@@ -11,11 +16,14 @@ import { escapeHtml, icon } from "./dom.js";
 import { renderFlash } from "./Install.js";
 import { renderDay30Editor } from "./Day30Editor.js";
 import { copy } from "../copy/voice.js";
-import { tabLabelFor } from "./Nav.js";
+import { tabLabelFor, visibleTabs } from "./Nav.js";
+import { surfaceModules } from "../modules.js";
 
 export function profileAppModeCopy(state) {
   const extraTab = tabLabelFor("miles", state);
-  return `Simple has 4 tabs (Today, Train, Proof, Profile). Full adds ${extraTab} (5 tabs).`;
+  const simple = visibleTabs({ ...state, settings: { ...(state?.settings || {}), appMode: "simple" } });
+  const names = simple.map((t) => t.label).join(", ");
+  return `Simple has ${simple.length} tabs (${names}). Full adds ${extraTab} (${simple.length + 1} tabs).`;
 }
 
 const THEMES = [
@@ -32,12 +40,11 @@ export function renderProfile(state, ui = {}, profiles = []) {
   const length = state.challenge?.lengthDays || s.challengeLength || 30;
   const start = state.challenge?.startDate;
   const statusLabel = prog.statusLabel;
-  const stale = isBackupStale(s.lastBackupAt);
+  const stale = isBackupNagEligible(state);
   const since = daysSinceBackup(s.lastBackupAt);
-  const lastLabel = s.lastBackupAt
-    ? formatDisplayDate(s.lastBackupAt.slice(0, 10))
-    : "never";
-  const lengthChoice = Number(s.challengeLength || length || 30);
+  const lastLabel = formatBackupDate(s.lastBackupAt);
+  const lengthChoice = Number(state.challenge?.lengthDays || s.challengeLength || length || 30);
+  const surfaces = surfaceModules(state);
   const premium = Boolean(s.premiumUnlocked);
   const isCustomLength = ![7, 14, 30, 90].includes(lengthChoice);
   const canDelete = profiles.length > 1;
@@ -51,6 +58,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
   const isSample = state.preset === "marco";
   const isFullMode = s.appMode === "full";
   const isSimpleMode = !isFullMode;
+  const guestId = getActiveGuestId();
   const betaLinks = listBetaGuestLinks();
   const insights = computeBetaInsights(state);
 
@@ -70,7 +78,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
         <p class="text-sm min-w-0 truncate">${escapeHtml(p.displayName)}${p.preset === "marco" ? ' <span style="color:var(--mute)">· sample</span>' : ""}${p.active ? ' <span style="color:var(--mute)">· active</span>' : ""}</p>
         <div class="flex shrink-0 gap-1">
           <button type="button" class="icon-btn" data-action="edit-profile" data-id="${escapeHtml(p.id)}" aria-label="Edit ${escapeHtml(p.displayName)}">${icon("edit", "h-4 w-4")}</button>
-          <button type="button" class="icon-btn" data-action="delete-profile" data-id="${escapeHtml(p.id)}" aria-label="Remove ${escapeHtml(p.displayName)}" ${canDelete ? "" : "disabled"}>${icon("trash", "h-4 w-4")}</button>
+          <button type="button" class="icon-btn" data-action="delete-profile" data-id="${escapeHtml(p.id)}" aria-label="Remove ${escapeHtml(p.displayName)}" ${canDelete ? "" : 'disabled aria-describedby="sole-profile-delete-reason" title="At least one profile is required. Add another track before removing this one."'}>${icon("trash", "h-4 w-4")}</button>
         </div>
       </div>`
     )
@@ -124,7 +132,15 @@ export function renderProfile(state, ui = {}, profiles = []) {
             <span id="catchup-label">Yesterday catch-up</span>
             <input type="checkbox" data-action="toggle-catchup" ${s.yesterdayCatchUp !== false ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="catchup-label" aria-describedby="catchup-help" />
           </span>
-          <span id="catchup-help" class="help-text">Check yesterday's core blocks until midnight. Today stays the main track.</span>
+          <span id="catchup-help" class="help-text">Check yesterday's core blocks until midnight, only inside your track. Today stays the main track.</span>
+        </label>
+        <label class="flex min-h-tap cursor-pointer items-center justify-between gap-3 text-sm">
+          <span id="surface-train-label">Train tab</span>
+          <input type="checkbox" data-action="toggle-surface" data-surface="fitness" ${surfaces.fitness ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="surface-train-label" />
+        </label>
+        <label class="flex min-h-tap cursor-pointer items-center justify-between gap-3 text-sm">
+          <span id="surface-hustle-label">Hustle flow</span>
+          <input type="checkbox" data-action="toggle-surface" data-surface="hustle" ${surfaces.hustle ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="surface-hustle-label" />
         </label>
       </section>
 
@@ -177,6 +193,11 @@ export function renderProfile(state, ui = {}, profiles = []) {
         <details class="text-sm">
           <summary class="cursor-pointer help-text font-semibold">Edit or remove</summary>
           <div class="mt-2 space-y-1">${trackActions}</div>
+          ${
+            !canDelete && profiles.length > 0
+              ? `<p id="sole-profile-delete-reason" class="form-missing-hint mt-2">At least one profile is required. Add another track to remove this one.</p>`
+              : ""
+          }
           ${
             atProfileCap
               ? ""
@@ -247,12 +268,12 @@ export function renderProfile(state, ui = {}, profiles = []) {
             ${[7, 14, 30]
               .map(
                 (d) =>
-                  `<button type="button" class="segment-btn ${lengthChoice === d ? "is-active accent" : ""}" data-action="set-challenge-length" data-days="${d}">${d} Days</button>`
+                  `<button type="button" class="segment-btn ${lengthChoice === d ? "is-active accent" : ""}" data-action="set-challenge-length" data-days="${d}" aria-pressed="${lengthChoice === d}">${d} Days</button>`
               )
               .join("")}
             ${
               premium
-                ? `<button type="button" class="segment-btn ${lengthChoice === 90 ? "is-active accent" : ""}" data-action="set-challenge-length" data-days="90">90 Days</button>`
+                ? `<button type="button" class="segment-btn ${lengthChoice === 90 ? "is-active accent" : ""}" data-action="set-challenge-length" data-days="90" aria-pressed="${lengthChoice === 90}">90 Days</button>`
                 : `<button type="button" class="segment-btn challenge-length-locked" data-action="set-challenge-length" data-days="90" title="${escapeHtml(copy.challenge.locked90)}">90 Days · Beta</button>`
             }
           </div>
@@ -326,7 +347,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
           <span id="premium-beta-help" class="help-text">Beta preview. Not a purchase. Unlocks 90-day and custom challenge lengths.</span>
         </label>
         ${
-          !activeGuestId
+          !guestId
             ? `<p class="help-text">
           Share one guest link per friend. Each tester gets separate data on their own device. No account wall.
         </p>
@@ -346,7 +367,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
             .join("")}
         </div>
         <button type="button" class="btn w-full !text-xs" data-action="copy-all-beta-links">Copy all 10 links</button>`
-            : ""
+            : `<p class="help-text">Guest session: <strong>${escapeHtml(guestId)}</strong> · isolated on this device.</p>`
         }
         </div>
       </details>
@@ -441,7 +462,7 @@ export function renderImportPreviewModal(ui, profiles = []) {
 }
 
 export function renderResetConfirmModal(state) {
-  const stale = isBackupStale(state?.settings?.lastBackupAt);
+  const stale = isBackupNagEligible(state);
   return `
     <div class="modal-backdrop">
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Confirm reset" data-stop tabindex="-1">
@@ -461,7 +482,7 @@ export function renderResetConfirmModal(state) {
 }
 
 export function renderRestartOnboardingModal(state) {
-  const stale = isBackupStale(state?.settings?.lastBackupAt);
+  const stale = isBackupNagEligible(state);
   return `
     <div class="modal-backdrop">
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Restart from onboarding" data-stop>

@@ -11,6 +11,11 @@ function doneMap(state, key) {
   return raw;
 }
 
+export function isPreStartDate(state, key) {
+  const start = state?.challenge?.startDate;
+  return Boolean(start && key && key < start);
+}
+
 export function isDone(state, date, blockId) {
   return Boolean(doneMap(state, date)[blockId]);
 }
@@ -30,7 +35,8 @@ export function dayCompletion(state, dayOffset, refDateKey = todayKey()) {
     pct: core.length ? doneCore / core.length : 0,
     doneCore,
     coreCount: core.length,
-    complete: core.length > 0 && doneCore === core.length,
+    complete: !isPreStartDate(state, key) && core.length > 0 && doneCore === core.length,
+    preStart: isPreStartDate(state, key),
   };
 }
 
@@ -46,7 +52,7 @@ export function countBlocksDone(state, key) {
     doneTotal,
     totalCount: blocks.length,
     corePct: core.length ? doneCore / core.length : 0,
-    complete: core.length > 0 && doneCore === core.length,
+    complete: !isPreStartDate(state, key) && core.length > 0 && doneCore === core.length,
   };
 }
 
@@ -80,7 +86,8 @@ export function completionForDate(state, key) {
     pct: core.length ? doneCore / core.length : 0,
     doneCore,
     coreCount: core.length,
-    complete: core.length > 0 && doneCore === core.length,
+    complete: !isPreStartDate(state, key) && core.length > 0 && doneCore === core.length,
+    preStart: isPreStartDate(state, key),
     blocks,
     core,
   };
@@ -141,6 +148,7 @@ export function weekSplit(state, refDateKey = todayKey()) {
 }
 
 export function streakAtRisk(state, refDateKey = todayKey()) {
+  if (computeStreak(state, refDateKey) <= 0) return false;
   const c = dayCompletion(state, 0, refDateKey);
   if (c.complete || c.coreCount === 0) return false;
   const hour = new Date().getHours();

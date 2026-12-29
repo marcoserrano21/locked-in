@@ -107,3 +107,84 @@ export const HUSTLE_PACKS = {
 export function getHustlePack(id) {
   return HUSTLE_PACKS[id] || HUSTLE_PACKS.blank;
 }
+
+export function normalizeHustleMode(mode) {
+  return mode === "creator" ? "creator" : "outreach";
+}
+
+const HUSTLE_MODE_CONFIG = {
+  outreach: {
+    id: "outreach",
+    modeLabel: "Client outreach",
+    emptyTitle: "Set your outreach niche to start",
+    emptyBody:
+      "Built for local-service and freelance client outreach. Switch to Creator above for a content pipeline.",
+    emptyCta: "Set your niche",
+    starterLabel: "Load outreach starter",
+    starterPackId: "freelance",
+    stats: ["this week", "replies+", "won"],
+    statuses: ["sent", "replied", "call", "won", "lost"],
+    progressStatuses: ["replied", "call", "won"],
+    wonStatuses: ["won"],
+    pipelineTitle: "Outreach pipeline",
+    addLogLabel: "Add log",
+    emptyLogLine: "Monday money block is empty = no outreach = no clients.",
+    emptyLogCta: "Log first touch",
+    whoLabel: "Who",
+    whoPlaceholder: "Name or business",
+    whoMissing: "Enter who you contacted to save.",
+    channelLabel: "Channel",
+    channelPlaceholder: "DM, email, Contra...",
+    defaultChannel: "dm",
+    defaultStatus: "sent",
+    statusLabel: "Status",
+    nichePlaceholder: "e.g. Web design for local cafes",
+    moneyBlockLabel: "Money block note",
+    moneyBlockPlaceholder: "e.g. Monday 9-11am outreach block",
+    scriptKeys: [
+      { key: "warmDm", label: "Warm DM" },
+      { key: "contraHeadline", label: "Contra headline" },
+      { key: "socialPost", label: "Social post" },
+      { key: "discoveryOpener", label: "Discovery opener" },
+    ],
+  },
+  creator: {
+    id: "creator",
+    modeLabel: "Creator pipeline",
+    emptyTitle: "Set your creator lane to start",
+    emptyBody:
+      "Track content ideas through publishing, collabs, and weekly cadence.",
+    emptyCta: "Set your lane",
+    starterLabel: "Load creator starter",
+    starterPackId: "content",
+    stats: ["this week", "in progress+", "published"],
+    statuses: ["idea", "draft", "edited", "published", "dropped"],
+    progressStatuses: ["draft", "edited", "published", "replied", "call", "won"],
+    wonStatuses: ["published", "won"],
+    pipelineTitle: "Content pipeline",
+    addLogLabel: "Add piece",
+    emptyLogLine: "No content pieces logged yet. Ship one piece to build momentum.",
+    emptyLogCta: "Log first piece",
+    whoLabel: "Title / topic",
+    whoPlaceholder: "e.g. 60s breakdown on morning lighting",
+    whoMissing: "Enter a title or topic to save.",
+    channelLabel: "Platform",
+    channelPlaceholder: "YouTube, IG, TikTok, Newsletter...",
+    defaultChannel: "post",
+    defaultStatus: "idea",
+    statusLabel: "Stage",
+    nichePlaceholder: "e.g. Short-form tech teardowns",
+    moneyBlockLabel: "Content block note",
+    moneyBlockPlaceholder: "e.g. Mon/Wed 7-9pm film + edit",
+    scriptKeys: [
+      { key: "warmDm", label: "Collab pitch" },
+      { key: "contraHeadline", label: "Channel hook" },
+      { key: "socialPost", label: "Post template" },
+      { key: "discoveryOpener", label: "Sponsor opener" },
+    ],
+  },
+};
+
+export function hustleModeConfig(mode) {
+  return HUSTLE_MODE_CONFIG[normalizeHustleMode(mode)];
+}

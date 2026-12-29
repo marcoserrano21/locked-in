@@ -327,12 +327,6 @@ body {
     box-shadow: none;
   }
 
-  .segment-btn.is-active::before,
-  .segment-btn.accent.is-active::before {
-    content: "✓ ";
-    font-weight: 700;
-  }
-
   .segment-sm {
     gap: 0.25rem;
     padding: 0.2rem;
@@ -1330,12 +1324,6 @@ body {
     outline: none;
   }
 
-  button.chip:not(.date-cal-today).chip-build::before,
-  button.chip:not(.date-cal-today)[aria-pressed="true"]::before {
-    content: "✓ ";
-    font-weight: 700;
-  }
-
   .chip-soft {
     background: var(--soft);
     color: var(--soft-ink);
@@ -1349,6 +1337,11 @@ body {
   .chip-maintain {
     background: var(--maintain);
     color: var(--maintain-ink);
+  }
+
+  .chip-missed {
+    background: var(--danger);
+    color: var(--danger-ink);
   }
 
   .chip-data {
@@ -1423,18 +1416,6 @@ body {
     width: 2.15rem;
     height: 1.7rem;
     border-radius: 0.6rem;
-  }
-
-  .nav-check {
-    position: absolute;
-    top: 4px;
-    right: 5px;
-    display: inline-flex;
-    width: 12px;
-    height: 12px;
-    align-items: center;
-    justify-content: center;
-    color: currentColor;
   }
 
   .nav-item.is-active {
@@ -1799,6 +1780,10 @@ body {
     background: var(--mute);
   }
 
+  .hybrid-row.is-missed .hybrid-dot {
+    background: var(--danger);
+  }
+
   .hybrid-body {
     display: flex;
     flex-direction: column;
@@ -2149,11 +2134,6 @@ body {
     outline: none;
   }
 
-  .prefs-tile.is-selected::before {
-    content: "✓ ";
-    font-weight: 700;
-  }
-
   .prefs-tile.is-disabled {
     opacity: 0.4;
   }
@@ -2320,11 +2300,6 @@ body {
     color: var(--control-selected-text);
     font-weight: 700;
     border: none;
-  }
-
-  .profile-track-chip.is-active::before {
-    content: "✓";
-    font-weight: 700;
   }
 
   .beta-link-row {
@@ -3610,7 +3585,7 @@ body {
 .choice-tile {
   width: 100%;
   min-height: 52px;
-  padding: 0.75rem 0.95rem;
+  padding: 0.7rem 0.9rem;
   border-radius: 1rem;
   border: none;
   background: var(--control-bg);
@@ -3623,17 +3598,21 @@ body {
   transition: background 0.18s ease, color 0.18s ease;
 }
 
+.welcome-preset-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+@media (min-width: 420px) {
+  .welcome-preset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .choice-tile-detail {
   color: var(--mute);
   font-weight: 400;
-}
-
-.choice-tile-check {
-  width: 1.25rem;
-  height: 1.25rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .choice-tile.is-selected {
@@ -3792,13 +3771,6 @@ body {
   .nav-icon {
     width: 1.5rem;
     height: 1.5rem;
-  }
-
-  .nav-check {
-    position: static;
-    margin-left: auto;
-    width: 16px;
-    height: 16px;
   }
 
   .nav-item.is-active {

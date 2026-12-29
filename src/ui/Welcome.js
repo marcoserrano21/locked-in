@@ -1,12 +1,14 @@
 import { escapeHtml, primaryBtn, icon } from "./dom.js";
-import { DAY_NAMES } from "../schedule.js";
+import { DAY_NAMES, defaultBuildDays } from "../schedule.js";
 import {
   EQUIPMENT_OPTIONS,
+  EXPERIENCE_LEVELS,
   countExercisesForEquipment,
   defaultFitnessSettings,
+  normalizeExperienceLevel,
 } from "../fitness.js";
 
-const BUILD_DEFAULT = [0, 1, 2];
+const BUILD_DEFAULT = defaultBuildDays();
 export const WELCOME_NAME_MAX = 24;
 export const ONBOARDING_TOTAL_STEPS = 3;
 
@@ -17,7 +19,6 @@ function renderChoiceTile({ label, detail, selected, action, dataAttrs = "" }) {
         <span class="block text-sm ${selected ? "font-bold" : "font-semibold"}">${escapeHtml(label)}</span>
         ${detail ? `<span class="block text-xs mt-0.5 choice-tile-detail">${escapeHtml(detail)}</span>` : ""}
       </span>
-      <span class="choice-tile-check shrink-0" aria-hidden="true">${selected ? icon("check", "h-4 w-4") : ""}</span>
     </button>`;
 }
 
@@ -182,23 +183,27 @@ export function renderWelcomeModal(ui, state) {
                 return `<button type="button" class="chip ${on ? "chip-build" : ""}" data-action="welcome-toggle-build-day" data-day="${idx}" aria-pressed="${on}">${escapeHtml(dayName)}</button>`;
               }).join("")}
             </div>
+            <p class="mt-2 help-text">Build days = heavier push (projects, training, study). Other days = Maintain (lighter routine that still seals your streak).</p>
           </div>
           <div class="space-y-2" role="group" aria-label="Starter day template">
             <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Starter day</p>
-            ${[
-              { id: "morning", label: "Morning focus", detail: "Wake, deep work, admin, wind down" },
-              { id: "afternoon", label: "Afternoon grind", detail: "Plan, main work, outreach, recovery" },
-              { id: "evening", label: "Evening builder", detail: "Day job, side project, workout, shutdown" },
-            ]
-              .map((p) =>
-                renderChoiceTile({
-                  ...p,
-                  selected: blockPreset === p.id,
-                  action: "welcome-block-preset-tile",
-                  dataAttrs: `data-preset="${escapeHtml(p.id)}"`,
-                })
-              )
-              .join("")}
+            <div class="welcome-preset-grid">
+              ${[
+                { id: "morning", label: "Morning focus", detail: "Wake, deep work, admin, wind down" },
+                { id: "afternoon", label: "Afternoon grind", detail: "Plan, main work, outreach, recovery" },
+                { id: "evening", label: "Evening builder", detail: "Day job, side project, workout, shutdown" },
+                { id: "student", label: "Classes + study", detail: "Classes, study session, assignments, prep" },
+              ]
+                .map((p) =>
+                  renderChoiceTile({
+                    ...p,
+                    selected: blockPreset === p.id,
+                    action: "welcome-block-preset-tile",
+                    dataAttrs: `data-preset="${escapeHtml(p.id)}"`,
+                  })
+                )
+                .join("")}
+            </div>
           </div>
           <div class="space-y-2 pt-1">
             ${primaryBtn("Continue", { disabled: !buildDaysOk, className: "w-full", attrs: 'data-action="welcome-next" data-step="3"' })}
@@ -209,7 +214,9 @@ export function renderWelcomeModal(ui, state) {
     `;
   }
 
-  const equipmentOk = coachEquipment.length > 0;
+  const isScheduleOnly = focus === "schedule";
+  const equipmentOk = isScheduleOnly || coachEquipment.length > 0;
+  const level = normalizeExperienceLevel(ui.welcomeFitnessLevel || state?.fitnessSettings?.experienceLevel || "beginner");
   return `
     <div class="modal-backdrop modal-enter" data-stop>
       <div class="modal-sheet modal-scroll-body sheet-enter" role="dialog" aria-modal="true" aria-label="Onboarding step 3 of 3">
@@ -219,16 +226,26 @@ export function renderWelcomeModal(ui, state) {
           skipAction: "welcome-skip-step",
           skipStep: "finish",
         })}
-        <h2 class="display text-4xl mt-3 shrink-0">Gear and run length</h2>
+        <h2 class="display text-4xl mt-3 shrink-0">${isScheduleOnly ? "Run length" : "Gear and run length"}</h2>
         <div class="modal-scroll-inner scroll-touch mt-4 space-y-4">
+          ${isScheduleOnly ? "" : `
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Training level</p>
+            <div class="segment" role="group" aria-label="Training level">
+              ${EXPERIENCE_LEVELS.map(
+                (l) =>
+                  `<button type="button" class="segment-btn ${level === l.id ? "is-active accent" : ""}" data-action="welcome-fitness-level" data-level="${l.id}" aria-pressed="${level === l.id}">${escapeHtml(l.label)}</button>`
+              ).join("")}
+            </div>
+          </div>
           <div>
             <div class="flex items-center justify-between gap-2 mb-2">
               <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Equipment</p>
               <span class="help-text">${matchCount} exercises match</span>
             </div>
             <div class="flex gap-2 mb-2">
-              <button type="button" class="btn equipment-preset-btn flex-1 !min-h-11 !text-xs ${isBwOnly ? "is-selected" : ""}" data-action="welcome-equipment-preset" data-preset="bodyweight" aria-pressed="${isBwOnly}">${isBwOnly ? `${icon("check", "h-4 w-4 mr-1")} ` : ""}Bodyweight only</button>
-              <button type="button" class="btn equipment-preset-btn flex-1 !min-h-11 !text-xs ${isFullGym ? "is-selected" : ""}" data-action="welcome-equipment-preset" data-preset="all" aria-pressed="${isFullGym}">${isFullGym ? `${icon("check", "h-4 w-4 mr-1")} ` : ""}Full gym</button>
+              <button type="button" class="btn equipment-preset-btn flex-1 !min-h-11 !text-xs ${isBwOnly ? "is-selected" : ""}" data-action="welcome-equipment-preset" data-preset="bodyweight" aria-pressed="${isBwOnly}">Bodyweight only</button>
+              <button type="button" class="btn equipment-preset-btn flex-1 !min-h-11 !text-xs ${isFullGym ? "is-selected" : ""}" data-action="welcome-equipment-preset" data-preset="all" aria-pressed="${isFullGym}">Full gym</button>
             </div>
             <div class="flex flex-wrap gap-1.5" role="group" aria-label="Available equipment">
               ${EQUIPMENT_OPTIONS.map((opt) => {
@@ -236,7 +253,7 @@ export function renderWelcomeModal(ui, state) {
                 return `<button type="button" class="chip ${on ? "chip-build" : ""}" data-action="welcome-fitness-equipment" data-id="${escapeHtml(opt.id)}" aria-pressed="${on}">${escapeHtml(opt.label)}</button>`;
               }).join("")}
             </div>
-          </div>
+          </div>`}
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Challenge length</p>
             <div class="segment flex-wrap" role="group" aria-label="Challenge length">

@@ -8,6 +8,7 @@ import {
   trainWhyLine,
   defaultFitnessSettings,
   countExercisesForEquipment,
+  normalizeExperienceLevel,
 } from "../../fitness.js";
 import { copy } from "../../copy/voice.js";
 
@@ -17,7 +18,7 @@ export function renderFitnessPrefsModal(ui, state) {
   const goal = settings.goal || null;
   const trainWhy = settings.trainWhy || [];
   const whyLine = trainWhyLine(trainWhy);
-  const level = settings.experienceLevel || "beginner";
+  const level = normalizeExperienceLevel(settings.experienceLevel);
   const unit = settings.preferredUnit === "kg" ? "kg" : "lb";
   const rawWeight = Number(settings.bodyWeight);
   const showWeight = settings.prefsCaptured || settings.bodyWeightEntered;
@@ -104,7 +105,7 @@ export function renderFitnessPrefsModal(ui, state) {
             <div class="segment" role="group" aria-label="Experience level">
               ${EXPERIENCE_LEVELS.map(
                 (l) =>
-                  `<button type="button" class="segment-btn ${level === l.id ? "is-active accent" : ""}" data-action="set-fitness-level" data-level="${l.id}">${escapeHtml(l.label)}</button>`
+                  `<button type="button" class="segment-btn ${level === l.id ? "is-active accent" : ""}" data-action="set-fitness-level" data-level="${l.id}" aria-pressed="${level === l.id}">${escapeHtml(l.label)}</button>`
               ).join("")}
             </div>
           </div>

@@ -1,4 +1,5 @@
-import { cloneSeedSchedule, CHALLENGE_META, uid } from "./schedule.js";
+import { cloneSeedSchedule, CHALLENGE_META, uid, defaultBuildDays } from "./schedule.js";
+import { modulesForFocus } from "./modules.js";
 import { todayKey, dateKey, addDays, parseDateKey } from "./dates.js";
 import { validateBackupText } from "./backup.js";
 import { BLANK_DAY30 } from "./constants.js";
@@ -11,6 +12,7 @@ import {
   makeSet,
   makeWorkoutSession,
   migrateTrainWhyIds,
+  normalizeExperienceLevel,
   sessionVolume,
   suggestedNextLoad,
   touchRecentExercise,
@@ -22,7 +24,12 @@ import { getHustlePack } from "./hustle-packs.js";
 import { BLOCK_PRESETS } from "./setup-presets.js";
 import { startChallenge, resolveChallengeLength } from "./challenge.js";
 import { resolveBlocksForDate } from "./work.js";
-import { storeKeyForGuest, activeGuestId } from "./beta.js";
+import {
+  storeKeyForGuest,
+  activeGuestId,
+  resolveGuestIdFromLocation,
+  sanitizeGuestId,
+} from "./beta.js";
 import { safePersist, loadRawStore, quarantineCorruptStore, recoveryKeyFor } from "./storage.js";
 import { completionForDate } from "./streaks.js";
 import { getStoredTheme, normalizeTextSize } from "./theme.js";
@@ -31,7 +38,7 @@ const VALID_THEMES = ["dark", "light", "high"];
 
 function resolvePreservedPrefs(prevState) {
   const prevTheme = prevState?.settings?.theme;
-  const fallbackTheme = getStoredTheme();
+  const fallbackTheme = getStoredTheme(currentGuestId);
   const theme = VALID_THEMES.includes(prevTheme)
     ? prevTheme
     : VALID_THEMES.includes(fallbackTheme)
@@ -41,13 +48,22 @@ function resolvePreservedPrefs(prevState) {
   return { theme, textSize };
 }
 
-const STORE_KEY = storeKeyForGuest();
+let currentGuestId = resolveGuestIdFromLocation();
+let currentStoreKey = storeKeyForGuest(currentGuestId);
 const LEGACY_V3 = "marco-tracker-v3";
 const LEGACY_V2 = "marco-tracker-v2";
 const LEGACY_V1 = "marco-tracker-v1";
 
 /** Exported so UI can show which guest slot is active. */
 export { activeGuestId };
+
+export function getCurrentGuestId() {
+  return currentGuestId;
+}
+
+export function getCurrentStoreKey() {
+  return currentStoreKey;
+}
 
 const listeners = new Set();
 
@@ -68,7 +84,7 @@ export function dismissStorageAlert() {
 
 export function getRecoveryData() {
   try {
-    return localStorage.getItem(recoveryKeyFor(STORE_KEY));
+    return localStorage.getItem(recoveryKeyFor(currentStoreKey));
   } catch {
     return null;
   }
@@ -146,7 +162,7 @@ export let ui = {
   rebuildSessionId: null,
   todayView: "list",
   setupWizardStep: 1,
-  setupBuildDays: [0, 1, 2],
+  setupBuildDays: defaultBuildDays(),
   setupModules: { fitness: true, money: false, hustle: false },
   setupBlockPreset: "morning",
   setupHustlePack: "blank",
@@ -291,7 +307,7 @@ function marcoDemoSeeds(schedule, workOverrides) {
       trainWhy: ["discipline", "structure", "energy"],
       splitType: "ppl",
       gymDaysPerWeek: 4,
-      restSeconds: 120,
+      restSeconds: 90,
     },
     hustlePlaybook: null,
   };
@@ -493,6 +509,7 @@ function normalizeProfileData(parsed = {}, preset = null) {
     fitnessSettings: {
       ...defaultFitnessSettings(),
       ...(parsed.fitnessSettings || {}),
+      experienceLevel: normalizeExperienceLevel(parsed.fitnessSettings?.experienceLevel),
       trainWhy: migrateTrainWhyIds(parsed.fitnessSettings?.trainWhy),
     },
     settings: { ...base.settings, ...(parsed.settings || {}) },
@@ -534,7 +551,7 @@ function writeActiveIntoRoot() {
 
 function persist() {
   writeActiveIntoRoot();
-  const res = safePersist(localStorage, STORE_KEY, appRoot);
+  const res = safePersist(localStorage, currentStoreKey, appRoot);
   if (!res.ok) {
     console.warn("save failed", res.error);
     const prev = storageAlert;
@@ -607,8 +624,20 @@ export function isFirstTimeState(profile) {
   return true;
 }
 
-export function loadState() {
-  const rawLoad = loadRawStore(localStorage, STORE_KEY);
+export function loadState(opts = {}) {
+  if (persistTimer) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  currentGuestId =
+    opts.guestId !== undefined
+      ? sanitizeGuestId(opts.guestId)
+      : resolveGuestIdFromLocation(opts.search);
+  currentStoreKey = storeKeyForGuest(currentGuestId);
+  needsWelcome = false;
+  storageAlert = null;
+
+  const rawLoad = loadRawStore(localStorage, currentStoreKey);
   if (rawLoad.status === "ok") {
     const parsed = rawLoad.parsed;
     appRoot = {
@@ -650,7 +679,7 @@ export function loadState() {
   }
 
   // Legacy keys only apply to the default (non-guest) store.
-  if (!activeGuestId && rawLoad.status === "empty") {
+  if (!currentGuestId && rawLoad.status === "empty") {
     try {
       const rawV3 = localStorage.getItem(LEGACY_V3) || localStorage.getItem(LEGACY_V2);
       if (rawV3) {
@@ -691,9 +720,9 @@ export function loadState() {
   const isDemo =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("demo") === "marco";
-  const rawStoredTheme = getStoredTheme();
+  const rawStoredTheme = getStoredTheme(currentGuestId);
   const storedTheme = VALID_THEMES.includes(rawStoredTheme) ? rawStoredTheme : "dark";
-  if (isDemo && !activeGuestId) {
+  if (isDemo && !currentGuestId) {
     const sample = defaultProfileData();
     sample.settings = { ...sample.settings, theme: storedTheme };
     const profile = makeProfile("marco", "Sample day", sample);
@@ -704,7 +733,7 @@ export function loadState() {
   }
 
   needsWelcome = true;
-  const blankName = activeGuestId ? `Beta ${activeGuestId.replace("beta-", "")}` : "";
+  const blankName = "";
   const blank = blankProfileData(blankName);
   blank.settings = { ...blank.settings, theme: storedTheme };
   const profile = makeProfile("blank", blankName, blank);
@@ -1235,11 +1264,7 @@ export function completeWelcome(displayName, focus = "both", appMode = "simple")
   if (appRoot?.profiles?.[appRoot.activeProfileId]) {
     appRoot.profiles[appRoot.activeProfileId].preset = "blank";
   }
-  const modulesFromFocus = {
-    fitness: focus === "fitness" || focus === "both",
-    money: mode === "full",
-    hustle: focus !== "fitness",
-  };
+  const modulesFromFocus = { ...modulesForFocus(focus), money: mode === "full" };
   patchState((s) => ({
     ...s,
     settings: {
@@ -1247,10 +1272,12 @@ export function completeWelcome(displayName, focus = "both", appMode = "simple")
       displayName: name,
       appMode: mode,
       welcomeFocus: focus,
-      modulesUnlocked:
-        mode === "full"
-          ? { proof: false, miles: true }
-          : { proof: false, miles: false },
+      modulesUnlocked: {
+        proof: false,
+        miles: mode === "full",
+        fitness: modulesFromFocus.fitness,
+        hustle: modulesFromFocus.hustle,
+      },
     },
   }));
   setUi({
@@ -1286,7 +1313,7 @@ export function quickStartStarterDay() {
       settings: {
         ...s.settings,
         displayName: existingName,
-        buildDays: [0, 1, 2],
+        buildDays: defaultBuildDays(),
         appMode: "simple",
         welcomeFocus: "both",
         challengeLength: 30,
@@ -1324,10 +1351,11 @@ export function finishOnboarding({
   displayName = "",
   focus = "both",
   appMode = "simple",
-  buildDays = [0, 1, 2],
+  buildDays = defaultBuildDays(),
   blockPreset = "morning",
   challengeLength = 30,
   equipmentAvailable = null,
+  experienceLevel = null,
 } = {}) {
   const name = String(displayName || "").trim().slice(0, 24);
   const mode = appMode === "full" ? "full" : "simple";
@@ -1335,18 +1363,15 @@ export function finishOnboarding({
   if (appRoot?.profiles?.[appRoot.activeProfileId]) {
     appRoot.profiles[appRoot.activeProfileId].preset = "blank";
   }
-  const modules = {
-    fitness: focus === "fitness" || focus === "both",
-    money: mode === "full",
-    hustle: focus !== "fitness",
-  };
+  const modules = { ...modulesForFocus(focus), money: mode === "full" };
   const lengthDays =
     resolveChallengeLength(challengeLength, false) ??
     resolveChallengeLength(30, false) ??
     30;
   const tab = focus === "fitness" ? "freelance" : "today";
   const hustleView = focus === "fitness" || focus === "both" ? "fitness" : "hustle";
-  const hasEquipment = Array.isArray(equipmentAvailable) && equipmentAvailable.length > 0;
+  const hasEquipment = modules.fitness && Array.isArray(equipmentAvailable) && equipmentAvailable.length > 0;
+  const normalizedLevel = experienceLevel != null ? normalizeExperienceLevel(experienceLevel) : null;
 
   applySetupWizard({ buildDays, modules, blockPreset, hustlePack: "blank" });
 
@@ -1356,11 +1381,14 @@ export function finishOnboarding({
       ? {
           ...prevFit,
           equipmentAvailable: [...equipmentAvailable],
+          ...(normalizedLevel ? { experienceLevel: normalizedLevel } : {}),
           prefsCaptured: true,
           goal: prevFit.goal || "build_muscle",
           trainWhy: Array.isArray(prevFit.trainWhy) && prevFit.trainWhy.length ? prevFit.trainWhy : ["structure"],
         }
-      : prevFit;
+      : normalizedLevel
+        ? { ...prevFit, experienceLevel: normalizedLevel }
+        : prevFit;
     const withSettings = {
       ...s,
       fitnessSettings: nextFit,
@@ -1373,10 +1401,12 @@ export function finishOnboarding({
         tourCompleted: true,
         tourStep: 3,
         onboardingCompleted: true,
-        modulesUnlocked:
-          mode === "full"
-            ? { ...(s.settings?.modulesUnlocked || {}), proof: Boolean(s.settings?.modulesUnlocked?.proof), miles: true }
-            : { ...(s.settings?.modulesUnlocked || {}), proof: Boolean(s.settings?.modulesUnlocked?.proof), miles: false },
+        modulesUnlocked: {
+          proof: Boolean(s.settings?.modulesUnlocked?.proof),
+          miles: mode === "full",
+          fitness: modules.fitness,
+          hustle: modules.hustle,
+        },
       },
     };
     return startChallenge(withSettings);
@@ -1396,12 +1426,22 @@ export function finishOnboarding({
 }
 
 export function applySetupWizard({
-  buildDays = [0, 1, 2],
+  buildDays = defaultBuildDays(),
   modules = {},
   blockPreset = "morning",
   hustlePack = "blank",
 } = {}) {
-  const presetBlocks = BLOCK_PRESETS[blockPreset] || BLOCK_PRESETS.morning;
+  const basePreset = BLOCK_PRESETS[blockPreset] || BLOCK_PRESETS.morning;
+  const hasWorkout = basePreset.some(
+    (b) => (b.tags || []).some((t) => t.label === "workout") || /workout/i.test(b.label)
+  );
+  const presetBlocks =
+    modules.fitness && !hasWorkout
+      ? [
+          ...basePreset,
+          { label: "Workout", time: "5:30 PM", soft: false, tags: [{ label: "workout", tone: "build" }] },
+        ]
+      : basePreset;
   const schedule = {};
   for (let d = 0; d < 7; d++) {
     schedule[String(d)] = presetBlocks.map((b) => ({
@@ -1424,7 +1464,7 @@ export function applySetupWizard({
         proof: Boolean(s.settings?.modulesUnlocked?.proof),
         miles: Boolean(modules.money),
         hustle: Boolean(modules.hustle),
-        fitness: modules.fitness !== false,
+        fitness: Boolean(modules.fitness),
       },
       hustlePlaybook: pack
         ? {
@@ -1454,10 +1494,12 @@ export function applySetupWizard({
 export function restartFromOnboarding() {
   const { theme: prevTheme, textSize: prevTextSize } = resolvePreservedPrefs(state);
   try {
-    localStorage.removeItem(STORE_KEY);
-    localStorage.removeItem(LEGACY_V3);
-    localStorage.removeItem(LEGACY_V2);
-    localStorage.removeItem(LEGACY_V1);
+    localStorage.removeItem(currentStoreKey);
+    if (!currentGuestId) {
+      localStorage.removeItem(LEGACY_V3);
+      localStorage.removeItem(LEGACY_V2);
+      localStorage.removeItem(LEGACY_V1);
+    }
   } catch (error) {
     console.warn("restart clear failed", error);
   }
@@ -1490,7 +1532,7 @@ export function restartFromOnboarding() {
     welcomeFitnessLevel: null,
     welcomeEquipment: null,
     welcomeTrainWhy: [],
-    setupBuildDays: [0, 1, 2],
+    setupBuildDays: defaultBuildDays(),
     setupBlockPreset: "morning",
     welcomeChallengeLength: 30,
     editingBlock: null,

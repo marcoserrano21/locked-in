@@ -147,7 +147,7 @@ test("neutral --focus color (>=3:1) and AA placeholder contrast across dark, lig
   assert.doesNotMatch(styleCss, /\.icon-btn:focus-visible\s*\{[^}]*--build/);
 });
 
-test("primary renderNav uses plain nav buttons with aria-current and check indicator, not tablist", () => {
+test("primary renderNav uses plain nav buttons with aria-current and fill+bold (no check indicator), not tablist", () => {
   const sampleState = { preset: "blank", settings: { appMode: "simple", displayName: "Alex" } };
   const html = renderNav("proof", sampleState);
 
@@ -157,10 +157,13 @@ test("primary renderNav uses plain nav buttons with aria-current and check indic
   assert.doesNotMatch(html, /aria-selected=/);
 
   assert.equal((html.match(/aria-current="page"/g) || []).length, 1);
-  assert.match(html, /data-tab="proof"[^>]*aria-current="page"/);
-  assert.equal((html.match(/class="nav-check"/g) || []).length, 1);
+  assert.match(html, /class="nav-item is-active"[^>]*data-tab="proof"[^>]*aria-current="page"/);
+  assert.doesNotMatch(html, /nav-check/);
+  assert.doesNotMatch(html, /M5 13l4 4L19 7/);
 
-  assert.match(styleCss, /\.segment-btn\.is-active::before/);
+  assert.doesNotMatch(styleCss, /\.segment-btn\.is-active::before/);
+  assert.match(styleCss, /\.segment-btn\.is-active,\s*\.segment-btn\.accent\.is-active\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/);
+  assert.match(styleCss, /\.nav-item\.is-active\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/);
   assert.match(styleCss, /\.date-cal-day\.is-selected\s*\{[^}]*font-weight:\s*700/);
 });
 

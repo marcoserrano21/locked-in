@@ -1,4 +1,5 @@
 /** Backup validation and freshness helpers. Export is the account on this device. */
+import { dateKey, daysBetween, formatDisplayDate, localDateKeyFromTimestamp } from "./dates.js";
 
 export const MAX_BACKUP_BYTES = 2_000_000;
 export const BACKUP_STALE_DAYS = 7;
@@ -39,4 +40,31 @@ export function daysSinceBackup(lastBackupAt) {
   const t = Date.parse(lastBackupAt);
   if (Number.isNaN(t)) return null;
   return Math.floor((Date.now() - t) / (24 * 60 * 60 * 1000));
+}
+
+/** Suppress export nags on sample profiles and fresh profiles (< minDays old). */
+export function isBackupNagEligible(state, { now = Date.now(), minDays = 3 } = {}) {
+  if (!state || state.preset === "marco") return false;
+  if (!isBackupStale(state.settings?.lastBackupAt)) return false;
+  if (state.challenge?.startDate) {
+    const dayNum = daysBetween(state.challenge.startDate, dateKey(new Date(now))) + 1;
+    if (dayNum < minDays) return false;
+    return true;
+  }
+  const created = state.createdAt ? Date.parse(state.createdAt) : NaN;
+  if (Number.isNaN(created)) return false;
+  const ageDays = Math.floor((now - created) / (24 * 60 * 60 * 1000));
+  return ageDays >= minDays;
+}
+
+/** Format lastBackupAt using the user's local calendar date (not UTC slice). */
+export function formatBackupDate(lastBackupAt) {
+  if (!lastBackupAt) return "never";
+  const localKey = localDateKeyFromTimestamp(lastBackupAt);
+  return localKey ? formatDisplayDate(localKey) : "never";
+}
+
+/** Backup download filename using the local calendar date. */
+export function backupFilename(date = new Date()) {
+  return `locked-in-backup-${dateKey(date)}.json`;
 }

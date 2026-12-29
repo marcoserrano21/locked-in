@@ -5,6 +5,7 @@ import { resolveBlocksForDate } from "./work.js";
 import { totalMiles } from "./uber.js";
 import { copy } from "./copy/voice.js";
 import { mergePlaybookFor } from "./hustle-playbook.js";
+import { surfaceModules } from "./modules.js";
 
 function isWorkoutBlock(block) {
   if (!block) return false;
@@ -52,12 +53,12 @@ export function coachHints(state, opts = {}) {
     });
   }
 
-  if (dow === 1) {
+  if (dow === 1 && surfaceModules(state).hustle) {
     const flowIncomplete = (playbook.weeklyFlow || []).some((f) => !state.hustleChecks?.[f.id]);
     if (flowIncomplete) {
       hints.push({
         id: "monday-flow",
-        message: copy.coach.mondayFlow,
+        message: state.settings?.hustleMode === "creator" ? "Weekly creator flow is still open." : copy.coach.mondayFlow,
         action: "open-hustle-flow",
         actionLabel: "Open Hustle Flow",
       });

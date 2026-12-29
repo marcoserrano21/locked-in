@@ -1,5 +1,8 @@
 import { DAY_NAMES, blocksFor, dayType, uid } from "./schedule.js";
-import { parseDateKey, parseTimeToMinutes } from "./dates.js";
+import { parseDateKey, parseTimeToMinutes, parseTimeRangeMinutes, todayKey, nowMinutes } from "./dates.js";
+
+/** Minutes past a block's scheduled end before checking requires late attestation. */
+export const RETROACTIVE_THRESHOLD_MINUTES = 180;
 
 /** Return a new array of blocks sorted chronologically; untimed blocks go last in relative order. */
 export function sortBlocksChronological(blocks = []) {
@@ -16,30 +19,118 @@ export function sortBlocksChronological(blocks = []) {
 }
 
 /**
+ * Return { start, end } minute bounds for a block within a chronologically sorted day list.
+ * Single start-time blocks default to a 60-minute window clamped by the next timed block.
+ */
+export function blockTimeWindow(block, sortedBlocks = []) {
+  const { start, end } = parseTimeRangeMinutes(block?.time);
+  if (start == null) return { start: null, end: null };
+  if (end != null) {
+    return { start, end: end <= start ? end + 1440 : end };
+  }
+  const idx = sortedBlocks.findIndex((b) => b && b.id === block?.id);
+  let fallbackEnd = start + 60;
+  if (idx >= 0) {
+    for (let i = idx + 1; i < sortedBlocks.length; i++) {
+      const nextStart = parseTimeToMinutes(sortedBlocks[i]?.time);
+      if (nextStart != null && nextStart > start) {
+        if (nextStart < fallbackEnd) fallbackEnd = nextStart;
+        break;
+      }
+    }
+  }
+  return { start, end: fallbackEnd };
+}
+
+/**
+ * Classify a single block relative to nowMins (null disables missed/current inference).
+ * Returns "done" | "untimed" | "upcoming" | "current" | "missed".
+ */
+export function classifyBlockTiming(block, doneLookup = {}, nowMins = 0, sortedBlocks = []) {
+  if (doneLookup?.[block?.id]) return "done";
+  const { start, end } = blockTimeWindow(block, sortedBlocks);
+  if (start == null || nowMins == null) return "untimed";
+  if (nowMins < start) return "upcoming";
+  if (end != null && nowMins >= end) return "missed";
+  return "current";
+}
+
+/**
+ * Determine whether checking a core block requires retroactive late attestation.
+ */
+export function isLateRetroactiveCheck(
+  block,
+  {
+    date,
+    today = todayKey(),
+    nowMins = nowMinutes(),
+    blocks = [],
+    thresholdMinutes = RETROACTIVE_THRESHOLD_MINUTES,
+  } = {}
+) {
+  if (!block || block.soft || !date || date > today) {
+    return { late: false, minutesLate: 0 };
+  }
+  if (date < today) {
+    // Yesterday catch-up: always honest attestation before it can seal.
+    return { late: true, minutesLate: 24 * 60 };
+  }
+  if (nowMins == null) return { late: false, minutesLate: 0 };
+  const sorted = sortBlocksChronological(blocks);
+  const { end } = blockTimeWindow(block, sorted);
+  if (end == null) return { late: false, minutesLate: 0 };
+  const minutesLate = nowMins - end;
+  return {
+    late: minutesLate >= thresholdMinutes,
+    minutesLate: Math.max(0, minutesLate),
+  };
+}
+
+/**
  * Find the next incomplete core block chronologically.
- * Guarantees focus is never an already-checked block or soft block.
+ * Guarantees:
+ * - focus is never an already-checked block or soft block.
+ * - past unchecked blocks are tracked in `missed` / `missedIds`.
+ * - mode is "next" ONLY for an upcoming block, never for a past missed block.
  */
 export function findNextCoreBlock(blocks = [], doneLookup = {}, nowMins = 0) {
   const sorted = sortBlocksChronological(blocks);
   const openCore = sorted.filter((b) => b && !b.soft && !doneLookup?.[b.id]);
-  if (!openCore.length) return { focus: null, mode: "sealed" };
+  if (!openCore.length) {
+    return { focus: null, mode: "sealed", current: null, next: null, missed: [], missedIds: [] };
+  }
 
   let current = null;
   let next = null;
+  let untimed = null;
+  const missed = [];
+
   for (const b of openCore) {
-    const start = parseTimeToMinutes(b.time);
-    if (start == null) continue;
-    if (start <= nowMins) current = b;
-    if (start > nowMins && !next) next = b;
+    const timing = classifyBlockTiming(b, doneLookup, nowMins, sorted);
+    if (timing === "current") current = b;
+    else if (timing === "upcoming" && !next) next = b;
+    else if (timing === "missed") missed.push(b);
+    else if (timing === "untimed" && !untimed) untimed = b;
   }
-  const focus = current || next || openCore[0];
+
+  const focus = current || next || untimed || missed[0] || null;
   const mode =
-    current && focus.id === current.id
+    current && focus?.id === current.id
       ? "now"
-      : next && focus.id === next.id
+      : next && focus?.id === next.id
         ? "next"
-        : "focus";
-  return { focus, mode };
+        : untimed && focus?.id === untimed.id
+          ? "focus"
+          : "catchup";
+
+  return {
+    focus,
+    mode,
+    current,
+    next,
+    missed,
+    missedIds: missed.map((b) => b.id),
+  };
 }
 
 export function workBlocksForShift(dateKey, start = "10:00 AM", end = "7:30 PM", isSample = false) {

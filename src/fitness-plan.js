@@ -11,6 +11,8 @@ import {
   restSecondsForGoal,
   isCompoundLift,
   exerciseMatchesEquipment,
+  normalizeExperienceLevel,
+  exerciseAllowedForLevel,
 } from "./fitness.js";
 
 /** Legacy level floors — duration is the primary driver now. */
@@ -281,7 +283,7 @@ const HIIT_SKILL_RE = /pull-up|chin-up|front lever|muscle-up|handstand|planche|p
 
 function isHiitSuitable(ex, level = "beginner") {
   if (!isMetabolic(ex) || isAxialHeavy(ex)) return false;
-  if (level !== "expert" && HIIT_SKILL_RE.test(String(ex.name || ""))) return false;
+  if (normalizeExperienceLevel(level) !== "advanced" && HIIT_SKILL_RE.test(String(ex.name || ""))) return false;
   return true;
 }
 
@@ -316,7 +318,8 @@ function candidatesForGroup(group, { equipment, blockedSet, log, hit, goalCfg, s
   const rows = exercisesSeed
     .filter((ex) => normalizeMuscleGroup(ex.muscleGroup) === group)
     .filter((ex) => !blockedSet.has(String(ex.name).toLowerCase()))
-    .filter((ex) => exerciseMatchesEquipment(ex, equipment));
+    .filter((ex) => exerciseMatchesEquipment(ex, equipment))
+    .filter((ex) => exerciseAllowedForLevel(ex, level));
   const modeFiltered = rows.filter((ex) => {
     if (splitType === "calisthenics") return isCalisthenicsExercise(ex);
     if (splitType === "hiit") return isHiitSuitable(ex, level);
@@ -381,13 +384,13 @@ function resolveVolume(splitType, level, goalCfg, sessionMinutes = 60) {
     let max;
     if (mins <= 30) {
       min = 4;
-      max = 5;
+      max = 4;
     } else if (mins <= 60) {
-      min = 5;
-      max = 6;
+      min = 4;
+      max = 5;
     } else {
-      min = 6;
-      max = 8;
+      min = 5;
+      max = 5;
     }
     if (goalCfg.durationMaxDelta != null) {
       max = Math.max(min, max + goalCfg.durationMaxDelta);
@@ -402,7 +405,7 @@ function resolveVolume(splitType, level, goalCfg, sessionMinutes = 60) {
   let max = dur.max;
 
   // Level nudge inside the duration band
-  if (level === "expert") {
+  if (normalizeExperienceLevel(level) === "advanced") {
     min = Math.min(max, min + 1);
   }
 
@@ -435,9 +438,10 @@ export function isBodyweightExercise(ex = {}) {
 
 function setSeedForGoal(goal, goalCfg, level) {
   const mid = Math.round(((goalCfg.repsMin || 8) + (goalCfg.repsMax || 12)) / 2);
-  let sets = level === "expert" ? 4 : 3;
-  if (goal === "strength") sets = 4;
-  if (goal === "conditioning") sets = level === "expert" ? 5 : 4;
+  const lvl = normalizeExperienceLevel(level);
+  let sets = lvl === "advanced" ? 4 : lvl === "beginner" ? 2 : 3;
+  if (goal === "strength") sets = lvl === "beginner" ? 3 : 4;
+  if (goal === "conditioning") sets = lvl === "advanced" ? 5 : 4;
   if (goal === "rehab") sets = 3;
   if (goal === "lose_weight" || goal === "tone") sets = 3;
   return { sets, reps: mid, repsMin: goalCfg.repsMin, repsMax: goalCfg.repsMax };
@@ -484,7 +488,8 @@ function seedWeightForExercise(ex, { bwKg, level, preferredUnit, overloadWeight 
   const bwOnly = isBodyweightExercise(ex);
   if (bwOnly || bwKg == null) return 0;
 
-  const levelMul = level === "expert" ? 1.45 : level === "intermediate" ? 1.2 : 1;
+  const lvl = normalizeExperienceLevel(level);
+  const levelMul = lvl === "advanced" ? 1.45 : lvl === "intermediate" ? 1.2 : 1;
   let pct = 0.35;
   if (/squat|leg press|lunge|step/i.test(name)) pct = 0.55;
   else if (/deadlift|rdl|romanian|hip thrust|good morning|hinge/i.test(name)) pct = 0.65;
@@ -516,18 +521,19 @@ function repsBiasForBw(seed, bwKg, goalCfg) {
 }
 
 export function levelVolumeHint(level = "beginner", groupCount = 1, splitType = "ppl", sessionMinutes = 60) {
+  const lvl = normalizeExperienceLevel(level);
   const goalCfg = GOAL_PRESETS.build_muscle;
-  const volume = resolveVolume(splitType, level, goalCfg, sessionMinutes);
+  const volume = resolveVolume(splitType, lvl, goalCfg, sessionMinutes);
   const target = Math.min(volume.max, Math.max(volume.min, Math.max(groupCount, 1) * 2));
   return {
-    level,
+    level: lvl,
     min: volume.min,
     max: volume.max,
     predicted: target,
     sessionMinutes: volume.sessionMinutes,
-    sets: level === "expert" ? 4 : 3,
+    sets: lvl === "advanced" ? 4 : lvl === "beginner" ? 2 : 3,
     reps: 10,
-    label: `${level[0].toUpperCase()}${level.slice(1)} · ${volume.sessionMinutes}m · ${volume.min}-${volume.max} exercises`,
+    label: `${lvl[0].toUpperCase()}${lvl.slice(1)} · ${volume.sessionMinutes}m · ${volume.min}-${volume.max} exercises`,
   };
 }
 
@@ -559,9 +565,7 @@ export function generateWorkoutPlan({
   const groups = [...new Set(selectedGroups.map(normalizeMuscleGroup).filter(Boolean))];
   if (!groups.length) return [];
 
-  const level = ["beginner", "intermediate", "expert"].includes(experienceLevel)
-    ? experienceLevel
-    : "beginner";
+  const level = normalizeExperienceLevel(experienceLevel);
   const goalCfg = applyWhyModifiers(GOAL_PRESETS[goal] || GOAL_PRESETS.build_muscle, trainWhy);
   const volume = resolveVolume(splitType, level, goalCfg, sessionMinutes);
   const max = maxExercises || (splitType === "hiit" ? Math.min(6, volume.max) : volume.max);
@@ -575,6 +579,13 @@ export function generateWorkoutPlan({
   const blockedSet = new Set((blocked || []).map((n) => String(n).trim().toLowerCase()));
   const hit = musclesHitRecently(log, 2);
   const usedNames = new Set();
+  const usedFamilies = new Set();
+  const familyOf = (name) =>
+    String(name || "")
+      .toLowerCase()
+      .replace(/^(knee|incline|decline|wall|assisted|band|elevated|paused|tempo)\s+/, "")
+      .replace(/\s*\(.*\)$/, "")
+      .trim();
   const picks = [];
   const hiitMode = splitType === "hiit";
   const ctx = { equipment, blockedSet, log, hit, goalCfg, splitType, level };
@@ -584,7 +595,7 @@ export function generateWorkoutPlan({
     const compound = isCompound(ex);
     const timed = hiitMode || ex.measurement === "time";
     const duration = timed
-      ? Number(ex.defaultDuration) || (level === "expert" ? 45 : level === "intermediate" ? 40 : 30)
+      ? Number(ex.defaultDuration) || (level === "advanced" ? 45 : level === "intermediate" ? 40 : 30)
       : undefined;
     const reps = timed
       ? 0
@@ -604,7 +615,7 @@ export function generateWorkoutPlan({
       measurement: timed ? "time" : ex.measurement,
       duration,
       role: hiitMode ? "interval" : compound ? "compound" : "accessory",
-      sets: hiitMode ? (level === "expert" ? 5 : 4) : seed.sets,
+      sets: hiitMode ? (level === "advanced" ? 5 : 4) : seed.sets,
       reps,
       weight: timed
         ? 0
@@ -614,7 +625,7 @@ export function generateWorkoutPlan({
             preferredUnit: unit,
             overloadWeight: overload.weight,
           }),
-      restSeconds: hiitMode ? (level === "expert" ? 20 : 25) : restForExercise(ex, goalCfg, goal, bwKg),
+      restSeconds: hiitMode ? (level === "advanced" ? 20 : 25) : restForExercise(ex, goalCfg, goal, bwKg),
     };
   };
 
@@ -635,9 +646,11 @@ export function generateWorkoutPlan({
     const candidates = candidatesForGroup(group, ctx);
     for (const ex of candidates) {
       if (usedNames.has(ex.name.toLowerCase())) continue;
+      if (level === "beginner" && usedFamilies.has(familyOf(ex.name))) continue;
       if (goalCfg.preferIsolation && isCompound(ex) && picks.length >= min) continue;
       picks.push(buildPick(ex));
       usedNames.add(ex.name.toLowerCase());
+      usedFamilies.add(familyOf(ex.name));
       break;
     }
   }
@@ -649,8 +662,10 @@ export function generateWorkoutPlan({
       if (picks.length >= fillTarget) break;
       for (const ex of candidatesForGroup(group, ctx)) {
         if (usedNames.has(ex.name.toLowerCase())) continue;
+        if (level === "beginner" && usedFamilies.has(familyOf(ex.name))) continue;
         picks.push(buildPick(ex));
         usedNames.add(ex.name.toLowerCase());
+        usedFamilies.add(familyOf(ex.name));
         if (picks.length >= fillTarget) break;
       }
     }

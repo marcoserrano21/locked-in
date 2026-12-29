@@ -1,4 +1,5 @@
 import { escapeHtml, icon } from "./dom.js";
+import { surfaceModules } from "../modules.js";
 
 const TABS = [
   { id: "today", label: "Today", icon: "today" },
@@ -13,19 +14,21 @@ export function visibleTabs(state) {
   const isFull = s.appMode === "full";
   const isMarco = state?.preset === "marco";
   const moneyLabel = isMarco ? "Miles" : "Money";
+  const surfaces = surfaceModules(state);
   return TABS.filter((t) => {
     if (t.id === "miles") return isFull;
-    return t.id === "today" || t.id === "freelance" || t.id === "proof" || t.id === "profile";
+    if (t.id === "freelance") return surfaces.fitness || surfaces.hustle;
+    return t.id === "today" || t.id === "proof" || t.id === "profile";
   }).map((t) => {
     if (t.id === "miles") return { ...t, label: moneyLabel };
-    if (t.id === "freelance") return { ...t, label: "Train" };
+    if (t.id === "freelance") return { ...t, label: surfaces.fitness ? "Train" : "Hustle" };
     return t;
   });
 }
 
 export function tabLabelFor(tabId, state) {
   const isMarco = state?.preset === "marco";
-  if (tabId === "freelance") return "Train";
+  if (tabId === "freelance") return surfaceModules(state).fitness ? "Train" : "Hustle";
   if (tabId === "miles") return isMarco ? "Miles" : "Money";
   if (tabId === "proof") return "Proof";
   if (tabId === "profile") return "Profile";
@@ -50,7 +53,6 @@ export function renderNav(activeTab, state) {
           <button type="button" class="nav-item ${isActive ? "is-active" : ""}" data-action="set-tab" data-tab="${t.id}"${isActive ? ' aria-current="page"' : ""}>
             <span class="nav-icon">${icon(t.icon, "h-[18px] w-[18px]")}</span>
             <span class="nav-label">${t.label}</span>
-            ${isActive ? `<span class="nav-check" aria-hidden="true">${icon("check", "h-3.5 w-3.5")}</span>` : ""}
           </button>`;
           })
           .join("")}

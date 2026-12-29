@@ -85,7 +85,7 @@ function clockPartToMinutes(part, fallbackMer = "") {
   return hour * 60 + min;
 }
 
-function parseTimeRangeMinutes(timeStr) {
+export function parseTimeRangeMinutes(timeStr) {
   const raw = String(timeStr || "").trim();
   if (!raw) return { start: null, end: null };
   const parts = raw.split(/\s*[-–—]\s*/);
@@ -124,6 +124,16 @@ function parseTimeRangeMinutes(timeStr) {
 
 export function parseTimeToMinutes(timeStr) {
   return parseTimeRangeMinutes(timeStr).start;
+}
+
+/** Convert an ISO timestamp or YYYY-MM-DD string into a local YYYY-MM-DD dateKey. */
+export function localDateKeyFromTimestamp(ts) {
+  if (!ts) return "";
+  const raw = String(ts).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return "";
+  return dateKey(d);
 }
 
 /** Parse "8:00 - 9:00 AM" into HTML time input values { start: "08:00", end: "09:00" }. */

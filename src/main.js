@@ -88,9 +88,10 @@ import {
 } from "./store.js";
 import { summarizeBackupImport } from "./storage.js";
 import { challengeProgress, startChallenge, challengeDayNumber, isChallengeUnlocked } from "./challenge.js";
-import { blocksFor, uid, DAY_NAMES, dayType } from "./schedule.js";
+import { blocksFor, uid, DAY_NAMES, dayType, defaultBuildDays } from "./schedule.js";
+import { modulesForFocus, surfaceModules } from "./modules.js";
 import { todayKey, yesterdayKey, nowMinutes, formatDisplayDate, snapTimeInputValue, dateKey, addDays, parseDateKey } from "./dates.js";
-import { resolveBlocksForDate, findNextCoreBlock, sortBlocksChronological } from "./work.js";
+import { resolveBlocksForDate, findNextCoreBlock, sortBlocksChronological, isLateRetroactiveCheck } from "./work.js";
 import { formatTimeShort } from "./ui/plan/ScheduleTimeline.js";
 import { escapeHtml } from "./ui/dom.js";
 import { hashForTab, resolveHashRoute, buildHashUrl } from "./router.js";
@@ -110,9 +111,12 @@ import {
   shouldAutoStartRest,
   normalizeFocusExercise,
   resolveFocusFromPlan,
+  normalizeExperienceLevel,
 } from "./fitness.js";
 import { generateWorkoutPlan } from "./fitness-plan.js";
 import { mergePlaybookFor } from "./hustle-playbook.js";
+import { getHustlePack, hustleModeConfig, normalizeHustleMode } from "./hustle-packs.js";
+import { backupFilename, formatBackupDate } from "./backup.js";
 import { completionForDate } from "./streaks.js";
 import { applyTheme, applyTextSize, cycleTheme, getStoredTheme } from "./theme.js";
 import { enableBlockReminders, scheduleNextBlockReminder } from "./reminders.js";
@@ -157,7 +161,7 @@ import { renderToast, renderStorageAlertBanner, renderConfirmModal } from "./ui/
 
 import { renderHustleEditorModal, makeFlowItem, makeRampWeek } from "./ui/HustleEditor.js";
 import { computeStreak } from "./streaks.js";
-import { listBetaGuestLinks } from "./beta.js";
+import { listBetaGuestLinks, getActiveGuestId, storeKeyForGuest } from "./beta.js";
 
 const app = document.getElementById("app");
 let pendingPlanAction = null;
@@ -338,10 +342,12 @@ function renderBootError(message) {
       <button type="button" class="btn btn-primary mt-5 w-full" id="boot-reset">Clear saved data & reload</button>
     </section>`;
   document.getElementById("boot-reset")?.addEventListener("click", () => {
-    localStorage.removeItem("marco-tracker-v4");
-    localStorage.removeItem("marco-tracker-v3");
-    localStorage.removeItem("marco-tracker-v2");
-    localStorage.removeItem("marco-tracker-v1");
+    localStorage.removeItem(storeKeyForGuest());
+    if (!getActiveGuestId()) {
+      localStorage.removeItem("marco-tracker-v3");
+      localStorage.removeItem("marco-tracker-v2");
+      localStorage.removeItem("marco-tracker-v1");
+    }
     location.reload();
   });
 }
@@ -375,15 +381,13 @@ function renderDesktopAside(curState, curUi) {
       ? `Done ${prog.lengthDays}/${prog.lengthDays}`
       : `Day ${prog.dayNumber}/${prog.lengthDays}`;
 
-  const lastBackup = curState.settings?.lastBackupAt
-    ? formatDisplayDate(curState.settings.lastBackupAt.slice(0, 10))
-    : "never";
+  const lastBackup = formatBackupDate(curState.settings?.lastBackupAt);
 
   let contextCard = "";
   if (curUi.tab === "today") {
     const buildDays = Array.isArray(curState.settings?.buildDays)
       ? curState.settings.buildDays
-      : [0, 1, 2];
+      : defaultBuildDays();
     const buildLabels = DAY_NAMES.filter((_, idx) => buildDays.includes(idx));
     const maintLabels = DAY_NAMES.filter((_, idx) => !buildDays.includes(idx));
     const tomorrow = dateKey(addDays(parseDateKey(realToday), 1));
@@ -401,11 +405,18 @@ function renderDesktopAside(curState, curUi) {
   } else {
     const blocks = resolveBlocksForDate(curState, realToday);
     const doneLookup = curState.completions?.[realToday] || {};
-    const { focus } = findNextCoreBlock(blocks, doneLookup, nowMinutes());
+    const { focus, mode, missed = [] } = findNextCoreBlock(blocks, doneLookup, nowMinutes());
+    const missedSuffix = missed.length ? ` · ${missed.length} missed` : "";
     const pulseLine = completion.complete
       ? "Day sealed. All core blocks done."
       : focus
-        ? `Next: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}`
+        ? mode === "now"
+          ? `Now: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${missedSuffix}`
+          : mode === "catchup"
+            ? `Catch-up (missed): ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}`
+            : mode === "next"
+              ? `Next: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${missedSuffix}`
+              : `Open: ${focus.label}${missedSuffix}`
         : blocks.length
           ? `${completion.doneCore}/${completion.coreCount} core done`
           : "No blocks scheduled today.";
@@ -627,7 +638,7 @@ function render() {
   else if (ui.modal === "edit-confirm") modal = renderEditConfirmModal();
   else if (ui.modal === "block-editor") modal = renderBlockEditorModal(ui);
   else if (ui.modal === "uber-editor") modal = renderUberEditorModal(ui, state);
-  else if (ui.modal === "outreach-editor") modal = renderOutreachEditorModal(ui);
+  else if (ui.modal === "outreach-editor") modal = renderOutreachEditorModal(ui, state);
   else if (ui.modal === "profile-editor") modal = renderProfileEditorModal(ui, listProfiles());
   else if (ui.modal === "delete-profile") modal = renderDeleteProfileModal(ui);
   else if (ui.modal === "reset-confirm") modal = renderResetConfirmModal(state);
@@ -816,7 +827,7 @@ function downloadExport() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `locked-in-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = backupFilename();
   a.click();
   URL.revokeObjectURL(url);
   markBackupExported();
@@ -1366,6 +1377,31 @@ app.addEventListener("click", (event) => {
   if (action === "hustle-view") {
     setUi({ hustleView: t.dataset.view });
     window.scrollTo?.(0, 0);
+    return;
+  }
+
+  if (action === "set-hustle-mode") {
+    const mode = normalizeHustleMode(t.dataset.mode);
+    updateSettings({ hustleMode: mode });
+    showToast(mode === "creator" ? "Creator pipeline mode" : "Client outreach mode");
+    return;
+  }
+
+  if (action === "load-hustle-starter") {
+    const pack = getHustlePack(t.dataset.pack);
+    updateHustlePlaybook({
+      niche: pack.niche,
+      positioning: pack.positioning,
+      moneyBlock: pack.moneyBlock,
+      weeklyFlow: (pack.weeklyFlow || []).map((f) => ({ ...f })),
+      ramp: (pack.ramp || []).map((w) => ({
+        ...w,
+        id: w.id || uid("ramp"),
+        items: [...(w.items || [])],
+      })),
+      scripts: { ...(pack.scripts || {}) },
+    });
+    showToast(`Loaded ${pack.label} starter`);
     return;
   }
 
@@ -2169,7 +2205,7 @@ app.addEventListener("click", (event) => {
     if (nextStep === "3") {
       const curDays = Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length
         ? ui.setupBuildDays
-        : [0, 1, 2];
+        : defaultBuildDays();
       setUi({ setupBuildDays: curDays, welcomeStep: 3 });
       return;
     }
@@ -2183,10 +2219,11 @@ app.addEventListener("click", (event) => {
         displayName: ui.welcomeName || "",
         focus,
         appMode: ui.welcomeAppMode || "simple",
-        buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : [0, 1, 2],
+        buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : defaultBuildDays(),
         blockPreset: ui.setupBlockPreset || "morning",
         challengeLength: ui.welcomeChallengeLength || 30,
         equipmentAvailable: eq,
+        experienceLevel: normalizeExperienceLevel(ui.welcomeFitnessLevel || "beginner"),
       });
       syncHashForCurrentTab({ replace: true });
       const first = String(ui.welcomeName || "").trim().split(/\s+/)[0] || "";
@@ -2207,7 +2244,7 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "welcome-fitness-level") {
-    setUi({ welcomeFitnessLevel: t.dataset.level || null });
+    setUi({ welcomeFitnessLevel: normalizeExperienceLevel(t.dataset.level) });
     return;
   }
 
@@ -2261,7 +2298,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "welcome-toggle-build-day") {
     const day = Number(t.dataset.day);
-    const current = Array.isArray(ui.setupBuildDays) ? ui.setupBuildDays : [0, 1, 2];
+    const current = Array.isArray(ui.setupBuildDays) ? ui.setupBuildDays : defaultBuildDays();
     const next = current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort();
     setUi({ setupBuildDays: next });
     return;
@@ -2289,7 +2326,7 @@ app.addEventListener("click", (event) => {
   if (action === "welcome-finish") {
     const focus = ui.welcomeFocus || state.settings?.welcomeFocus || "both";
     const eq = Array.isArray(ui.welcomeEquipment) ? ui.welcomeEquipment : defaultFitnessSettings().equipmentAvailable;
-    if (!eq.length) {
+    if (focus !== "schedule" && !eq.length) {
       showToast("Pick at least one equipment option");
       return;
     }
@@ -2297,17 +2334,18 @@ app.addEventListener("click", (event) => {
       displayName: ui.welcomeName || "",
       focus,
       appMode: ui.welcomeAppMode || state.settings?.appMode || "simple",
-      buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : [0, 1, 2],
+      buildDays: Array.isArray(ui.setupBuildDays) && ui.setupBuildDays.length ? ui.setupBuildDays : defaultBuildDays(),
       blockPreset: ui.setupBlockPreset || "morning",
       challengeLength: ui.welcomeChallengeLength || state.settings?.challengeLength || 30,
       equipmentAvailable: eq,
+      experienceLevel: normalizeExperienceLevel(ui.welcomeFitnessLevel || "beginner"),
     });
     if (focus === "fitness" || focus === "both") {
       const defaults = defaultFitnessSettings();
       patchFitnessSettings({
         goal: ui.welcomeFitnessGoal || defaults.goal || "build_muscle",
         splitType: ui.welcomeFitnessStyle || defaults.splitType,
-        experienceLevel: ui.welcomeFitnessLevel || defaults.experienceLevel,
+        experienceLevel: normalizeExperienceLevel(ui.welcomeFitnessLevel || defaults.experienceLevel),
         equipmentAvailable: [...eq],
         trainWhy: Array.isArray(ui.welcomeTrainWhy) && ui.welcomeTrainWhy.length ? ui.welcomeTrainWhy.slice(0, 3) : ["structure"],
         prefsCaptured: true,
@@ -2568,7 +2606,7 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "set-fitness-level") {
-    const level = t.dataset.level || "beginner";
+    const level = normalizeExperienceLevel(t.dataset.level);
     patchFitnessSettings({ experienceLevel: level });
     showToast(`Level saved · ${level}`);
     return;
@@ -2636,6 +2674,14 @@ app.addEventListener("click", (event) => {
 
   if (action === "toggle-catchup") {
     updateSettings({ yesterdayCatchUp: Boolean(t.checked) });
+    return;
+  }
+
+  if (action === "toggle-surface") {
+    const surface = t.dataset.surface === "hustle" ? "hustle" : "fitness";
+    updateSettings({
+      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), [surface]: Boolean(t.checked) },
+    });
     return;
   }
 
@@ -2841,11 +2887,15 @@ app.addEventListener("click", (event) => {
     const id = t.dataset.id;
     if (!id || !date) return;
     const realToday = todayKey();
+    const trackStart = state.challenge?.startDate;
+    const isPreStart = Boolean(trackStart && date < trackStart);
     const isEditable =
-      date === realToday || (date === yesterdayKey() && state.settings.yesterdayCatchUp !== false);
+      !isPreStart &&
+      (date === realToday || (date === yesterdayKey() && state.settings.yesterdayCatchUp !== false));
     if (!isEditable) {
-      const msg =
-        date > realToday
+      const msg = isPreStart
+        ? `Before your track — starts ${formatDisplayDate(trackStart)}`
+        : date > realToday
           ? `Preview only — unlocks on ${formatDisplayDate(date)}`
           : "Past day — view only";
       showToast(msg);
@@ -2854,27 +2904,64 @@ app.addEventListener("click", (event) => {
     const blocks = resolveBlocksForDate(state, date);
     const block = blocks.find((b) => b.id === id);
     const wasDone = Boolean(state.completions?.[date]?.[id]);
-    preferTodayPatch = true;
-    toggleBlock(date, id);
-    if (!wasDone) hapticCheck();
-    if (!wasDone && !state.settings?.modulesUnlocked?.proof) {
-      if (block && !block.soft) unlockModule("proof");
-    }
-    const compAfter = completionForDate(state, date);
-    if (compAfter.complete && date === realToday) {
-      maybeCelebrate(date);
-    } else if (wasDone) {
-      showToast(`Unchecked ${block?.label || "block"}`);
-    } else {
-      const { focus: nextFocus } = findNextCoreBlock(
+    const commitBlockToggle = () => {
+      preferTodayPatch = true;
+      toggleBlock(date, id);
+      if (!wasDone) hapticCheck();
+      if (!wasDone && !state.settings?.modulesUnlocked?.proof) {
+        if (block && !block.soft) unlockModule("proof");
+      }
+      const compAfter = completionForDate(state, date);
+      if (compAfter.complete && date === realToday) {
+        maybeCelebrate(date);
+      } else if (wasDone) {
+        showToast(`Unchecked ${block?.label || "block"}`);
+      } else {
+        const { focus: nextFocus, mode: nextMode, missed: nextMissed = [] } = findNextCoreBlock(
+          blocks,
+          state.completions?.[date] || {},
+          date === realToday ? nowMinutes() : null
+        );
+        const missedTag = nextMissed.length ? ` · ${nextMissed.length} missed` : "";
+        if (!nextFocus) showToast(`Checked ${block?.label || "block"}`);
+        else if (nextMode === "catchup") {
+          showToast(`Checked · ${nextMissed.length} missed still open`);
+        } else if (nextMode === "now") {
+          showToast(`Checked · Now: ${nextFocus.label}${missedTag}`);
+        } else if (nextMode === "next") {
+          showToast(`Checked · Next: ${nextFocus.label}${missedTag}`);
+        } else {
+          showToast(`Checked · Open: ${nextFocus.label}${missedTag}`);
+        }
+      }
+    };
+
+    if (!wasDone) {
+      const lateCheck = isLateRetroactiveCheck(block, {
+        date,
+        today: realToday,
+        nowMins: nowMinutes(),
         blocks,
-        state.completions?.[date] || {},
-        nowMinutes()
-      );
-      showToast(
-        nextFocus ? `Checked · Next: ${nextFocus.label}` : `Checked ${block?.label || "block"}`
-      );
+      });
+      if (lateCheck.late) {
+        const hrs = Math.max(1, Math.round(lateCheck.minutesLate / 60));
+        const lateText = hrs === 1 ? "1 hour" : `${hrs} hours`;
+        const timePart = block?.time ? ` (${formatTimeShort(block.time)})` : "";
+        openConfirm({
+          title: "Confirm late check?",
+          message: date < realToday ? `${block?.label || "This block"}${timePart} was yesterday. Only check it if you actually finished it. Honest streaks only.` : `${block?.label || "This block"}${timePart} ended about ${lateText} ago. Only check it if you actually finished it. Honest streaks only.`,
+          confirmLabel: "Yes, I finished it",
+          cancelLabel: "Leave missed",
+          onConfirm: () => {
+            clearModalState();
+            commitBlockToggle();
+          },
+        });
+        return;
+      }
     }
+
+    commitBlockToggle();
     return;
   }
 
@@ -2893,7 +2980,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "setup-toggle-build-day") {
     const day = Number(t.dataset.day);
-    const current = Array.isArray(ui.setupBuildDays) ? [...ui.setupBuildDays] : [0, 1, 2];
+    const current = Array.isArray(ui.setupBuildDays) ? [...ui.setupBuildDays] : defaultBuildDays();
     const next = current.includes(day) ? current.filter((d) => d !== day) : [...current, day].sort();
     setUi({ setupBuildDays: next });
     return;
@@ -2985,14 +3072,15 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "add-outreach") {
+    const hCfg = hustleModeConfig(state.settings?.hustleMode);
     setUi({
       modal: "outreach-editor",
       editingOutreach: {
         id: "",
         date: todayKey(),
         who: "",
-        channel: "dm",
-        status: "sent",
+        channel: hCfg.defaultChannel,
+        status: hCfg.defaultStatus,
         note: "",
       },
       hustleTab: "log",
@@ -3170,6 +3258,13 @@ app.addEventListener("change", async (event) => {
   }
   if (input?.dataset?.action === "toggle-catchup") {
     updateSettings({ yesterdayCatchUp: Boolean(input.checked) });
+    return;
+  }
+  if (input?.dataset?.action === "toggle-surface") {
+    const surface = input.dataset.surface === "hustle" ? "hustle" : "fitness";
+    updateSettings({
+      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), [surface]: Boolean(input.checked) },
+    });
     return;
   }
   if (input?.dataset?.action === "toggle-premium-beta") {
@@ -3686,11 +3781,12 @@ app.addEventListener("submit", (event) => {
   }
 
   if (form.dataset.action === "save-outreach") {
+    const hCfg = hustleModeConfig(state.settings?.hustleMode);
     const payload = {
       who: form.who.value.trim(),
       date: form.date.value || todayKey(),
-      channel: form.channel.value.trim() || "dm",
-      status: form.status.value || "sent",
+      channel: form.channel.value.trim() || hCfg.defaultChannel,
+      status: form.status.value || hCfg.defaultStatus,
       note: form.note.value.trim(),
     };
     if (!payload.who) return;
@@ -3843,11 +3939,7 @@ app.addEventListener("submit", (event) => {
       showToast("Pick a starting lane");
       return;
     }
-    const modulesFromFocus = {
-      fitness: focus === "fitness" || focus === "both",
-      money: false,
-      hustle: focus !== "fitness",
-    };
+    const modulesFromFocus = { ...modulesForFocus(focus), money: false };
     setUi({
       welcomeStep: 3,
       welcomeName: name,
@@ -4131,8 +4223,14 @@ app.addEventListener("keydown", (event) => {
     const rect = row.getBoundingClientRect();
     const pad = 8;
     const width = Math.min(288, window.innerWidth - pad * 2);
-    let left = Math.min(Math.max(pad, rect.left), window.innerWidth - width - pad);
-    let top = rect.bottom + 6;
+    // Beside the row, never over it or the next row.
+    let left = rect.right + 8;
+    if (left + width > window.innerWidth - pad) left = rect.left - width - 8;
+    let top = Math.max(pad, rect.top);
+    if (left < pad) {
+      left = Math.min(Math.max(pad, rect.left), window.innerWidth - width - pad);
+      top = rect.bottom + 6;
+    }
     el.style.width = `${width}px`;
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
@@ -4162,6 +4260,8 @@ app.addEventListener("keydown", (event) => {
 
   function openFor(row) {
     if (!row || row.disabled || row.getAttribute("aria-disabled") === "true") return;
+    // Narrow screens: the row already shows label/time; a card would cover rows.
+    if (window.innerWidth < 900) return;
     clearTimeout(closeTimer);
     closeTimer = null;
     if (activeRow && activeRow !== row) {

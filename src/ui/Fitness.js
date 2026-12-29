@@ -15,8 +15,8 @@ import {
   muscleLabel,
   previousPerformance,
   progressiveOverloadHint,
-  restPresetsForGoal,
-  restSecondsForGoal,
+  restPresetsForSettings,
+  sessionRestSummary,
   effectiveRestSeconds,
   sessionVolume,
   sessionsThisWeek,
@@ -55,9 +55,7 @@ function isFavorite(settings, name) {
 }
 
 function restPresetLabel(sec) {
-  if (sec < 60) return `${sec}s`;
-  const mins = sec / 60;
-  return Number.isInteger(mins) ? `${mins}m` : `${mins.toFixed(1).replace(/\.0$/, "")}m`;
+  return `${sec}s`;
 }
 
 function sortFitnessSessions(sessions, sort = "recent") {
@@ -120,7 +118,7 @@ function renderRestTimerBar(ui, settings = {}) {
   const left = Math.max(0, Math.ceil((timer.endsAt - Date.now()) / 1000));
   const mm = String(Math.floor(left / 60)).padStart(1, "0");
   const ss = String(left % 60).padStart(2, "0");
-  const presets = [...new Set(restPresetsForGoal(settings?.goal || "build_muscle"))];
+  const presets = restPresetsForSettings(settings);
   return `
     <div class="rest-timer-bar" role="status" aria-live="polite">
       <div>
@@ -131,7 +129,7 @@ function renderRestTimerBar(ui, settings = {}) {
         ${presets
           .map(
             (sec) =>
-              `<button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="start-rest-timer" data-seconds="${sec}">${sec}</button>`
+              `<button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="start-rest-timer" data-seconds="${sec}">${sec}s</button>`
           )
           .join("")}
         <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="clear-rest-timer">Skip</button>
@@ -397,7 +395,8 @@ function renderTodayPanel(state, ui) {
   const focusText = focusGroups.length ? focusGroups.join("/") : "Custom";
   const sessionMenuOpen = ui.fitnessSessionMenuOpen;
   const focusLift = normalizeFocusExercise(settings.focusExercise);
-  const defaultRestSec = Number(settings.restSeconds) || restSecondsForGoal(settings.goal || "build_muscle");
+  const restSummary = sessionRestSummary(session, settings);
+  const defaultRestSec = restSummary.defaultSeconds;
 
   return `
     <div class="fitness-today-stack">
@@ -406,7 +405,7 @@ function renderTodayPanel(state, ui) {
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
           <h2 class="text-xs font-normal" style="color:var(--mute)">${formatDisplayDate(date)} · ${exercises.length} exercise${exercises.length === 1 ? "" : "s"} · ${escapeHtml(focusText)} focus</h2>
-          <p class="mt-1 text-xs" style="color:var(--text-soft)">Week ${weekCount} · Streak ${streak} · Vol ${formatVolume(vol)}</p>
+          <p class="mt-1 text-xs" style="color:var(--text-soft)">${weekCount} this week · Streak ${streak} · Vol ${formatVolume(vol)}</p>
         </div>
         <div class="relative shrink-0">
           <button type="button" class="icon-btn" data-action="toggle-fitness-session-menu" aria-expanded="${Boolean(sessionMenuOpen)}" aria-label="Session options">${icon("more", "h-4 w-4")}</button>
@@ -429,11 +428,11 @@ function renderTodayPanel(state, ui) {
           ? `<p class="text-xs font-semibold" style="color:var(--build)">Focus · Week ${focusLift.weekIndex} · ${escapeHtml(focusLift.name)}</p>`
           : ""
       }
-      <p class="text-xs" style="color:var(--mute)">Start the clock when you begin. Log every set. Rest between moves (${defaultRestSec}s default). Complete when done.</p>
+      <p class="text-xs" style="color:var(--mute)">Start the clock when you begin. Log every set. Rest between moves (${escapeHtml(restSummary.copyLabel)}). Complete when done.</p>
       ${
         ui.fitnessRestPresetsOpen
           ? `<div class="flex gap-1">
-        ${restPresetsForGoal(settings.goal || "build_muscle")
+        ${restSummary.presets
           .map(
             (sec) =>
               `<button type="button" class="btn flex-1 !min-h-11 !text-xs" data-action="start-rest-timer" data-seconds="${sec}">Rest ${restPresetLabel(sec)}</button>`

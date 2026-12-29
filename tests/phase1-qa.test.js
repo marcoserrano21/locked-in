@@ -289,14 +289,14 @@ test("WorkoutBuilderModal shows singular/plural muscle group save label, expecte
   const oneHtml = renderWorkoutBuilderModal({ selectedMuscleGroups: ["chest"] }, bwState);
   assert.match(oneHtml, /Save · 1 muscle group/);
   assert.doesNotMatch(oneHtml, /Save · 1 muscle groups/);
-  assert.match(oneHtml, /Builds 5-6 exercises across your selected group\./);
+  assert.match(oneHtml, /Builds 4-5 exercises across your selected group\./);
 
   const fourHtml = renderWorkoutBuilderModal(
     { selectedMuscleGroups: ["chest", "shoulders", "triceps", "abs"] },
     bwState
   );
   assert.match(fourHtml, /Save · 4 muscle groups/);
-  assert.match(fourHtml, /Builds 5-6 exercises across your selected groups\./);
+  assert.match(fourHtml, /Builds 4-5 exercises across your selected groups\./);
   assert.doesNotMatch(fourHtml, /already locked in/i);
 });
 
