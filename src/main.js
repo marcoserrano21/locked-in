@@ -1,4 +1,17 @@
 import "./style.css";
+import "./directions/directions.css";
+import {
+  activeDirection,
+  initDirection,
+  clearDirectionSurfaceOverride,
+  shouldAllowAnalyticsForLocation,
+} from "./direction.js";
+import {
+  renderDirectionEntryShell,
+  renderDirectionBody,
+  renderDirectionCelebrate,
+  renderDirectionShell,
+} from "./directions/shell.js";
 import { inject } from "@vercel/analytics";
 import { UNDO_TOAST_MS, createToastController } from "./undo-timer.js";
 import {
@@ -189,6 +202,32 @@ let lastTab = null;
 let splashDismissed = false;
 let modalOpener = null;
 let lastInteractionTrigger = null;
+let unknownRouteHash = null;
+
+function announceDirectionLive(text) {
+  if (!activeDirection || typeof document === "undefined") return;
+  let region = document.getElementById("direction-live");
+  if (!region) {
+    region = document.createElement("p");
+    region.id = "direction-live";
+    region.className = "sr-only";
+    region.setAttribute("aria-live", "polite");
+    region.setAttribute("aria-atomic", "true");
+    document.body.appendChild(region);
+  }
+  region.textContent = String(text || "");
+}
+
+function settleEntrySkeleton() {
+  if (!activeDirection) return;
+  requestAnimationFrame(() => {
+    const skels = app?.querySelectorAll?.("[data-dir-skeleton]") || [];
+    for (const el of skels) {
+      el.setAttribute("aria-busy", "false");
+      el.classList.add("is-ready");
+    }
+  });
+}
 
 function shouldInjectAnalytics(loc = typeof window !== "undefined" ? window.location : null) {
   if (!loc) return false;
@@ -207,6 +246,7 @@ function shouldInjectAnalytics(loc = typeof window !== "undefined" ? window.loca
   ) {
     return false;
   }
+  if (!shouldAllowAnalyticsForLocation(loc)) return false;
   return true;
 }
 
@@ -475,6 +515,10 @@ function applyHashRoute(rawHash, { replaceInvalid = false } = {}) {
   }
   if (needsWelcome) return;
   const route = resolveHashRoute(rawHash, state);
+  if (activeDirection) {
+    const trimmed = String(rawHash || "").replace(/^#/, "").trim();
+    unknownRouteHash = !route.valid && trimmed ? rawHash : null;
+  }
   const patch = { tab: route.tab };
   if (route.todayMode) patch.todayMode = route.todayMode;
   if (route.hustleView) patch.hustleView = route.hustleView;
@@ -527,7 +571,16 @@ function render() {
     if (!lastTrappedModal && activeModal) {
       modalOpener = captureModalOpener();
     }
-    app.innerHTML = `
+    app.innerHTML = activeDirection
+      ? renderDirectionEntryShell(activeDirection, {
+          ui,
+          state,
+          storageAlertHtml,
+          entryModal,
+          toast,
+          locationLike: window.location,
+        })
+      : `
       <div class="app-entry-frame">
         ${storageAlertHtml}
         ${renderStrangerEntry(ui, state)}
@@ -535,6 +588,7 @@ function render() {
       ${entryModal}
       <div class="toast-lane" data-region="toast-lane">${toast}</div>
     `;
+    settleEntrySkeleton();
     restoreFocus(focusSnap);
     if (modalJustClosed) {
       restoreModalOpenerFocus(modalOpener);
@@ -558,6 +612,7 @@ function render() {
     !state.settings?.onboardingCompleted;
 
   if (
+    !activeDirection &&
     preferTodayPatch &&
     !needsCommit &&
     !ui.celebrate &&
@@ -625,11 +680,19 @@ function render() {
   document.title = `${tabLabelFor(ui.tab, state)} · Locked-In`;
 
   let body = "";
-  if (ui.tab === "proof") body = renderProof(state, ui);
+  if (ui.tab === "proof") body = activeDirection ? "" : renderProof(state, ui);
   else if (ui.tab === "miles") body = renderMiles(state, ui);
   else if (ui.tab === "freelance") body = renderFreelance(state, ui);
   else if (ui.tab === "profile") body = renderProfile(state, ui, listProfiles());
-  else body = renderToday(state, ui, { canInstall: canInstallPwa });
+  else body = activeDirection ? "" : renderToday(state, ui, { canInstall: canInstallPwa });
+
+  if (activeDirection) {
+    body = renderDirectionBody(activeDirection, ui.tab, state, ui, {
+      canInstall: canInstallPwa,
+      unknownRouteHash,
+      fallbackBody: body,
+    });
+  }
 
   let modal = "";
   if (needsCommit) modal = renderCommitModal(state);
@@ -658,7 +721,9 @@ function render() {
   const celebrate = ui.celebrate
     ? ui.celebrate.type === "fitness"
       ? renderFitnessCelebrate(ui.celebrate, ui)
-      : renderCelebrate(ui.celebrate, state)
+      : activeDirection
+        ? renderDirectionCelebrate(activeDirection, ui.celebrate, state)
+        : renderCelebrate(ui.celebrate, state)
     : "";
 
   const scrollModals = new Set(["workout-setup", "fitness-prefs", "workout-builder", "add-exercise", "privacy"]);
@@ -676,7 +741,21 @@ function render() {
     modalOpener = captureModalOpener();
   }
 
-  app.innerHTML = `
+  app.innerHTML = activeDirection
+    ? renderDirectionShell(activeDirection, {
+        state,
+        ui,
+        body,
+        modal,
+        celebrate,
+        toast,
+        storageAlertHtml,
+        needsCommit,
+        tabChanged,
+        renderDesktopAside,
+        locationLike: window.location,
+      })
+    : `
     <div class="app-shell">
       ${needsCommit ? "" : renderNav(ui.tab, state)}
       <main class="app-main">
@@ -691,6 +770,11 @@ function render() {
     ${celebrate}
     <div class="toast-lane" data-region="toast-lane">${toast}</div>
   `;
+
+  if (activeDirection && ui.tab === "today") {
+    const liveEl = app.querySelector("[data-direction-live]");
+    if (liveEl) announceDirectionLive(liveEl.textContent);
+  }
 
   if (savedModalScroll != null && scrollModals.has(ui.modal)) {
     const nextScroller = app.querySelector(".modal-scroll-inner");
@@ -1346,6 +1430,7 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "set-tab") {
+    unknownRouteHash = null;
     if (t.dataset.tab === "today") {
       resetToTodayUi();
       setUi({ tab: "today" });
@@ -2650,6 +2735,7 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "cycle-theme") {
+    clearDirectionSurfaceOverride();
     const next = cycleTheme(currentTheme());
     setThemeSetting(next);
     applyTheme(next);
@@ -2659,6 +2745,7 @@ app.addEventListener("click", (event) => {
   if (action === "set-theme") {
     const next = t.dataset.theme;
     if (!next) return;
+    clearDirectionSurfaceOverride();
     setThemeSetting(next);
     applyTheme(next);
     return;
@@ -4032,6 +4119,7 @@ app.addEventListener("submit", (event) => {
   }
 });
 
+initDirection();
 applyTheme(getStoredTheme(), { force: true });
 if (shouldInjectAnalytics()) {
   inject();
