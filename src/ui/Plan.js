@@ -71,10 +71,10 @@ export function renderPlan(state, ui, opts = {}) {
             return `${formatDisplayDate(k)}: ${ov.type === "work" ? "Work" : "Off"}`;
           })
           .join(" · ")
-      : "No overrides this week";
+      : "No shift changes this week";
 
   const body = `
-      <div class="segment" role="tablist" aria-label="Plan mode">
+      <div class="segment" role="tablist" aria-label="Edit mode">
         <button type="button" class="segment-btn ${mode === "date" ? "is-active accent" : ""}" id="plan-tab-date" data-action="plan-mode" data-mode="date" role="tab" aria-selected="${mode === "date"}" tabindex="${mode === "date" ? "0" : "-1"}">One day</button>
         <button type="button" class="segment-btn ${mode === "shifts" ? "is-active accent" : ""}" id="plan-tab-shifts" data-action="plan-mode" data-mode="shifts" role="tab" aria-selected="${mode === "shifts"}" tabindex="${mode === "shifts" ? "0" : "-1"}">Shifts</button>
         <button type="button" class="segment-btn ${mode === "template" ? "is-active accent" : ""}" id="plan-tab-template" data-action="plan-mode" data-mode="template" role="tab" aria-selected="${mode === "template"}" tabindex="${mode === "template" ? "0" : "-1"}">Week templates</button>
@@ -101,12 +101,12 @@ export function renderPlan(state, ui, opts = {}) {
       ${
         mode === "date"
           ? `<section class="panel">
-              <p class="eyebrow mb-2">Pick a date</p>
               ${renderDateField({
                 id: "override-date",
                 name: "overrideDate",
                 value: selectedDate,
                 action: "set-override-date",
+                label: "Date",
               })}
               <div class="mt-3 day-pill-grid" role="group" aria-label="This week">${week
                 .map((key) => {
@@ -117,9 +117,8 @@ export function renderPlan(state, ui, opts = {}) {
                 .join("")}</div>
             </section>
             <section class="panel">
-              <p class="mb-1 text-sm font-semibold">${formatDisplayDate(selectedDate)}</p>
-              <p class="help-text mb-2">Sorted chronologically by time.</p>
-              ${renderBlockTimeline(blocks, { mode: "date", day, date: selectedDate, openBlockMenuIndex: ui.openBlockMenuIndex })}
+              <p class="mb-2 text-sm font-semibold">${formatDisplayDate(selectedDate)}</p>
+              ${renderBlockTimeline(blocks, { mode: "date", day, date: selectedDate, openBlockMenuIndex: ui.openBlockMenuIndex, onEmpty: "No blocks. Add one below." })}
               <button type="button" class="btn btn-primary mt-4 w-full gap-2" data-action="add-block" data-mode="date" data-day="${day}" data-date="${selectedDate}">
                 ${icon("plus", "h-5 w-5")} Add block
               </button>
@@ -131,14 +130,13 @@ export function renderPlan(state, ui, opts = {}) {
         mode === "template"
           ? `<section class="panel">
               <div class="mb-3 day-pill-grid" role="group" aria-label="Weekday templates">${pillsHtml}</div>
-              <p class="mb-1 text-sm font-semibold">${DAY_NAMES[day]} · ${dayType(day) === "foundation" ? "build template" : "work template"}</p>
-              <p class="help-text mb-2">Sorted chronologically by time.</p>
+              <p class="mb-2 text-sm font-semibold">${DAY_NAMES[day]} · ${dayType(day) === "foundation" ? "Build template" : "Rest template"}</p>
               ${renderBlockTimeline(blocks, { mode: "template", day, date: selectedDate, openBlockMenuIndex: ui.openBlockMenuIndex, onEmpty: "No blocks. Add one below." })}
               <button type="button" class="btn btn-primary mt-4 w-full gap-2" data-action="add-block" data-mode="template" data-day="${day}" data-date="${selectedDate}">
                 ${icon("plus", "h-5 w-5")} Add block
               </button>
-              <button type="button" class="btn mt-2 w-full" data-action="update-today-from-template">Update Today</button>
-              <p class="mt-2 text-xs" style="color:var(--mute)">Copies today's weekday template onto today's date, then opens Track.</p>
+              <button type="button" class="btn mt-2 w-full" data-action="update-today-from-template">Replace today with this template</button>
+              <p class="mt-2 text-xs" style="color:var(--mute)">Today's blocks are replaced. Checks on matching blocks stay.</p>
             </section>`
           : ""
       }
@@ -187,7 +185,7 @@ export function renderBlockEditorModal(ui) {
               <label class="block help-text" for="block-label">Title <span class="field-req" aria-hidden="true">*</span></label>
               <span class="field-counter" data-counter-for="block-label">${String(draft.label || "").length}/80</span>
             </div>
-            <input class="input" id="block-label" name="label" required maxlength="80" placeholder="e.g. Deep work" value="${escapeHtml(draft.label || "")}" />
+            <input class="input" id="block-label" name="label" required aria-required="true" maxlength="80" placeholder="e.g. Deep work" value="${escapeHtml(draft.label || "")}" />
           </div>
           <div>
             <label class="mb-1 block help-text" for="block-hour">Time</label>
@@ -199,7 +197,7 @@ export function renderBlockEditorModal(ui) {
               <label class="block help-text" for="block-details">Details (optional)</label>
               <span class="field-counter" data-counter-for="block-details">${String(draft.details || "").length}/240</span>
             </div>
-            <textarea class="input min-h-[88px] py-3" id="block-details" name="details" maxlength="240" placeholder="Optional notes">${escapeHtml(draft.details || "")}</textarea>
+            <textarea class="input min-h-[88px] py-3" id="block-details" name="details" maxlength="240" placeholder="Anything to remember">${escapeHtml(draft.details || "")}</textarea>
           </div>
           <div>
             <label class="mb-1 block help-text" for="block-tags">Tags (comma separated)</label>
@@ -207,7 +205,7 @@ export function renderBlockEditorModal(ui) {
           </div>
           <label class="flex min-h-tap cursor-pointer items-center gap-2 text-sm">
             <input type="checkbox" name="soft" ${draft.soft ? "checked" : ""} />
-            Soft target (does not count toward streak)
+            Optional (does not seal the day)
           </label>
           <p class="form-missing-hint" data-missing-hint>${draft.label ? "Make a change to save." : "Enter a block title to save."}</p>
           <div class="flex gap-2 pt-2">
@@ -223,13 +221,13 @@ export function renderBlockEditorModal(ui) {
 export function renderEditConfirmModal() {
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" data-stop>
-        <p class="eyebrow" style="color:var(--maintain)">Mid-lock edit</p>
-        <h2 class="display text-3xl mt-1">Log this change?</h2>
-        <p class="mt-2 text-sm" style="color:var(--mute)">Edits during an active challenge are saved for your end-of-challenge review.</p>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Save this edit?" data-stop>
+        <p class="eyebrow" style="color:var(--maintain)">Edit during your track</p>
+        <h2 class="display text-3xl mt-1">Save this edit?</h2>
+        <p class="mt-2 text-sm" style="color:var(--mute)">It is noted for your end-of-track review. Sealed days do not change.</p>
         <div class="mt-4 flex gap-2">
-          <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
-          <button type="button" class="btn btn-primary flex-1" data-action="confirm-plan-edit">Continue</button>
+          <button type="button" class="btn flex-1" data-action="close-modal">Discard edit</button>
+          <button type="button" class="btn btn-primary flex-1" data-action="confirm-plan-edit">Save edit</button>
         </div>
       </div>
     </div>

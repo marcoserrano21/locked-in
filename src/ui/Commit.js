@@ -9,7 +9,7 @@ export function renderCommitModal(state) {
 
   let identity = `${firstLabel}, you're locking in as someone who ships the next block.`;
   if (focus === "fitness") {
-    identity = `${firstLabel}, you're locking in as someone who trains on schedule, not when mood permits.`;
+    identity = `${firstLabel}, you're locking in as someone who trains on schedule.`;
   } else if (focus === "schedule") {
     identity = `${firstLabel}, you're locking in as someone who protects the next block.`;
   } else if (focus === "both") {
@@ -17,24 +17,21 @@ export function renderCommitModal(state) {
   }
 
   const bullets = [
-    "Do the next block. One decision.",
-    "Core seals the day. Soft does not count.",
-    "Protect the lock. Shifts can move. The track does not lie.",
+    "One next block at a time.",
+    "Core seals the day. Optional does not.",
+    "Carried blocks never erase sealed days.",
   ];
 
   return `
     <div class="modal-backdrop modal-enter !items-center">
       <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="Commitment" data-stop>
         <p class="eyebrow" style="color:var(--build)">Locked-In</p>
-        <h1 class="display mt-2 text-5xl leading-none">One track. Your length.</h1>
-        <p class="serif-accent mt-3 text-2xl" style="color:var(--text-soft)">Proof over vibes.</p>
+        <h1 class="display mt-2 text-5xl leading-none">One track. ${lockedLength} days.</h1>
         <p class="mt-3 text-sm" style="color:var(--mute)">${identity}</p>
         <p class="mt-2 text-sm" style="color:var(--mute)">
-          Most habit apps track intent. This one tracks the next block.
-          Soft targets do not inflate your streak. Shifts can change. The lock does not.
-          After commit, add this to your home screen for one-tap daily check-ins.
+          Optional blocks never seal the day. Edit blocks anytime; sealed days stay. Add to home screen for one-tap check-ins.
         </p>
-        <p class="mt-4 help-text">Challenge length: <strong style="color:var(--text)">${lockedLength} Days</strong></p>
+        <p class="mt-4 help-text">Length: <strong style="color:var(--text)">${lockedLength} days</strong> · change anytime in Profile</p>
         <ul class="mt-4 space-y-2 text-sm">
           ${bullets
             .map(
@@ -46,6 +43,7 @@ export function renderCommitModal(state) {
         <button type="button" class="btn btn-primary mt-6 w-full" data-action="start-challenge">
           Lock in for ${lockedLength} days
         </button>
+        <button type="button" class="btn mt-2 w-full" data-action="commit-back">Back</button>
       </div>
     </div>
   `;

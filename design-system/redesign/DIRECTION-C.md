@@ -1,31 +1,28 @@
-# Direction C · Daylight Camp (`?dir=c`)
+# Direction C · Daylight Camp (`?dir=c`) — Repair Round 2
 
-## 1. Direction & Do-Not-Use
+## 1. Direction & Hard Rules
 
-Daylight Camp is warm-bone daylight-first (`#f2ece1`): a physical training-camp board pinned to a bright wall. Deep forest ink carries hierarchy and solid selected fills, while signal red-orange (`#b53416`) is used sparingly only for the active cue dot and the `SEALED` stamp. Includes a full Forest Night dark variant (`#0c1712`) when the user toggles Dark in Profile.
+Daylight Camp is the lead daylight-first direction (`#f2ece1` warm bone): authored as a **Kinfolk magazine issue & contents/archive system** paired with **DIA Studio kinetic numerals and seal stamp discipline**, plus a **Bureau Borsche deadpan index** for Proof. Forest ink carries structure and selection fills; signal red-orange (`#b53416`) appears sparingly only for the active cue dot and the `SEALED` stamp. Includes a full Forest Night dark variant (`#0c1712`).
 
-**Do NOT use:**
-- Orange as a full-screen surface wash or loud neon gradients (signal red-orange is strictly a sparing stamp/dot).
-- Calendar-grid home screen (Today uses a 7-day horizontal strip only; Proof uses a 14-day poster wall).
-- Confetti bursts, streaks-at-risk guilt warnings, or pill clutter.
-- Highlighted borders or checkmarks on selected tabs/days (selected = solid deep forest fill + warm bone bold text, same size, zero layout shift).
+**Hard bans enforced:**
+- **Zero highlighted/accent borders anywhere** — no `border-left`/`right`/`inline`/`top` accent stripes, no decorative outlines.
+- **Neutral inset focus ring** (`box-shadow: inset 0 0 0 2px var(--focus)`).
+- **Selection = fill + bold only**, zero selection checkmarks.
+- **Zero poster tile grid** on Proof (replaced with ruled Kinfolk contents/archive index).
+- **One `Sample` label per screen body**. No shame copy. No shape-illustration blobs or fake text.
 
 ## 2. Typography Clamp Scale & Font Pairing
 
-**Pairing:** `Bricolage Grotesque` (poster display, 600/700/800) + `Source Sans 3` (body & UI, 400/500/600/700).
+**Pairing:** `Bricolage Grotesque` (kinetic display numerals, masthead, stamp, 600/700/800) + `Source Sans 3` (body, contents index, UI, 400/500/600/700).
 
-**Non-reuse check vs registry:** Does not reuse Italiana+Jost, Archivo+Inter+JetBrains Mono, Marcellus+Mulish, Cormorant Garamond+DM Sans, Bodoni Moda+Manrope, Baloo 2+Nunito, Space Grotesk+IBM Plex Mono, Outfit+Work Sans, Playfair Display+Karla, Fraunces+Quicksand, or current Barlow Condensed/Barlow/Instrument Serif.
-
-| Step | Token / Role | Clamp / Size | Weight / Line-Height |
+| Step | Role | Clamp / Size | Font / Weight / Leading |
 |---|---|---|---|
-| `--step--1` | Eyebrow / strip state / stamp | `clamp(0.6875rem, 0.65rem + 0.15vw, 0.75rem)` | 700–800 / 1.2 · `0.06–0.09em` tracking |
-| `--step-0` | Body / block row / button | `clamp(0.9375rem, 0.9rem + 0.15vw, 1.0625rem)` | 400–700 / 1.5 |
-| `--step-1` | Wall tile numeral / stat | `clamp(1.75rem, 3vw, 2rem)` | 800 / 1.0 (`Bricolage Grotesque`) |
-| `--step-2` | Dominant poster stage title | `clamp(1.9rem, 5vw, 2.75rem)` | 800 / 1.06 (`Bricolage Grotesque`) |
-| `--step-3` | Page title (`Today` / `Proof`) | `clamp(2.25rem, 5.5vw, 3.25rem)` | 800 / 1.0 (`Bricolage Grotesque`) |
-| `--step-4` | Entry hero / Proof sealed total | `clamp(2.5rem, 6vw, 4.35rem)` | 800 / 0.98 (`Bricolage Grotesque`) |
-
-All numbers use `font-variant-numeric: tabular-nums`.
+| `--step--1` | Colophon / eyebrow / stamp | `0.75rem–0.875rem` | `Source Sans 3` / `Bricolage` · 700–800 / 1.2 · `0.06–0.12em` tracking |
+| `--step-0` | Body / contents row / button | `0.9375rem–1.0625rem` | `Source Sans 3` · 400–700 / 1.5 |
+| `--step-1` | Archive numeral / stat | `1.75rem` (`1.25rem` ratio) | `Bricolage Grotesque` · 800 / 1.0 · tabular |
+| `--step-2` | Dominant stage title | `clamp(1.85rem, 4.5vw, 2.65rem)` | `Bricolage Grotesque` · 800 / 1.06 |
+| `--step-3` | Page title (`Today` / `Proof`) | `clamp(2rem, 4.8vw, 3rem)` | `Bricolage Grotesque` · 800 / 1.0 |
+| `--step-4` | Kinetic issue numeral / Sealed total | `clamp(2.75rem, 7vw, 4.5rem)` / `clamp(3.5rem, 10vw, 5rem)` | `Bricolage Grotesque` · 800 / 0.9 · `-0.04em` tracking |
 
 ## 3. Semantic Tokens & WCAG 2.2 AA Contrast Verification
 
@@ -33,11 +30,12 @@ All numbers use `font-variant-numeric: tabular-nums`.
 |---|---|---|---|---|
 | `--text` on `--page-bg` | `#13261e` / `#f2ece1` · **13.49:1** | `#f1ece1` / `#0c1712` · **15.54:1** | `#ffffff` / `#000000` · **21.00:1** | 4.5:1 |
 | `--text-soft` on `--page-bg` | `#2b4237` / `#f2ece1` · **9.22:1** | `#ced7ce` / `#0c1712` · **12.41:1** | `#f0f0f0` / `#000000` · **18.43:1** | 4.5:1 |
-| `--mute` on `--page-bg` | `#4b5e54` / `#f2ece1` · **5.90:1** | `#99aea2` / `#0c1712` · **7.79:1** | `#e0e0e0` / `#000000` · **15.91:1** | 4.5:1 |
+| `--mute` on `--page-bg` | `#475a50` / `#f2ece1` · **6.28:1** | `#9fb4a8` / `#0c1712` · **8.34:1** | `#e0e0e0` / `#000000` · **15.91:1** | 4.5:1 |
 | `--text` on `--surface` | `#13261e` / `#fbf8f2` · **14.97:1** | `#f1ece1` / `#13231c` · **13.87:1** | `#ffffff` / `#0a0a0a` · **19.80:1** | 4.5:1 |
-| `--mute` on `--surface` | `#4b5e54` / `#fbf8f2` · **6.54:1** | `#99aea2` / `#13231c` · **6.95:1** | `#e0e0e0` / `#0a0a0a` · **15.00:1** | 4.5:1 |
-| `--mute` on `--surface-2` | `#4b5e54` / `#e7dfcf` · **5.24:1** | `#99aea2` / `#1b3026` · **5.96:1** | `#e0e0e0` / `#141414` · **13.96:1** | 4.5:1 |
-| `--input-placeholder` on `--input-bg` | `#4b5e54` / `#fbf8f2` · **6.54:1** | `#99aea2` / `#0e1b15` · **7.53:1** | `#cccccc` / `#000000` · **13.08:1** | 4.5:1 |
+| `--mute` on `--surface` | `#475a50` / `#fbf8f2` · **6.96:1** | `#9fb4a8` / `#13231c` · **7.45:1** | `#e0e0e0` / `#0a0a0a` · **15.00:1** | 4.5:1 |
+| `--mute` on `--surface-2` | `#475a50` / `#e7dfcf` · **5.57:1** | `#9fb4a8` / `#1b3026` · **6.39:1** | `#e0e0e0` / `#141414` · **13.96:1** | 4.5:1 |
+| `--mute` on `--control-bg` | `#475a50` / `#dfd5c3` · **5.07:1** | `#9fb4a8` / `#20372c` · **5.82:1** | `#e0e0e0` / `#1c1c1c` · **12.91:1** | 4.5:1 |
+| `--input-placeholder` on `--input-bg` | `#475a50` / `#fbf8f2` · **6.96:1** | `#9fb4a8` / `#0e1b15` · **8.07:1** | `#cccccc` / `#000000` · **13.08:1** | 4.5:1 |
 | `--build` on `--page-bg` | `#164232` / `#f2ece1` · **9.61:1** | `#69d6a3` / `#0c1712` · **10.24:1** | `#39ff14` / `#000000` · **15.49:1** | 4.5:1 |
 | `--build-ink` on `--build` | `#fbf8f2` / `#164232` · **10.65:1** | `#071f14` / `#69d6a3` · **9.67:1** | `#000000` / `#39ff14` · **15.49:1** | 4.5:1 |
 | `--signal` on `--page-bg` | `#b53416` / `#f2ece1` · **5.15:1** | `#f36843` / `#0c1712` · **5.99:1** | `#ff7a59` / `#000000` · **8.18:1** | 4.5:1 |
@@ -47,98 +45,41 @@ All numbers use `font-variant-numeric: tabular-nums`.
 | `--focus` on `--page-bg` | `#1e2420` / `#f2ece1` · **13.45:1** | `#eaece8` / `#0c1712` · **15.40:1** | `#ffffff` / `#000000` · **21.00:1** | 3.0:1 |
 | `--focus` on `--surface` | `#1e2420` / `#fbf8f2` · **14.91:1** | `#eaece8` / `#13231c` · **13.75:1** | `#ffffff` / `#0a0a0a` · **19.80:1** | 3.0:1 |
 
-## 4. Motion Tiers & Reduced Motion
+## 4. DIA Studio Kinetic Type Rules & Kinfolk Editorial Media
 
-- **Tier 1 (Surface shift):** `140ms ease` background/color transition on horizontal day strip tiles, nav tabs, and block cards.
-- **Tier 2 (Seal stamp):** instant flat stamp placement with zero bounce or confetti particles.
-- **Tier 3 (Entry skeleton):** subtle pulse cleared on first frame (`aria-busy="false"`).
-- **`prefers-reduced-motion: reduce`:** all animations/transitions clamped to `0.01ms`.
+1. **Kinetic Day Numeral (`.dir-c-issue-num`, `.dir-c-big-num`)**: tabular `Bricolage Grotesque` 800, tight `-0.04em` tracking, enters with `dir-c-num-settle` (`220ms cubic-bezier(0.22, 1, 0.36, 1)` — subtle `6px` vertical settle + opacity from `0.65` to `1`).
+2. **Kinetic `SEALED` Stamp (`.dir-c-stamp`)**: sharp `2px` print radius, `0.12em` tracking, sparing `--signal` fill, settles on mount via `dir-c-stamp-in` (`180ms cubic-bezier(0.2, 0.9, 0.3, 1)` — `scale(1.06) → scale(1)` with no bounce, shadow, or confetti).
+3. **Daylight Light-Study Plate (`renderDaylightStudySvg`)**: restrained warm architectural window-light and shadow planes in limestone/parchment/bone tones on Entry (`168px` hero) and Today masthead (`72px` compact strip). Zero cartoons, blobs, or fake text.
+4. **Reduced Motion**: `dir-c-num-settle`, `dir-c-stamp-in`, and `[data-morph-check]` transitions clamp to `0.01ms` / `none` under `prefers-reduced-motion: reduce`.
 
-## 5. Accessibility (WCAG 2.2 AA)
+## 5. Components & Today Skeleton (Distinct vs A and B)
 
-- Every nav item, day strip tile (`68px` tall), block card (`56px`), CTA (`54px`), Privacy link, and switcher link meets or exceeds `44px`.
-- Neutral `--focus` outline (`2px solid`, `3px` offset) distinct from both deep forest and signal red-orange.
-- Selected controls use solid fill + bold text with zero borders and zero checkmarks.
-- `aria-live="polite"` announces Check/seal progress changes.
-- Skeleton uses `aria-busy="true"`, `pointer-events: none`, and hides on first frame.
-- Helper/trust copy is clearly separated below the entry button stack.
+**Skeleton sequence:**
+1. **Dominant DIA Kinetic Numeral Masthead (`.dir-c-issue-head`)**: ruled colophon (`Training camp · {Weekday}` | `{Build/Rest day · {left} to seal} · {N} sealed`), dominant oversized DIA kinetic day numeral beside `Day X of Y` + H1 `Today` + single sample note if sample (no nav `Sample track` duplicate, **no empty SVG plate strip on Today**).
+2. **2-Column Magazine Spread (`.dir-c-spread`, `1240px` desktop max)**:
+   - Left column: cardless open **Poster Stage** (`.dir-c-stage`) directly on warm bone with hairline bottom rule, sparing red-orange cue dot, focus index number, `Bricolage` title, trigger cue, sharp SeaCodeLabs `[data-morph-check]` `Check` / `Check + seal day` button (helper line only for last core or late retroactive checks); **horizontal 7-day strip + Date picker below the stage**.
+   - Right column: **Kinfolk Numbered Contents Index (`.dir-c-contents`)** (`<ol class="dir-c-contents-list">` with prominent `01`, `02`, `03` contents numerals, stacked title + time/`Optional`/`Carried` meta, and right-aligned check circle).
+3. **Quiet Footer Nudge (`.dir-footer-nudge`)**.
 
-## 6. CSS Token Block
+**Proof:** Ruled hero count (`Sealed days` oversized kinetic numeral + `Streak`, `Workouts this week`, `Build / Rest sealed`) above **Contents / Archive Index (`.dir-c-archive-list`)** — numbered `01`..`14` ruled rows with date, category (`Build`/`Rest`), dek (`done/core core`), and flat status stamp (`SEALED` / `REST SEALED` / `CARRIED` / `NOT STARTED` / `OPEN`).
 
-```css
-html[data-direction="c"][data-theme="light"],
-html[data-direction="c"][data-direction-surface="daylight"] {
-  color-scheme: light;
-  --page-bg: #f2ece1;
-  --bg: #f2ece1;
-  --header-bg: #f2ece1;
-  --surface: #fbf8f2;
-  --surface-2: #e7dfcf;
-  --input-bg: #fbf8f2;
-  --input-border: #7a7263;
-  --text: #13261e;
-  --text-soft: #2b4237;
-  --mute: #4b5e54;
-  --build: #164232;
-  --build-ink: #fbf8f2;
-  --signal: #b53416;
-  --signal-ink: #ffffff;
-  --maintain: #8a5300;
-  --maintain-ink: #ffffff;
-  --danger: #b52318;
-  --danger-ink: #ffffff;
-  --focus: #1e2420;
-  --border: #cfc4ae;
-  --rail: #cfc4ae;
-  --dir-font-display: "Bricolage Grotesque", sans-serif;
-  --dir-font-body: "Source Sans 3", system-ui, sans-serif;
-}
+## 6. Borrowing Matrix Slice (with Visible Proof)
 
-html[data-direction="c"][data-theme="dark"]:not([data-direction-surface="daylight"]) {
-  color-scheme: dark;
-  --page-bg: #0c1712;
-  --bg: #0c1712;
-  --header-bg: #0c1712;
-  --surface: #13231c;
-  --surface-2: #1b3026;
-  --input-bg: #0e1b15;
-  --input-border: #385447;
-  --text: #f1ece1;
-  --text-soft: #ced7ce;
-  --mute: #99aea2;
-  --build: #69d6a3;
-  --build-ink: #071f14;
-  --signal: #f36843;
-  --signal-ink: #1a0803;
-  --maintain: #f0b347;
-  --maintain-ink: #1f1300;
-  --danger: #f56a6a;
-  --danger-ink: #1c0505;
-  --focus: #eaece8;
-  --border: #284136;
-  --rail: #284136;
-}
-```
+| Reference | DNA Axis | Borrowed DNA | Excluded | Visible Proof in UI |
+|---|---|---|---|---|
+| Mobbin (shared) | Layout / states | Full state coverage; first Check before account ask | Competitor templates | All 6 Today states designed cleanly |
+| SeaCodeLabs (shared) | Motion | Flat success morph on button, no shadow, `aria-live` | Code/colours/confetti | `[data-morph-check]` morphs to red-orange on seal |
+| Bureau Borsche (shared) | Proof index | Deadpan ruled index, zero metric cards/tiles | Layouts/clients/imagery | `.dir-c-archive-list` (`01`..`14`), zero `.dir-c-wall-tile` |
+| DIA Studio (C) | Kinetic type | Numeral + stamp scale/weight/motion system | Their letterforms/work | `.dir-c-issue-num` + `.dir-c-stamp` rules documented + animated |
+| Kinfolk (C) | Daylight editorial | Issue colophon, contents/archive index, restrained daylight study | Their photos/masthead | Colophon header, daylight study plate, `.dir-c-contents`, `.dir-c-archive-list` |
 
-## 7. Wireframe Notes (Mobile 390px & Desktop 1440px)
+## 7. Anti-Slop Six-Axis Self-Score
 
-- **Entry:** Full-width top camp banner (`Locked-In | Training camp · Daylight board`), expressive poster headline, CTA stack + trust/Privacy, paired with daylight cue-line poster card and Carry/Rest seal mini-cards.
-- **Today:** Masthead with Build/Rest + run + sealed total, scrollable **horizontal day strip** (`Mon 28 · Sealed`, `Tue 29 · Today`, etc.), oversized **poster One-Next stage** (small red-orange dot + `NEXT BLOCK`, `Bricolage Grotesque` title, cue line, full-width deep forest `Check` button), shame-free carry note if applicable, then clean flat block cards. Desktop uses a single-axis top camp banner with inline nav + centered `980px` poster canvas (no side rails).
-- **Check:** Full remount via `toggle-block`, advances the stage to the next core block, updates `aria-live="polite"`.
-- **Seal:** Warm bone overlay with flat signal red-orange `SEALED` stamp, `Day locked.`, core/day/total sealed/run readout, tomorrow's cue, `Share proof`, `Keep moving`.
-- **Proof:** Hero poster count block (`Sealed days` oversized numeral + `Run`, `Workouts`, `Build / Rest`), followed by a **14-day poster wall** (2 cols mobile / 4 cols tablet / 7 cols desktop) where sealed & rest-sealed days flip to solid deep forest tiles. Optional Day 30 review + share card.
-- **Nav:** Top camp banner wordmark + single semantic `<nav aria-label="Primary">` that sits inline in the banner on desktop (`>= 1024px`) and docks to the bottom edge on mobile (`< 1024px`), respecting `visibleTabs(state)`.
-
-## 8. Borrowing Matrix Slice
-
-| Reference | Borrowed DNA | Excluded |
+| Axis | Score (1–5) | Notes |
 |---|---|---|
-| Mobbin (Layout) | Bottom tab bar on mobile `<= 5` with icon+label; clear empty/preview/past/sealed states | Competitor layouts, calendar-grid home |
-| Territory Studio (Motion) | Purposeful state-change feedback only; tabular counters | Sci-fi HUD cosplay, glow effects |
-| Teenage Engineering (Wildcard) | Restraint with one sparing signal stamp (`--signal`), physical board honesty | Orange product clone, tiny micro-type |
-
-## 9. Anti-Sameness Check
-
-- **Vs Tropes:** Daylight warm bone poster camp board stands completely apart from dark SaaS tools, fitness neon, and AI metric dashboards.
-- **Vs Siblings:** Only daylight-first direction, only top camp banner + centered poster canvas on desktop, only horizontal poster day strip + typographic poster wall Proof.
-- **Vs Registry:** New font pairing (`Bricolage Grotesque` + `Source Sans 3`), live-tool-first hero, single dominant `Check` key.
+| Structural Originality | **5/5** | Magazine issue colophon + spread + kinetic numeral + contents/archive index replaces generic wellness cards & tile grid |
+| Border & Highlight Restraint | **5/5** | Zero accent stripes or side borders; crisp 1px hairlines and neutral inset focus ring |
+| Typography Discipline | **5/5** | Authored DIA numeral & stamp motion rules paired with readable `Source Sans 3` |
+| Microcopy & Decision Aids | **5/5** | `Check + seal day` cue, trigger-only cue lines, single Sample label, plain outcome CTAs |
+| Reference Visibility | **4/5** | Kinfolk issue/archive + daylight study + DIA kinetic numeral/stamp visibly distinct from A and B (note: CSS/SVG daylight architectural study stands in until real photography is approved) |
+| Accessibility & AA Contrast | **5/5** | Daylight, Forest Night, and High Contrast all ≥5.07:1 text and ≥5.15:1 signal; ≥44px targets; reduced-motion safe |

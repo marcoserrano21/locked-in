@@ -9,7 +9,7 @@ export function renderWeekGrid(week, state, selectedDate) {
         .map((key) => {
           const dow = new Date(`${key}T12:00:00`).getDay();
           const ov = state.workOverrides?.[key];
-          const status = ov?.type === "work" ? "Work" : ov?.type === "off" ? "Off" : "Tmpl";
+          const status = ov?.type === "work" ? "Work" : ov?.type === "off" ? "Off" : "Template";
           const cls = ov?.type === "work" ? "is-work" : ov?.type === "off" ? "is-off" : "is-template";
           const active = key === selectedDate;
           return `
@@ -32,7 +32,6 @@ export function renderShiftSheet(ui, state) {
     <div class="modal-backdrop">
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Edit shift" data-stop>
         <h2 class="display text-3xl">${formatDisplayDate(date)}</h2>
-        <p class="mt-1 text-sm" style="color:var(--mute)">Tap a type, set hours, save.</p>
         <form class="mt-4 space-y-3" data-action="override-form">
           <input type="hidden" name="date" value="${escapeHtml(date)}" />
           <div class="segment">
@@ -41,16 +40,25 @@ export function renderShiftSheet(ui, state) {
           </div>
           <input type="hidden" name="type" id="shift-type" value="${type}" />
           <div class="flex gap-2">
-            <input class="input" name="start" placeholder="Start (10:00 AM)" value="${escapeHtml(ov?.start || "")}" />
-            <input class="input" name="end" placeholder="End (6:30 PM)" value="${escapeHtml(ov?.end || "")}" />
+            <div class="flex-1">
+              <label class="mb-1 block help-text" for="shift-start">Start</label>
+              <input class="input" id="shift-start" name="start" placeholder="10:00 AM" value="${escapeHtml(ov?.start || "")}" />
+            </div>
+            <div class="flex-1">
+              <label class="mb-1 block help-text" for="shift-end">End</label>
+              <input class="input" id="shift-end" name="end" placeholder="6:30 PM" value="${escapeHtml(ov?.end || "")}" />
+            </div>
           </div>
-          <input class="input" name="note" placeholder="Note (optional)" value="${escapeHtml(ov?.note || "")}" />
+          <div>
+            <label class="mb-1 block help-text" for="shift-note">Note (optional)</label>
+            <input class="input" id="shift-note" name="note" placeholder="Anything to remember" value="${escapeHtml(ov?.note || "")}" />
+          </div>
           <div class="flex gap-2 pt-1">
-            <button type="button" class="btn flex-1" data-action="clear-override" data-date="${escapeHtml(date)}">Reset</button>
-            <button type="submit" class="btn btn-primary flex-1">Save</button>
+            <button type="button" class="btn flex-1" data-action="clear-override" data-date="${escapeHtml(date)}">Clear shift</button>
+            <button type="submit" class="btn btn-primary flex-1">Save shift</button>
           </div>
         </form>
-        <button type="button" class="btn w-full mt-2" data-action="close-modal">Close</button>
+        <button type="button" class="btn w-full mt-2" data-action="close-modal">Cancel</button>
       </div>
     </div>
   `;

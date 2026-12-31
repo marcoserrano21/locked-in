@@ -25,12 +25,12 @@ import {
   resolveBlocksForDate,
   sortBlocksChronological,
   findNextCoreBlock,
+  isLateRetroactiveCheck,
 } from "../work.js";
 import { coachHints } from "../coach.js";
 import { mergePlaybookFor } from "../hustle-playbook.js";
 import { isBackupNagEligible, daysSinceBackup, BACKUP_STALE_DAYS } from "../backup.js";
 import {
-  completedSessions,
   defaultFitnessSettings,
   formatVolume,
   sessionVolume,
@@ -42,7 +42,12 @@ import { tabLabelFor } from "../ui/Nav.js";
 import { renderFlash, renderInstallTip } from "../ui/Install.js";
 import { renderPlan } from "../ui/Plan.js";
 import { formatTimeShort } from "../ui/plan/ScheduleTimeline.js";
-import { buildSwitcherLinks } from "../direction.js";
+import {
+  buildDirectionUrl,
+  buildSwitcherLinks,
+  DIRECTION_META,
+  VALID_DIRECTIONS,
+} from "../direction.js";
 
 const STATUS_DUPLICATE_HINTS = new Set(["empty-wizard", "streak-risk"]);
 
@@ -53,38 +58,45 @@ const DAY30_STATUSES = [
   { id: "skip", label: "Skip" },
 ];
 
+const DAY30_STATUS_LABELS = {
+  yes: "Yes",
+  partial: "Partial",
+  no: "No",
+  skip: "Skip",
+};
+
 const COACH_SAMPLE = {
   q0: {
-    text: "Deep work slipped. Move the priority block earlier in Edit, then protect it in Track.",
+    text: "Deep work slipped. Move it earlier in Edit.",
     action: "open-edit",
     actionLabel: "Open Edit",
   },
   q1: {
-    text: "Weekly reset drifted. Add a short tidy block on a build day so Sunday stays light.",
+    text: "Weekly reset drifted. Add a short tidy block on a build day.",
     action: "open-edit",
     actionLabel: "Open Edit",
   },
   q2: {
-    text: "Side-income math is fuzzy. Log every session and respect the soft stop before the hard cap.",
+    text: "Side-income totals are unclear. Log each session; stop at your limit.",
     action: "open-miles",
     actionLabel: "Open Miles",
   },
   q3: {
-    text: "Monday outreach missed. Clear research / post / send before the week escapes.",
+    text: "Monday outreach is open: research, post, send.",
     action: "open-hustle-flow",
-    actionLabel: "Open Hustle Flow",
+    actionLabel: "Open Hustle",
   },
   q4: {
-    text: "Check-in call skipped. Put a soft reminder on the calendar day and treat it as a kept promise.",
+    text: "Check-in call skipped. Add it as a core block that day.",
     action: "today-mode",
-    actionLabel: "Open Today Track",
+    actionLabel: "Open Today",
     mode: "track",
   },
 };
 
 const COACH_GENERIC = {
   q0: {
-    text: "A core block slipped. Put it back on a build day in Edit, then protect it in Track.",
+    text: "A core block slipped. Move it to a build day in Edit.",
     action: "open-edit",
     actionLabel: "Open Edit",
   },
@@ -94,41 +106,58 @@ const COACH_GENERIC = {
     actionLabel: "Open Edit",
   },
   q2: {
-    text: "Money math is fuzzy. Log the session and respect the soft stop before the hard cap.",
+    text: "Money totals are unclear. Log each session; stop at your limit.",
     action: "open-miles",
     actionLabel: "Open Money",
   },
   q3: {
-    text: "Weekly flow is still open. Clear research / post / send before the week escapes.",
+    text: "Weekly flow is open: research, post, send.",
     action: "open-hustle-flow",
-    actionLabel: "Open Hustle Flow",
+    actionLabel: "Open Hustle",
   },
   q4: {
-    text: "A kept-promise block was skipped. Put it on the calendar day and treat it as core.",
+    text: "A core block was skipped. Put it back on its day in Edit.",
     action: "today-mode",
-    actionLabel: "Open Today Track",
+    actionLabel: "Open Today",
     mode: "track",
   },
 };
 
-export function buildCueLine(block, prevBlock, index) {
-  const label = String(block?.label || "next block").trim();
+const DIRECTION_COMPARE_INFO = {
+  a: {
+    swatches: ["#091310", "#101f1a", "#f2a93b"],
+    diff: "Editorial edition with ruled work-index list and dawn amber cue.",
+    layout: "edition",
+  },
+  b: {
+    swatches: ["#081216", "#0f1e24", "#c8f53b"],
+    diff: "Seamed keypad panel with numbered blocks and chartreuse signal key.",
+    layout: "panel",
+  },
+  c: {
+    swatches: ["#f2ece1", "#fbf8f2", "#b53416"],
+    diff: "Daylight magazine spread with kinetic day numeral and red-orange seal stamp.",
+    layout: "magazine",
+  },
+};
+
+export function buildCueLine(block, prevBlock) {
   const timeShort = block?.time ? formatTimeShort(block.time) : "";
   const prevLabel = prevBlock?.label ? String(prevBlock.label).trim() : "";
 
-  if (index === 0 && timeShort) return `IF ${timeShort} → THEN ${label}`;
-  if (prevLabel && timeShort) return `IF after ${prevLabel} (${timeShort}) → THEN ${label}`;
-  if (prevLabel) return `IF after ${prevLabel} → THEN ${label}`;
-  if (timeShort) return `IF ${timeShort} → THEN ${label}`;
-  return `IF ready to begin → THEN ${label}`;
+  if (prevLabel && timeShort) return `IF after ${prevLabel} · ${timeShort}`;
+  if (prevLabel) return `IF after ${prevLabel}`;
+  if (timeShort) return `At ${timeShort}`;
+  return "Anytime";
 }
 
 export function formatRunLabel(progress) {
   if (!progress.started && progress.status === "upcoming") {
-    return `Starts in ${progress.daysUntilStart}d`;
+    const n = progress.daysUntilStart;
+    return `Starts in ${n} ${n === 1 ? "day" : "days"}`;
   }
   if (progress.status === "completed") {
-    return `Done ${progress.lengthDays}/${progress.lengthDays}`;
+    return `Finished · Day ${progress.lengthDays}/${progress.lengthDays}`;
   }
   return `Day ${progress.dayNumber}/${progress.lengthDays}`;
 }
@@ -138,15 +167,17 @@ function buildBackupBanner(state) {
   if (s.backupNudgeDismissed) return "";
   if (!isBackupNagEligible(state)) return "";
   const since = daysSinceBackup(s.lastBackupAt);
-  const age =
-    since == null ? `${BACKUP_STALE_DAYS}+ days` : `${since} day${since === 1 ? "" : "s"}`;
+  const ageText =
+    since == null
+      ? "Last backup: never."
+      : `Last backup: ${since} ${since === 1 ? "day" : "days"} ago.`;
   return `
     <aside class="dir-nudge" data-region="today-nudge" role="status" aria-label="Backup reminder">
       <p class="dir-nudge-eyebrow">Backup</p>
-      <p class="dir-nudge-text">No fresh export (${escapeHtml(age)}). Export is your account on this device.</p>
+      <p class="dir-nudge-text">${escapeHtml(ageText)} A backup file is the only copy if this device is lost.</p>
       <div class="dir-nudge-actions">
-        <button type="button" class="btn btn-primary flex-1" data-action="export-backup">Export JSON</button>
-        <button type="button" class="btn flex-1" data-action="dismiss-backup-nudge">Not now</button>
+        <button type="button" class="btn btn-primary flex-1" data-action="export-backup">Download backup</button>
+        <button type="button" class="btn flex-1" data-action="dismiss-backup-nudge">Don't remind me</button>
       </div>
     </aside>`;
 }
@@ -215,9 +246,58 @@ export function buildDirectionTodayCtx(state, ui = {}, opts = {}) {
   });
 
   const focus = rawFocus ? blocks.find((b) => b.id === rawFocus.id) || null : null;
+  const left = Math.max(0, completion.coreCount - completion.doneCore);
+  const isLastCore = Boolean(focus && !focus.soft && completion.coreCount > 0 && left === 1);
+  const focusIsLate = Boolean(
+    focus &&
+      isLateRetroactiveCheck(focus, {
+        date: selectedDate,
+        today: realToday,
+        nowMins: currentNowMins,
+        blocks: rawBlocks,
+      }).late
+  );
+  const nextDone = completion.doneCore + 1;
+  const afterLeft = Math.max(0, left - 1);
+  const nextAfterFocus = focus
+    ? blocks.find((b) => !b.done && !b.soft && b.id !== focus.id) || null
+    : null;
+
+  let primaryCheckLabel = "Check";
+  let primaryCheckLabelUpper = "CHECK";
+  let primaryCheckHelper = "";
+
+  if (!focus) {
+    primaryCheckLabel = "Check";
+    primaryCheckLabelUpper = "CHECK";
+    primaryCheckHelper = "";
+  } else if (focus.soft || completion.coreCount === 0) {
+    primaryCheckLabel = "Check optional block";
+    primaryCheckLabelUpper = "CHECK OPTIONAL BLOCK";
+    primaryCheckHelper = "Optional block. Does not affect today's seal.";
+  } else if (isLastCore) {
+    primaryCheckLabel = `Check + seal day · ${nextDone}/${completion.coreCount}`;
+    primaryCheckLabelUpper = `CHECK + SEAL DAY · ${nextDone}/${completion.coreCount}`;
+    primaryCheckHelper = focusIsLate
+      ? "Last core block from earlier. Tapping asks to confirm, then seals today. Uncheck anytime to reopen."
+      : "Last core block. Seals today; uncheck anytime to reopen.";
+  } else {
+    primaryCheckLabel = `Check · ${nextDone}/${completion.coreCount}`;
+    primaryCheckLabelUpper = `CHECK · ${nextDone}/${completion.coreCount}`;
+    primaryCheckHelper = focusIsLate
+      ? nextAfterFocus
+        ? `Scheduled earlier. Tapping asks to confirm. Next up: ${nextAfterFocus.label}.`
+        : `Scheduled earlier. Tapping asks to confirm. ${afterLeft} more to seal.`
+      : nextAfterFocus
+        ? `Next up: ${nextAfterFocus.label} (${afterLeft} more to seal).`
+        : `${afterLeft} more core ${afterLeft === 1 ? "block" : "blocks"} to seal.`;
+  }
+
   const softRemaining = blocks.filter((b) => b.soft && !b.done).length;
   const override = state.workOverrides?.[selectedDate] || null;
-  const overrideText = describeOverride(override);
+  const rawOverrideText = describeOverride(override);
+  const overrideText =
+    rawOverrideText === "Off day override" ? "Off day" : rawOverrideText;
   const pct = completion.coreCount
     ? Math.round((completion.doneCore / completion.coreCount) * 100)
     : 0;
@@ -255,12 +335,15 @@ export function buildDirectionTodayCtx(state, ui = {}, opts = {}) {
     ? allHints.find((h) => !STATUS_DUPLICATE_HINTS.has(h.id)) || null
     : null;
 
-  const nudgeHtml =
+  const rawNudge =
     buildBackupBanner(state) ||
-    renderInstallTip(state, {
-      canInstall: Boolean(opts.canInstall),
-      standalone: opts.standalone,
-    });
+    (!isSample
+      ? renderInstallTip(state, {
+          canInstall: Boolean(opts.canInstall),
+          standalone: opts.standalone,
+        })
+      : "");
+  const nudgeHtml = rawNudge ? `<div class="dir-footer-nudge">${rawNudge}</div>` : "";
 
   const sealedBefore = Object.keys(state.completions || {}).some(
     (key) => completionForDate(state, key).complete
@@ -274,7 +357,7 @@ export function buildDirectionTodayCtx(state, ui = {}, opts = {}) {
       : `${completion.doneCore} of ${completion.coreCount} core complete.`;
 
   const lockNote = isPreStart
-    ? `Before your track starts (${formatDisplayDate(state.challenge?.startDate || selectedDate)}). View only.`
+    ? `Starts ${formatDisplayDate(state.challenge?.startDate || selectedDate)}. View only until then.`
     : isFuture
       ? `Preview only. Checks unlock on ${formatDisplayDate(selectedDate)}.`
       : isPastLocked
@@ -298,7 +381,12 @@ export function buildDirectionTodayCtx(state, ui = {}, opts = {}) {
     dayModeLabel: overrideText || (isRestDay ? "Rest day" : "Build day"),
     blocks,
     completion,
-    left: Math.max(0, completion.coreCount - completion.doneCore),
+    left,
+    isLastCore,
+    focusIsLate,
+    primaryCheckLabel,
+    primaryCheckLabelUpper,
+    primaryCheckHelper,
     focus,
     mode,
     missed,
@@ -360,7 +448,7 @@ export function buildDirectionProofCtx(state, ui = {}) {
     const c = dayCompletion(state, i);
     const isRest = c.type !== "foundation";
     const statusTag = c.preStart
-      ? "Before track"
+      ? "Not started"
       : c.complete
         ? isRest
           ? "Rest sealed"
@@ -462,13 +550,14 @@ export function renderDay30ReviewModule(ctx) {
       const ans = day30.answers[id] || {};
       const isOpen = day30.openId === id;
       const status = ans.status || "";
+      const statusLabel = status ? DAY30_STATUS_LABELS[status] || status : "Not answered";
       return `
         <div class="review-row ${status ? `is-${status}` : ""}">
           <button type="button" class="review-head" data-action="day30-open" data-id="${id}" aria-expanded="${isOpen}">
             <span class="dir-tabular font-bold" style="color:var(--build)">${String(i + 1).padStart(2, "0")}</span>
             <span class="min-w-0 flex-1 text-left">
               <span class="block text-sm leading-snug">${escapeHtml(q)}</span>
-              <span class="block mt-1 text-xs" style="color:var(--mute)">${status ? escapeHtml(status) : "Tap to answer"}</span>
+              <span class="block mt-1 text-xs" style="color:var(--mute)">${escapeHtml(statusLabel)}</span>
             </span>
             <span class="chevron-rot ${isOpen ? "is-open" : ""} shrink-0" aria-hidden="true">${icon("down", "h-4 w-4")}</span>
           </button>
@@ -521,7 +610,7 @@ export function renderDay30ReviewModule(ctx) {
       <button type="button" class="review-head w-full !px-0" data-action="toggle-day30-section" aria-expanded="${day30.sectionOpen}">
         <span class="min-w-0 text-left">
           <span class="block eyebrow mb-0">Day ${day30.lengthDays} review</span>
-          <span class="block mt-1 text-xs" style="color:var(--mute)">Answered ${day30.summary.answered}/${day30.questions.length} · ${day30.unlocked ? "Unlocked" : `Day ${day30.dayNum}/${day30.lengthDays}`}</span>
+          <span class="block mt-1 text-xs" style="color:var(--mute)">${day30.summary.answered}/${day30.questions.length} answered</span>
         </span>
         <span class="chevron-rot ${day30.sectionOpen ? "is-open" : ""}" aria-hidden="true">${icon("down", "h-5 w-5")}</span>
       </button>
@@ -530,21 +619,21 @@ export function renderDay30ReviewModule(ctx) {
           ? `<div class="mt-3 space-y-3">
               ${
                 earlyNudge
-                  ? `<div class="banner banner-warn" role="status">Day ${day30.dayNum}/${day30.lengthDays}. Start the review when ready. Early notes help shape the next run.</div>`
+                  ? `<div class="banner banner-warn" role="status">Review is open early. Answers shape your next track.</div>`
                   : ""
               }
               <div class="flex flex-wrap gap-3 text-xs" style="color:var(--mute)">
-                <span>On track: <strong style="color:var(--build)">${day30.summary.onTrack}</strong></span>
-                <span>Carry/adjust: <strong style="color:var(--text)">${day30.summary.atRisk}</strong></span>
-                <span>Plan edits: ${day30.edits}</span>
+                <span>Yes or partial: <strong style="color:var(--build)">${day30.summary.onTrack}</strong></span>
+                <span>Partial or no: <strong style="color:var(--text)">${day30.summary.atRisk}</strong></span>
+                <span>Edits this run: ${day30.edits}</span>
               </div>
               <div class="space-y-2">${board}</div>
               <button type="button" class="btn btn-primary w-full" data-action="day30-coach" aria-expanded="${day30.showCoach}" ${day30.summary.atRisk === 0 ? "disabled" : ""}>
-                ${day30.showCoach ? "Hide adjust notes" : "Generate adjust notes"}
+                ${day30.showCoach ? "Hide adjust notes" : "Show adjust notes"}
               </button>
               ${
                 day30.summary.atRisk === 0
-                  ? `<p class="help-text text-center">Mark any answer Partial or No to generate adjust notes.</p>`
+                  ? `<p class="help-text text-center">Answer Partial or No to see adjust notes.</p>`
                   : ""
               }
               ${
@@ -554,7 +643,7 @@ export function renderDay30ReviewModule(ctx) {
                       ${
                         weakNotes
                           ? `<ul class="space-y-3">${weakNotes}</ul>`
-                          : `<p class="text-sm" style="color:var(--mute)">No adjustment items yet.</p>`
+                          : `<p class="text-sm" style="color:var(--mute)">Nothing to adjust.</p>`
                       }
                     </div>`
                   : ""
@@ -578,10 +667,43 @@ export function renderCoachStrip(coachHint) {
       <p class="dir-coach-note-text">${escapeHtml(coachHint.message)}</p>
       ${
         coachHint.action
-          ? `<button type="button" class="dir-coach-note-btn" ${actionAttr}>${escapeHtml(coachHint.actionLabel || "Open")} →</button>`
+          ? `<button type="button" class="dir-coach-note-btn" ${actionAttr}>${escapeHtml(coachHint.actionLabel || "Open Proof")} →</button>`
           : ""
       }
     </div>`;
+}
+
+export function renderDirectionCompareCards(
+  activeDir,
+  locationLike = typeof window !== "undefined"
+    ? window.location
+    : { pathname: "/", search: "", hash: "" }
+) {
+  const cards = VALID_DIRECTIONS.map((id) => {
+    const meta = DIRECTION_META[id];
+    const info = DIRECTION_COMPARE_INFO[id];
+    const isActive = activeDir === id;
+    const href = buildDirectionUrl(locationLike, id);
+    return `
+      <a class="dir-compare-card ${isActive ? "is-active" : ""}" href="${escapeHtml(href)}"${isActive ? ' aria-current="true"' : ""}>
+        <span class="dir-compare-top">
+          <span class="dir-compare-swatches" aria-hidden="true">
+            ${info.swatches.map((hex) => `<span class="dir-compare-swatch" style="background:${hex}"></span>`).join("")}
+          </span>
+          <span class="dir-compare-wire dir-compare-wire-${info.layout}" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+        </span>
+        <span class="dir-compare-name">${escapeHtml(meta.short)} · ${escapeHtml(meta.name)}</span>
+        <span class="dir-compare-diff">${escapeHtml(info.diff)}</span>
+      </a>`;
+  }).join("");
+
+  return `
+    <nav class="dir-compare-strip" aria-label="Compare redesign directions">
+      <p class="dir-compare-eyebrow">Directions · preview</p>
+      <div class="dir-compare-grid">${cards}</div>
+    </nav>`;
 }
 
 export function renderPrototypeSwitcher(activeDir, locationLike) {
@@ -598,16 +720,16 @@ export function renderPrototypeSwitcher(activeDir, locationLike) {
           .join("")}
       </div>
       <details class="proto-slots">
-        <summary class="proto-slots-trigger">Fresh slots</summary>
+        <summary class="proto-slots-trigger">Start fresh</summary>
         <div class="proto-slots-menu">
-          <p class="proto-slots-note">Isolated guest slots start at welcome:</p>
+          <p class="proto-slots-note">Fresh starts open at welcome. Current data untouched:</p>
           ${links.isolatedGuests
             .map(
               (item) =>
-                `<a class="proto-slot-link" href="${escapeHtml(item.href)}">Fresh ${escapeHtml(item.short)} · ${escapeHtml(item.guestSlot)}</a>`
+                `<a class="proto-slot-link" href="${escapeHtml(item.href)}">Fresh ${escapeHtml(item.short)}</a>`
             )
             .join("")}
-          <a class="proto-slot-link proto-slot-legacy" href="${escapeHtml(links.legacyUrl)}">Current UI</a>
+          <a class="proto-slot-link proto-slot-legacy" href="${escapeHtml(links.legacyUrl)}">Production UI</a>
         </div>
       </details>
     </aside>`;
@@ -618,14 +740,14 @@ export function renderUnknownRouteNotice(unknownRouteHash) {
   if (!clean) return "";
   return `
     <aside class="dir-unknown-route" role="status" data-region="unknown-route-notice">
-      <p class="dir-unknown-route-text">Route ${escapeHtml(clean)} is not a board view. Showing Today.</p>
-      <button type="button" class="dir-unknown-route-btn" data-action="set-tab" data-tab="today">Dismiss</button>
+      <p class="dir-unknown-route-text">No view at ${escapeHtml(clean)}. Showing Today.</p>
+      <button type="button" class="dir-unknown-route-btn" data-action="set-tab" data-tab="today">Stay on Today</button>
     </aside>`;
 }
 
 export function renderEntrySkeleton(dir) {
   return `
-    <div class="dir-skeleton dir-skeleton-${escapeHtml(dir)}" data-dir-skeleton aria-busy="true" aria-label="Loading board preview">
+    <div class="dir-skeleton dir-skeleton-${escapeHtml(dir)}" data-dir-skeleton aria-busy="true" aria-label="Loading">
       <div class="dir-skeleton-bar is-wide" aria-hidden="true"></div>
       <div class="dir-skeleton-bar is-mid" aria-hidden="true"></div>
       <div class="dir-skeleton-bar is-short" aria-hidden="true"></div>
@@ -639,11 +761,12 @@ export function renderDirectionEditView(state, ui, dirLabel) {
     <section class="screen dir-edit-screen">
       <header class="dir-edit-header">
         <div class="min-w-0">
-          <p class="eyebrow">${isSample ? `${escapeHtml(dirLabel)} · Edit the track · Sample` : `${escapeHtml(dirLabel)} · Edit the track`}</p>
-          <h1 class="display">Today</h1>
-          <p class="mt-2 text-sm" style="color:var(--header-soft)">Day ${prog.dayNumber} of ${prog.lengthDays}. Adjust blocks here, then return to Track.</p>
+          <p class="eyebrow">${escapeHtml(dirLabel)} · Edit</p>
+          <h1 class="display">Edit today</h1>
+          <p class="mt-2 text-sm" style="color:var(--header-soft)">Day ${prog.dayNumber}/${prog.lengthDays}. Changes save as you go.</p>
+          ${isSample ? `<p class="dir-sample-note mt-2">Sample data. Start your own track in Profile.</p>` : ""}
         </div>
-        <button type="button" class="btn shrink-0 !min-h-11 !px-4" data-action="today-mode" data-mode="track">Track</button>
+        <button type="button" class="btn shrink-0 !min-h-11 !px-4" data-action="today-mode" data-mode="track">Done · back to Today</button>
       </header>
       ${renderFlash(ui.flash)}
       ${renderPlan(state, ui, { embedded: true })}

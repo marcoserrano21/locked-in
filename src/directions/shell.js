@@ -23,7 +23,7 @@ export function renderDirectionEntryShell(
     ${renderPrototypeSwitcher(dir, locationLike)}
     <div class="app-entry-frame dir-entry-frame dir-entry-${dir}">
       ${storageAlertHtml}
-      ${mod.renderEntry(ui, state)}
+      ${mod.renderEntry(ui, state, locationLike)}
     </div>
     ${entryModal}
     <div class="toast-lane" data-region="toast-lane">${toast}</div>`;
@@ -76,7 +76,7 @@ export function renderDirectionShell(
   const navHtml = needsCommit ? "" : mod.renderNav(ui.tab, state);
   const railHtml =
     dir === "a" && !needsCommit
-      ? `<aside class="desktop-rail dir-rail-a" data-region="desktop-rail" aria-label="Track context">${renderDesktopAside(state, ui)}</aside>`
+      ? `<aside class="desktop-rail dir-rail-a" data-region="desktop-rail" aria-label="Track context">${renderDesktopAside(state, ui, { hideSampleLabel: true })}</aside>`
       : "";
 
   return `

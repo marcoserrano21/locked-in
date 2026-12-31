@@ -2,35 +2,35 @@ import { escapeHtml } from "./dom.js";
 
 const TIPS = [
   {
-    title: "Your next block lives here",
-    body: "Do one decision at a time. Core blocks build your streak. Soft targets do not count.",
+    title: "One next block",
+    body: "Core blocks seal the day. Optional blocks do not.",
   },
   {
     title: "Edit builds your week",
-    body: "Use Shifts for work days and Week templates for your rhythm. Track is for checking only. The lock does not rewrite itself to dodge hard work.",
+    body: "Shifts set work days. Templates set the week. Today is for checking.",
   },
   {
-    title: "Install keeps your track",
-    body: "Add to home screen so your data stays on this device. No account. No fake streaks.",
+    title: "Add to home screen",
+    body: "One-tap check-ins. Data stays on this device, no account.",
   },
 ];
 
 const FITNESS_TIPS = [
   {
-    title: "Confirm your setup",
-    body: "Level, gear, bodyweight, and goal seed the plan. Adjust anytime from Adjust gear.",
+    title: "Your setup",
+    body: "Level and gear shape the plan. Change anytime in Adjust gear.",
   },
   {
-    title: "Pick the muscles",
-    body: "Tap the body map or chips, then Build. We fill compounds and accessories for your gear.",
+    title: "Pick muscles",
+    body: "Tap the map or chips, then Build.",
   },
   {
     title: "Reorder and group",
-    body: "Drag the grip to reorder. Use Add on a SUPERSET or CIRCUIT to join a move. Undo shows briefly after you change order.",
+    body: "Drag to reorder. Add joins a superset or circuit.",
   },
   {
     title: "Log sets, then seal",
-    body: "Check every set with weight and reps. Complete locks the session into History proof.",
+    body: "Check each set. Sealed workouts stay in History.",
   },
 ];
 
@@ -56,7 +56,7 @@ export function renderTipsModal(state, ui = {}) {
           ${tips.map((_, i) => `<span class="tip-dot ${i === step ? "is-active" : ""}"></span>`).join("")}
         </div>
         <button type="button" class="btn btn-primary w-full mt-5 !min-h-11" data-action="tour-next">
-          ${last ? "Got it" : "Next tip"}
+          ${last ? "Done" : "Next tip"}
         </button>
       </div>
     </div>

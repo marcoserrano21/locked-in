@@ -59,7 +59,7 @@ test("pre-start day cannot seal or count toward streak/proof", () => {
   assert.equal(completionForDate(s, yesterday).complete, false);
   assert.equal(countSealedDays(s), 0);
   assert.equal(computeStreak(s), 0);
-  assert.match(mainJs, /Before your track — starts/);
+  assert.match(mainJs, /Not started · starts/);
 });
 
 test("yesterday catch-up inside track requires attestation", () => {
@@ -84,7 +84,7 @@ test("focus gating: schedule no Train/Hustle, fitness no Hustle, both both", () 
 test("schedule onboarding step 3 has no gear/level; fitness does", () => {
   const base = { welcomeStep: 3, welcomeName: "Theo", setupBuildDays: [1,2,3] };
   const sched = renderWelcomeModal({ ...base, welcomeFocus: "schedule" }, state({ focus: "schedule" }));
-  assert.match(sched, /Run length/);
+  assert.match(sched, /Track length/);
   assert.doesNotMatch(sched, /Training level|Equipment|Bodyweight only/);
   const fit = renderWelcomeModal({ ...base, welcomeFocus: "fitness" }, state({ focus: "fitness" }));
   assert.match(fit, /Training level/);

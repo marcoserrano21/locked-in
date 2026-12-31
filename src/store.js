@@ -558,7 +558,7 @@ function persist() {
     storageAlert = {
       kind: "save-failed",
       message:
-        "Could not save changes to this device. Storage may be full or restricted. Export a JSON backup now.",
+        "Changes are not saving on this device (storage full or blocked). Download a backup to keep them.",
       error: res.error,
     };
     if (prev?.kind !== "save-failed" || prev?.error !== res.error) {
@@ -674,7 +674,7 @@ export function loadState(opts = {}) {
       kind: "corrupt-store",
       recoveryKey: rawLoad.recoveryKey,
       message:
-        "Saved data on this device was unreadable and was moved to a recovery slot before starting fresh. Download recovery data or import a backup.",
+        "Saved data was unreadable, so a fresh track started. Your old data is in a recovery file.",
     };
   }
 

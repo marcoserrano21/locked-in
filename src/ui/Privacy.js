@@ -13,7 +13,7 @@ export function renderPrivacyContent() {
       </div>
       <div class="privacy-item">
         <p class="eyebrow mb-1">No account</p>
-        <p class="text-sm" style="color:var(--text-soft)">No sign-up, login, or cloud account. Clearing browser data or losing this device removes your saved data unless you export a JSON backup.</p>
+        <p class="text-sm" style="color:var(--text-soft)">No sign-up, login, or cloud account. Clearing browser data or losing this device removes your saved data unless you download a backup.</p>
       </div>
       <div class="privacy-item">
         <p class="eyebrow mb-1">Your controls</p>
@@ -35,13 +35,12 @@ export function renderPrivacyModal({ fromEntry = false } = {}) {
   return `
     <div class="modal-backdrop privacy-modal-backdrop modal-enter">
       <div class="modal-sheet modal-scroll-body privacy-modal sheet-enter" role="dialog" aria-modal="true" aria-label="Privacy and local data" data-stop>
-        <div class="flex items-center justify-between gap-3 shrink-0">
-          <p class="eyebrow mb-0">Privacy</p>
+        <div class="flex items-center justify-end gap-3 shrink-0">
           <button type="button" class="btn !min-h-11 !px-3 gap-1.5" data-action="close-modal">
             ${fromEntry ? `${icon("left", "h-4 w-4")} Back` : "Close"}
           </button>
         </div>
-        <h2 class="display text-3xl mt-3 shrink-0">Privacy and local data</h2>
+        <h2 class="display text-3xl mt-2 shrink-0">Privacy and local data</h2>
         <div class="modal-scroll-inner scroll-touch mt-4">
           ${renderPrivacyContent()}
         </div>

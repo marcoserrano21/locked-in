@@ -9,7 +9,7 @@ export const EQUIPMENT_OPTIONS = [
   { id: "machine", label: "Machine" },
   { id: "bodyweight", label: "Bodyweight" },
   { id: "kettlebell", label: "Kettlebell" },
-  { id: "smith", label: "Smith" },
+  { id: "smith", label: "Smith machine" },
   { id: "bench", label: "Bench" },
   { id: "band", label: "Band" },
   { id: "rings", label: "Rings" },

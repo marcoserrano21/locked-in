@@ -27,6 +27,26 @@ const directionsCss = fs.readFileSync(
   new URL("../src/directions/directions.css", import.meta.url),
   "utf8"
 );
+const styleCss = fs.readFileSync(
+  new URL("../src/style.css", import.meta.url),
+  "utf8"
+);
+const proofJs = fs.readFileSync(
+  new URL("../src/ui/Proof.js", import.meta.url),
+  "utf8"
+);
+const voiceJs = fs.readFileSync(
+  new URL("../src/copy/voice.js", import.meta.url),
+  "utf8"
+);
+const mainJs = fs.readFileSync(
+  new URL("../src/main.js", import.meta.url),
+  "utf8"
+);
+const dirBSource = fs.readFileSync(
+  new URL("../src/directions/b.js", import.meta.url),
+  "utf8"
+);
 
 const DIRS = [
   { id: "a", mod: dirA },
@@ -147,6 +167,74 @@ function ratio(fg, bg) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
+test("hard ban: zero accent borders, stripes, or decorative outlines in directions.css", () => {
+  assert.doesNotMatch(directionsCss, /border-left\s*:/i, "no border-left allowed");
+  assert.doesNotMatch(directionsCss, /border-right\s*:/i, "no border-right allowed");
+  assert.doesNotMatch(directionsCss, /border-inline/i, "no border-inline allowed");
+  assert.doesNotMatch(
+    directionsCss,
+    /border-(top|bottom)\s*:\s*[^;]*var\(--(build|maintain|signal|danger)\)/i,
+    "no accent border-top/bottom allowed"
+  );
+  assert.doesNotMatch(
+    directionsCss,
+    /border-(top|bottom)\s*:\s*[2-9]\d*px/i,
+    "no thick >=2px single-sided border allowed"
+  );
+  assert.doesNotMatch(
+    directionsCss,
+    /box-shadow\s*:\s*inset\s+[1-9]/i,
+    "no inset stripe box-shadow allowed"
+  );
+  assert.doesNotMatch(
+    directionsCss,
+    /outline\s*:\s*[^;]*var\(--(build|maintain|signal|danger)\)/i,
+    "no accent outline allowed"
+  );
+  assert.match(
+    directionsCss,
+    /box-shadow:\s*inset 0 0 0 2px var\(--focus\)/,
+    "neutral inset focus ring must be defined"
+  );
+  assert.doesNotMatch(
+    styleCss,
+    /box-shadow:\s*inset\s+([1-9]|0\s+-?[1-9])/i,
+    "style.css must have zero inset accent stripe shadows"
+  );
+  assert.doesNotMatch(styleCss, /border-left\s*:/i, "style.css no border-left");
+  assert.doesNotMatch(styleCss, /border-right\s*:/i, "style.css no border-right");
+  assert.doesNotMatch(styleCss, /border-inline/i, "style.css no border-inline");
+  assert.doesNotMatch(proofJs, /before the week escapes/i, "Proof.js no shame copy");
+  assert.doesNotMatch(proofJs, /soft stop before the hard cap/i, "Proof.js no soft-stop jargon");
+  assert.doesNotMatch(proofJs, /<span>Maintain<\/span>/i, "Proof.js uses Rest not Maintain");
+  assert.doesNotMatch(voiceJs, /Soft targets don't count toward streak\./i, "voice.js uses Optional not Soft targets");
+});
+
+test("hard ban: Direction B contains zero telemetry cosplay words", () => {
+  const sample = makeSampleState();
+  const today = todayKey();
+  const combined = [
+    dirBSource,
+    dirB.renderEntry({}, sample, { pathname: "/", search: "?dir=b", hash: "" }),
+    dirB.renderNav("today", sample),
+    dirB.renderToday(sample, { selectedDate: today }, { nowMins: 23 * 60 }),
+    dirB.renderProof(sample, {}),
+    dirB.renderCelebrate({ date: today, doneCore: 2, coreCount: 2 }, sample),
+  ].join("\n");
+
+  for (const banned of [
+    /UNIT\s*\/\//i,
+    /\bMOD\s*00\b/i,
+    /%\s*CORE\b/i,
+    /READOUT\s*\/\//i,
+    /STATUS\s*\/\//i,
+    /\bTELEMETRY\b/i,
+    /\bSTANDBY\b/i,
+  ]) {
+    assert.doesNotMatch(combined, banned, `Direction B must not contain ${banned}`);
+  }
+});
+
 test("parseDirection allowlist, default null, and initDirection DOM dataset", () => {
   assert.deepEqual(VALID_DIRECTIONS, ["a", "b", "c"]);
   assert.equal(parseDirection("?dir=a"), "a");
@@ -227,7 +315,7 @@ test("shouldAllowAnalyticsForLocation blocks dir param, localhost, and preview h
   );
 });
 
-test("buildSwitcherLinks and renderPrototypeSwitcher preserve guest + hash and include fresh slots", () => {
+test("buildSwitcherLinks and renderPrototypeSwitcher preserve guest + hash and use plain labels", () => {
   const loc = { pathname: "/", search: "?guest=beta-02&dir=a", hash: "#proof" };
   assert.equal(buildDirectionUrl(loc, "b"), "/?guest=beta-02&dir=b#proof");
   assert.equal(
@@ -255,22 +343,31 @@ test("buildSwitcherLinks and renderPrototypeSwitcher preserve guest + hash and i
   );
 
   const html = renderPrototypeSwitcher("a", loc);
-  assert.match(html, /Prototype/);
-  assert.match(html, /guest=beta-02&amp;dir=b#proof/);
-  assert.match(html, /guest=proto-a&amp;dir=a#proof/);
-  assert.match(html, /guest=proto-b&amp;dir=b#proof/);
-  assert.match(html, /guest=proto-c&amp;dir=c#proof/);
+  assert.match(html, /Start fresh/);
+  assert.match(html, /Fresh A/);
+  assert.doesNotMatch(html, /· proto-a/);
+  assert.match(html, /Production UI/);
   assert.match(html, /aria-current="true"/);
 });
 
-test("sample label appears on sample surfaces and never on blank surfaces for A, B, and C", () => {
+test("sample label appears once per sample screen body and never in nav or on blank surfaces for A, B, and C", () => {
   const sample = makeSampleState();
   const blank = makeBlankState();
 
   for (const { id, mod } of DIRS) {
-    assert.match(mod.renderNav("today", sample), /Sample/i, `dir ${id} nav sample`);
-    assert.match(mod.renderToday(sample, {}), /Sample/i, `dir ${id} today sample`);
-    assert.match(mod.renderProof(sample, {}), /Sample/i, `dir ${id} proof sample`);
+    assert.doesNotMatch(mod.renderNav("today", sample), /\bSample\b/i, `dir ${id} nav must not repeat sample`);
+    const todayText = mod.renderToday(sample, {}).replace(/<[^>]+>/g, " ");
+    const proofText = mod.renderProof(sample, {}).replace(/<[^>]+>/g, " ");
+    assert.equal(
+      (todayText.match(/\bSample\b/gi) || []).length,
+      1,
+      `dir ${id} Today visible text should carry exactly one Sample label`
+    );
+    assert.equal(
+      (proofText.match(/\bSample\b/gi) || []).length,
+      1,
+      `dir ${id} Proof visible text should carry exactly one Sample label`
+    );
 
     assert.doesNotMatch(mod.renderNav("today", blank), /\bSample\b/i, `dir ${id} nav blank`);
     assert.doesNotMatch(mod.renderToday(blank, {}), /\bSample\b/i, `dir ${id} today blank`);
@@ -295,22 +392,28 @@ test("module gating respects visibleTabs across A, B, and C", () => {
   }
 });
 
-test("action contract, research mechanisms, seal overlay, and helpers across A, B, and C", () => {
-  assert.equal(
-    buildCueLine({ label: "Deep work", time: "9:00 AM" }, { label: "Coffee" }, 1),
-    "IF after Coffee (9a) → THEN Deep work"
-  );
-  assert.match(renderUnknownRouteNotice("#wat"), /data-action="set-tab" data-tab="today"/);
+test("action contract, seal cue, trigger-only cue line, hero art, and structural anti-sameness", () => {
+  // Cue line never repeats the block title verbatim
+  const cue = buildCueLine({ label: "Deep work", time: "9:00 AM" }, { label: "Coffee" });
+  assert.equal(cue, "IF after Coffee · 9a");
+  assert.doesNotMatch(cue, /Deep work/);
+  assert.equal(buildCueLine({ label: "Morning routine", time: "7:30 AM" }, null), "At 7:30a");
+  assert.equal(buildCueLine({ label: "Open task", time: "" }, null), "Anytime");
+
+  assert.match(renderUnknownRouteNotice("#wat"), /No view at #wat/);
+  assert.match(renderUnknownRouteNotice("#wat"), /Stay on Today/);
   assert.match(renderEntrySkeleton("a"), /data-dir-skeleton[^>]*aria-busy="true"/);
 
-  const sample = makeSampleState();
-  const restState = makeBlankState({
+  const sample = makeSampleState(); // 1 of 2 core done => next tap seals the day
+  const today = todayKey();
+  const restState = makeBlankState({ settings: { buildDays: [] } });
+  const sealedState = makeBlankState({
+    completions: { [today]: { b1: true, r1: true } },
     settings: { buildDays: [] },
   });
-  const today = todayKey();
 
   for (const { id, mod } of DIRS) {
-    const entry = mod.renderEntry();
+    const entry = mod.renderEntry({}, sample, { pathname: "/", search: `?dir=${id}`, hash: "" });
     for (const action of [
       "welcome-demo",
       "welcome-start-setup",
@@ -319,43 +422,118 @@ test("action contract, research mechanisms, seal overlay, and helpers across A, 
     ]) {
       assert.match(entry, new RegExp(`data-action="${action}"`), `dir ${id} entry ${action}`);
     }
+    assert.match(entry, /Set up my track/, `dir ${id} entry setup CTA`);
+    assert.match(entry, /Start with starter blocks/, `dir ${id} entry starter CTA`);
+    assert.match(entry, /dir-compare-strip/, `dir ${id} entry compare cards`);
+    assert.doesNotMatch(entry, /<svg\b/, `dir ${id} entry has no shape-illustration SVG`);
+    assert.doesNotMatch(
+      entry,
+      /dir-a-hero-art|dir-b-hero-art|dir-c-daylight-study/,
+      `dir ${id} entry removes legacy shape-art hero`
+    );
+    const expectedHeroClass =
+      id === "a" ? /dir-a-hero-folio/ : id === "b" ? /dir-b-hero-strip/ : /dir-c-hero-plate/;
+    assert.match(entry, expectedHeroClass, `dir ${id} entry uses typographic hero`);
     assert.match(entry, /data-dir-skeleton/, `dir ${id} entry skeleton`);
     assert.match(entry, /aria-busy="true"/, `dir ${id} entry aria-busy`);
-    assert.match(entry, /IF .*→ THEN/i, `dir ${id} entry cue line`);
-    assert.match(entry, /rest/i, `dir ${id} entry rest copy`);
 
-    // Today with missed earlier block (late evening)
-    const todayHtml = mod.renderToday(sample, { selectedDate: today }, { nowMins: 23 * 60 });
-    assert.match(todayHtml, /data-action="toggle-block"/, `dir ${id} today toggle-block`);
-    assert.match(todayHtml, /data-action="select-date"/, `dir ${id} today select-date`);
-    assert.match(todayHtml, /data-action="today-mode"/, `dir ${id} today today-mode`);
-    assert.match(todayHtml, /aria-live="polite"/, `dir ${id} today aria-live`);
-    assert.match(todayHtml, /IF .*→ THEN/, `dir ${id} today cue line`);
-    assert.match(todayHtml, /carr/i, `dir ${id} today carry copy`);
-    assert.doesNotMatch(todayHtml, /streak broken|you failed/i, `dir ${id} no shame`);
+    // Last core block button explicitly says seal day + count + reopen helper + morph hook
+    const lastCoreHtml = mod.renderToday(sample, { selectedDate: today }, { nowMins: 23 * 60 });
+    assert.match(lastCoreHtml, /data-morph-check/, `dir ${id} morph hook`);
+    assert.match(lastCoreHtml, /data-will-seal="true"/, `dir ${id} will-seal flag`);
+    assert.match(lastCoreHtml, /Check \+ seal day · 2\/2/i, `dir ${id} seal cue label with count`);
+    assert.match(lastCoreHtml, /Uncheck anytime to reopen/i, `dir ${id} reopen helper`);
+    assert.match(lastCoreHtml, /aria-live="polite"/, `dir ${id} aria-live`);
+    assert.match(lastCoreHtml, /carried/i, `dir ${id} carry copy`);
+    assert.doesNotMatch(lastCoreHtml, /streak broken|you failed/i, `dir ${id} no shame`);
 
-    // Rest day sealing copy
+    // Rest day open shows remaining count to seal
     const restHtml = mod.renderToday(restState, { selectedDate: today }, { nowMins: 7 * 60 });
-    assert.match(restHtml, /rest/i, `dir ${id} rest day label`);
+    assert.match(restHtml, /Rest day · 1 to seal/i, `dir ${id} rest remaining`);
 
-    // Celebrate overlay (no confetti burst)
-    const celebrate = mod.renderCelebrate(
-      { date: today, doneCore: 2, coreCount: 2 },
-      sample
-    );
+    // Sealed day card includes reopen note
+    const sealedHtml = mod.renderToday(sealedState, { selectedDate: today }, { nowMins: 12 * 60 });
+    assert.match(sealedHtml, /Uncheck a core block to reopen/i, `dir ${id} sealed reopen note`);
+
+    // Celebrate overlay (flat, no confetti, reopen guidance, Done outcome)
+    const celebrate = mod.renderCelebrate({ date: today, doneCore: 2, coreCount: 2 }, sample);
     assert.match(celebrate, /data-action="share-progress"/, `dir ${id} celebrate share`);
     assert.match(celebrate, /data-action="dismiss-celebrate"/, `dir ${id} celebrate dismiss`);
-    assert.doesNotMatch(celebrate, /class="burst"/, `dir ${id} no confetti burst`);
+    assert.match(celebrate, /Uncheck a core block to reopen/i, `dir ${id} celebrate reopen`);
+    assert.match(celebrate, />\s*DONE\s*<\/button>|>\s*Done\s*<\/button>/i, `dir ${id} celebrate Done`);
+    assert.doesNotMatch(celebrate, /class="burst"/, `dir ${id} no confetti`);
+  }
 
-    // Proof screen (no fake chart svg)
-    const proof = mod.renderProof(sample, {});
-    assert.match(proof, /data-action="share-progress"/, `dir ${id} proof share`);
-    assert.match(proof, /data-action="proof-share-scope"/, `dir ${id} proof scope`);
-    assert.doesNotMatch(proof, /<svg[^>]*chart/i, `dir ${id} no fake chart`);
+  // Distinct structural skeletons across A, B, and C + ruled-index-only Proof + no repeats
+  const aNav = dirA.renderNav("today", sample);
+  const aToday = dirA.renderToday(sample, { selectedDate: today });
+  const aProof = dirA.renderProof(sample, {});
+  assert.match(aToday, /dir-a-masthead/);
+  assert.match(aToday, /dir-a-edition-num/);
+  assert.doesNotMatch(aToday, /dir-a-meta-bar/);
+  assert.match(aToday, /dir-a-edition-feature/);
+  assert.match(aToday, /dir-a-work-index/);
+  assert.match(aProof, /dir-a-ledger/);
+  assert.match(aProof, /dir-a-summary-index/);
+  assert.doesNotMatch(aProof, /dir-a-summary-line|proof-bento|proof-tile/);
+  assert.ok(
+    ((`${aNav} ${aToday}`).replace(/<[^>]+>/g, " ").match(/Dawn Board/gi) || []).length <= 1,
+    "A nav + Today repeats Dawn Board at most once"
+  );
+  const desktopAsideBlock = mainJs.slice(
+    mainJs.indexOf("function renderDesktopAside"),
+    mainJs.indexOf("function syncHashForCurrentTab")
+  );
+  assert.doesNotMatch(desktopAsideBlock, /Dawn Board/, "renderDesktopAside must not repeat Dawn Board");
+
+  const bToday = dirB.renderToday(sample, { selectedDate: today });
+  const bProof = dirB.renderProof(sample, {});
+  assert.match(bToday, /dir-b-chassis/);
+  assert.match(bToday, /dir-b-deck/);
+  assert.match(bToday, /dir-b-keypad/);
+  assert.match(bToday, /dir-b-keycap-active/);
+  assert.match(bToday, /dir-b-keycap\b/);
+  assert.doesNotMatch(bToday, /01 · NEXT BLOCK/);
+  assert.doesNotMatch(bToday, /02 · ALL BLOCKS/);
+  assert.doesNotMatch(bToday, />TODAY</);
+  assert.match(bToday, /dir-b-seq-list/);
+  assert.match(bProof, /dir-b-table/);
+  assert.match(bProof, /dir-b-summary-index/);
+  assert.doesNotMatch(bProof, />PROOF</);
+  assert.doesNotMatch(bProof, /dir-b-proof-top|dir-b-meter-rail|proof-bento|proof-tile/);
+
+  const cNav = dirC.renderNav("today", sample);
+  const cToday = dirC.renderToday(sample, { selectedDate: today });
+  const cProof = dirC.renderProof(sample, {});
+  assert.match(cToday, /dir-c-spread/);
+  assert.match(cToday, /dir-c-issue-num/);
+  assert.match(cToday, /dir-c-contents/);
+  assert.match(cToday, /dir-c-contents-num/);
+  assert.doesNotMatch(cToday, /dir-c-daylight-strip/);
+  assert.doesNotMatch(cToday, /dir-c-daylight-study/);
+  assert.doesNotMatch(cToday, /c-wall-compact/);
+  assert.doesNotMatch(cToday.replace(/<[^>]+>/g, " "), /Day\s+\d+\s+of\s+\d+/i);
+  assert.ok(
+    ((`${cNav} ${cToday}`).replace(/<[^>]+>/g, " ").match(/Training camp/gi) || []).length <= 1,
+    "C nav + Today repeats Training camp at most once"
+  );
+  assert.match(cProof, /dir-c-archive-list/);
+  assert.match(cProof, /dir-c-summary-index/);
+  assert.doesNotMatch(cProof, /dir-c-wall-tile|dir-c-hero-count|proof-bento|proof-tile/);
+
+  // Open day with >1 core left shows count + next-state helper on Check button and only ONE header seal count
+  const multiOpen = makeSampleState();
+  multiOpen.completions = {};
+  for (const { id, mod } of DIRS) {
+    const html = mod.renderToday(multiOpen, { selectedDate: today }, { nowMins: 7 * 60 });
+    assert.match(html, /2 to seal/i, `dir ${id} shows remaining count once`);
+    assert.doesNotMatch(html, /left to seal today/i, `dir ${id} drops duplicate helper count`);
+    assert.match(html, /Check · 1\/2/i, `dir ${id} non-last Check includes count`);
+    assert.match(html, /Next up: Deep work \(1 more to seal\)\./, `dir ${id} non-last Check helper names next state`);
   }
 });
 
-test("direction CSS tokens meet WCAG 2.2 AA contrast across A, B, and C", () => {
+test("direction CSS tokens meet WCAG 2.2 AA contrast (incl. B mono) and A body is non-condensed", () => {
   const markers = [
     'html[data-direction="a"]',
     'html[data-direction="a"][data-theme="light"]',
@@ -377,6 +555,7 @@ test("direction CSS tokens meet WCAG 2.2 AA contrast across A, B, and C", () => 
       ["--text", "--surface"],
       ["--mute", "--surface"],
       ["--mute", "--surface-2"],
+      ["--mute", "--control-bg"],
       ["--input-placeholder", "--input-bg"],
       ["--build", "--page-bg"],
       ["--build-ink", "--build"],
@@ -394,5 +573,13 @@ test("direction CSS tokens meet WCAG 2.2 AA contrast across A, B, and C", () => 
       assert.ok(ratio(t["--signal"], t["--page-bg"]) >= 4.5, `${marker} --signal on --page-bg`);
       assert.ok(ratio(t["--signal-ink"], t["--signal"]) >= 4.5, `${marker} --signal-ink on --signal`);
     }
+  }
+
+  // Direction A body/buttons/focus title must use Plus Jakarta Sans (--dir-font-body), not Oswald
+  for (const sel of [".dir-a-cta-main", ".dir-a-focus-title", ".dir-a-check-btn", ".dir-a-row-title"]) {
+    const idx = directionsCss.indexOf(`\n${sel} {`);
+    assert.ok(idx >= 0, `${sel} rule exists`);
+    const block = directionsCss.slice(idx, directionsCss.indexOf("}", idx));
+    assert.match(block, /font-family:\s*var\(--dir-font-body\)/, `${sel} uses non-condensed body font`);
   }
 });

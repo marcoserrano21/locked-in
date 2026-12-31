@@ -7,8 +7,8 @@ export const copy = {
     editEyebrow: "Today · Edit",
     editTitle: "Edit the track",
     editSubtitle: (day, length) => `Day ${day} of ${length}. Change structure here. Check blocks in Track.`,
-    softNote: "Soft targets don't count toward streak.",
-    nowSubtitle: "One block at a time. Core counts. Soft doesn't.",
+    softNote: "Optional blocks don't count toward streak.",
+    nowSubtitle: "One block at a time. Core counts. Optional doesn't.",
     sealedTitle: "All core blocks done.",
     noBlocks: "No blocks for this day.",
     emptyTrack: "Build your first blocks in Edit. One track. No clutter.",
@@ -51,16 +51,16 @@ export const copy = {
     customSave: "Set length",
   },
   coach: {
-    emptyWizard: "No week template yet. Finish setup or open Edit and build the track.",
-    streakRisk: "Core still open. Midnight doesn't care about your mood.",
-    mondayFlow: "Monday money block. Weekly Flow is still open.",
-    workoutBlock: "Workout block's still open. Log it while it's fresh.",
-    workoutLate: "Workout block still open and it's late. Log before midnight.",
+    emptyWizard: "No blocks yet. Add them in Edit.",
+    streakRisk: "Core blocks are still open today.",
+    mondayFlow: "Weekly flow still open.",
+    workoutBlock: "Workout block still open.",
+    workoutLate: "Workout block still open.",
     moneySoft: (pct, isMiles = false) =>
       isMiles
-        ? `Miles at ${pct}% of soft stop. Respect the bridge.`
-        : `Money target at ${pct}% of soft stop. Respect your limit.`,
-    reviewEarly: (day, length, n) => `Day ${day} of ${length}. ${n} review answer${n === 1 ? "" : "s"} still open. Early beats surprise.`,
-    reviewLate: (day, length) => `Day ${day} of ${length}. Over half of your review is unanswered. Finish strong.`,
+        ? `At ${pct}% of your Miles limit.`
+        : `At ${pct}% of your Money limit.`,
+    reviewEarly: (_day, _length, n) => `${n} review answer${n === 1 ? "" : "s"} open in Proof.`,
+    reviewLate: () => "Review is over half unanswered in Proof.",
   },
 };

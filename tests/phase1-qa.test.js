@@ -266,7 +266,7 @@ test("Today shows at most one nudge card at a time (backup first, then install)"
   });
   const secondHtml = renderToday(backupDismissed, { todayMode: "track" }, { canInstall: true, standalone: false });
   assert.equal((secondHtml.match(/data-region="today-nudge"/g) || []).length, 1);
-  assert.equal((secondHtml.match(/>Not now</g) || []).length, 1);
+  assert.equal((secondHtml.match(/>Don't remind me</g) || []).length, 1);
   assert.match(secondHtml, /data-action="install-pwa"/);
   assert.doesNotMatch(secondHtml, /Export JSON/);
 });

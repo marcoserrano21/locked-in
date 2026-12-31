@@ -46,10 +46,13 @@ export function coachHints(state, opts = {}) {
   }
 
   if (blocks.length && isToday && streakAtRisk(state)) {
+    const left = Math.max(0, completion.coreCount - completion.doneCore);
     hints.push({
       id: "streak-risk",
-      message: copy.coach.streakRisk,
-      action: null,
+      message: `${left} core still open today.`,
+      action: "set-tab",
+      actionLabel: "Open Today",
+      tab: "today",
     });
   }
 
@@ -58,9 +61,9 @@ export function coachHints(state, opts = {}) {
     if (flowIncomplete) {
       hints.push({
         id: "monday-flow",
-        message: state.settings?.hustleMode === "creator" ? "Weekly creator flow is still open." : copy.coach.mondayFlow,
+        message: copy.coach.mondayFlow,
         action: "open-hustle-flow",
-        actionLabel: "Open Hustle Flow",
+        actionLabel: "Open Hustle",
       });
     }
   }
@@ -76,7 +79,7 @@ export function coachHints(state, opts = {}) {
       id: "workout-block",
       message: hour >= 20 ? copy.coach.workoutLate : copy.coach.workoutBlock,
       action: "open-fitness-today",
-      actionLabel: "Open Fitness",
+      actionLabel: "Open Train",
     });
   }
 

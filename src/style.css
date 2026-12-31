@@ -877,7 +877,6 @@ body {
 
   .fitness-set-row.is-done {
     opacity: 0.55;
-    box-shadow: inset 3px 0 0 var(--build);
     text-decoration: line-through;
     text-decoration-color: color-mix(in srgb, var(--mute) 55%, transparent);
   }
@@ -2659,18 +2658,20 @@ body {
   }
 
   .fitness-exercise-card.is-drop-target {
-    outline: 2px solid var(--build);
+    outline: 2px dashed var(--text-soft);
     outline-offset: 2px;
   }
 
   .fitness-exercise-card.is-drop-before,
   .fitness-pair-group.is-drop-before {
-    box-shadow: inset 0 3px 0 0 var(--build);
+    background: color-mix(in srgb, var(--rail) 35%, var(--bg-elev));
+    transform: translateY(2px);
   }
 
   .fitness-exercise-card.is-drop-after,
   .fitness-pair-group.is-drop-after {
-    box-shadow: inset 0 -3px 0 0 var(--build);
+    background: color-mix(in srgb, var(--rail) 35%, var(--bg-elev));
+    transform: translateY(-2px);
   }
 
   .fitness-dnd-badge {

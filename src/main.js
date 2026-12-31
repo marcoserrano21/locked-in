@@ -129,7 +129,7 @@ import {
 import { generateWorkoutPlan } from "./fitness-plan.js";
 import { mergePlaybookFor } from "./hustle-playbook.js";
 import { getHustlePack, hustleModeConfig, normalizeHustleMode } from "./hustle-packs.js";
-import { backupFilename, formatBackupDate } from "./backup.js";
+import { backupFilename, formatBackupDate, formatBackupImportError } from "./backup.js";
 import { completionForDate } from "./streaks.js";
 import { applyTheme, applyTextSize, cycleTheme, getStoredTheme } from "./theme.js";
 import { enableBlockReminders, scheduleNextBlockReminder } from "./reminders.js";
@@ -332,8 +332,9 @@ function withReplaceConfirm(sessionId, exerciseId, onProceed) {
   }
   openConfirm({
     title: "Replace exercise?",
-    message: "Its completed sets will be cleared. The rest of today's session stays unchanged.",
-    confirmLabel: "Replace",
+    message: "Its logged sets clear. Other exercises stay.",
+    confirmLabel: "Replace exercise",
+    cancelLabel: "Keep exercise",
     danger: true,
     onConfirm: onProceed,
   });
@@ -374,16 +375,39 @@ function showFlash(type, message) {
 
 function renderBootError(message) {
   dismissSplash();
+  const guestId = getActiveGuestId();
+  const scopeLabel = guestId ? `guest slot (${guestId})` : "this device's";
+  const rawKey = storeKeyForGuest();
   app.innerHTML = `
     <section class="screen p-4">
       <p class="eyebrow" style="color:var(--danger)">Startup error</p>
-      <h1 class="display text-3xl mt-1">Could not load your track</h1>
-      <p class="mt-3 text-sm" style="color:var(--mute)">${String(message || "Unknown error").replace(/[<>&]/g, "")}</p>
-      <button type="button" class="btn btn-primary mt-5 w-full" id="boot-reset">Clear saved data & reload</button>
+      <h1 class="display text-3xl mt-1">Your saved track would not load</h1>
+      <p class="mt-3 text-sm" style="color:var(--mute)">Nothing was deleted. Download recovery data first, then clear only if that fails.</p>
+      <p class="mt-2 text-xs" style="color:var(--mute)" id="boot-recovery-note"></p>
+      <div class="mt-5 flex flex-col gap-2">
+        <button type="button" class="btn btn-primary w-full" id="boot-recovery">Download recovery</button>
+        <button type="button" class="btn w-full" id="boot-reset">Clear ${escapeHtml(scopeLabel)} data and reload</button>
+      </div>
     </section>`;
+  document.getElementById("boot-recovery")?.addEventListener("click", () => {
+    const raw = getRecoveryData() || localStorage.getItem(rawKey);
+    const note = document.getElementById("boot-recovery-note");
+    if (!raw) {
+      if (note) note.textContent = "No recovery file on this device. Import a backup after reloading.";
+      return;
+    }
+    const blob = new Blob([raw], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `locked-in-recovery-${todayKey()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    if (note) note.textContent = "Recovery file downloaded.";
+  });
   document.getElementById("boot-reset")?.addEventListener("click", () => {
-    localStorage.removeItem(storeKeyForGuest());
-    if (!getActiveGuestId()) {
+    localStorage.removeItem(rawKey);
+    if (!guestId) {
       localStorage.removeItem("marco-tracker-v3");
       localStorage.removeItem("marco-tracker-v2");
       localStorage.removeItem("marco-tracker-v1");
@@ -407,7 +431,7 @@ function ensureTipsModal() {
   // Tips open only via explicit user action (open-tips).
 }
 
-function renderDesktopAside(curState, curUi) {
+function renderDesktopAside(curState, curUi, opts = {}) {
   if (!curState) return "";
   const isSample = curState.preset === "marco";
   const prog = challengeProgress(curState.challenge);
@@ -416,9 +440,9 @@ function renderDesktopAside(curState, curUi) {
   const completion = completionForDate(curState, realToday);
   const pct = completion.coreCount ? Math.round((completion.doneCore / completion.coreCount) * 100) : 0;
   const runValue = !prog.started && prog.status === "upcoming"
-    ? `Starts in ${prog.daysUntilStart}d`
+    ? `Starts in ${prog.daysUntilStart} ${prog.daysUntilStart === 1 ? "day" : "days"}`
     : prog.status === "completed"
-      ? `Done ${prog.lengthDays}/${prog.lengthDays}`
+      ? `Finished · Day ${prog.lengthDays}/${prog.lengthDays}`
       : `Day ${prog.dayNumber}/${prog.lengthDays}`;
 
   const lastBackup = formatBackupDate(curState.settings?.lastBackupAt);
@@ -432,45 +456,44 @@ function renderDesktopAside(curState, curUi) {
     const maintLabels = DAY_NAMES.filter((_, idx) => !buildDays.includes(idx));
     const tomorrow = dateKey(addDays(parseDateKey(realToday), 1));
     const tomDow = new Date(`${tomorrow}T12:00:00`).getDay();
-    const tomType = dayType(tomDow, curState) === "foundation" ? "Build day" : "Maintenance";
+    const tomType = dayType(tomDow, curState) === "foundation" ? "Build" : "Rest";
     const tomFirst = sortBlocksChronological(resolveBlocksForDate(curState, tomorrow))[0];
     const tomFirstLabel = tomFirst?.time ? `first block ${formatTimeShort(tomFirst.time)}` : "no blocks yet";
     contextCard = `
       <section class="panel-quiet space-y-2">
-        <p class="eyebrow mb-0">Week rhythm</p>
+        <p class="eyebrow mb-0">Week</p>
         <p class="text-sm" style="color:var(--text-soft)"><strong>Build:</strong> ${escapeHtml(buildLabels.length ? buildLabels.join(", ") : "none")}</p>
-        <p class="text-sm" style="color:var(--text-soft)"><strong>Maintain:</strong> ${escapeHtml(maintLabels.length ? maintLabels.join(", ") : "none")}</p>
+        <p class="text-sm" style="color:var(--text-soft)"><strong>Rest:</strong> ${escapeHtml(maintLabels.length ? maintLabels.join(", ") : "none")}</p>
         <p class="help-text pt-1">Tomorrow (${escapeHtml(DAY_NAMES[tomDow])}): ${escapeHtml(tomType)} · ${escapeHtml(tomFirstLabel)}</p>
       </section>`;
   } else {
     const blocks = resolveBlocksForDate(curState, realToday);
     const doneLookup = curState.completions?.[realToday] || {};
     const { focus, mode, missed = [] } = findNextCoreBlock(blocks, doneLookup, nowMinutes());
-    const missedSuffix = missed.length ? ` · ${missed.length} missed` : "";
+    const carriedSuffix = missed.length ? ` · ${missed.length} carried` : "";
     const pulseLine = completion.complete
-      ? "Day sealed. All core blocks done."
+      ? "Day sealed."
       : focus
         ? mode === "now"
-          ? `Now: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${missedSuffix}`
+          ? `Now: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${carriedSuffix}`
           : mode === "catchup"
-            ? `Catch-up (missed): ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}`
+            ? `Carried: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}`
             : mode === "next"
-              ? `Next: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${missedSuffix}`
-              : `Open: ${focus.label}${missedSuffix}`
+              ? `Next: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${carriedSuffix}`
+              : `Next: ${focus.label}${carriedSuffix}`
         : blocks.length
           ? `${completion.doneCore}/${completion.coreCount} core done`
           : "No blocks scheduled today.";
     contextCard = `
       <section class="panel-quiet space-y-2">
-        <p class="eyebrow mb-0">Today's pulse</p>
+        <p class="eyebrow mb-0">Today</p>
         <p class="text-sm font-semibold" style="color:var(--text)">${escapeHtml(pulseLine)}</p>
-        <p class="help-text">${completion.doneCore}/${completion.coreCount} core complete</p>
       </section>`;
   }
 
   return `
     <section class="panel space-y-3">
-      <p class="eyebrow mb-0">${isSample ? "Run status · Sample" : "Run status"}</p>
+      <p class="eyebrow mb-0">${isSample && !opts.hideSampleLabel ? "Sample track" : isSample ? "Current track" : "Your track"}</p>
       <p class="display text-3xl" style="color:var(--build)">${escapeHtml(runValue)}</p>
       <div class="desktop-rail-metrics">
         <div>
@@ -487,9 +510,9 @@ function renderDesktopAside(curState, curUi) {
     ${contextCard}
     <section class="panel-quiet space-y-1.5">
       <p class="eyebrow mb-0">On this device</p>
-      <p class="text-sm" style="color:var(--text-soft)">Local-first storage · No account</p>
-      <p class="help-text">Last export: ${escapeHtml(lastBackup)}</p>
-      <p class="help-text">Manage exports in Profile -&gt; Data.</p>
+      <p class="text-sm" style="color:var(--text-soft)">No account. Data stays here.</p>
+      <p class="help-text">Last backup: ${escapeHtml(lastBackup)}</p>
+      <p class="help-text">Backups live in Profile → Data.</p>
     </section>`;
 }
 
@@ -843,12 +866,12 @@ function sealFitnessSession(sessionId) {
   if (ui.celebrate?.type === "fitness") return false;
   const session = (state.fitnessLog || []).find((w) => w.id === sessionId);
   if (!session || session.completedAt) {
-    showToast("Workout already sealed");
+    showToast("Workout already sealed. History has it.");
     return false;
   }
   const gate = canCompleteWorkout(session);
   if (!gate.ok) {
-    showToast(gate.reason || "Fill weight and reps on every set");
+    showToast(gate.reason || "Not sealed yet. Fill weight and reps on every set.");
     return false;
   }
   const payload = completeWorkout(sessionId);
@@ -873,20 +896,21 @@ function endFitnessSessionEarly(sessionId) {
   if (ui.celebrate?.type === "fitness") return false;
   const session = (state.fitnessLog || []).find((w) => w.id === sessionId);
   if (!session || session.completedAt) {
-    showToast("Workout already sealed");
+    showToast("Workout already sealed. History has it.");
     return false;
   }
   const hasWork =
     (session.exercises || []).some((ex) => (ex.sets || []).some((s) => s.done)) ||
     (session.exercises || []).length > 0;
   if (!hasWork) {
-    showToast("Nothing to seal yet");
+    showToast("Log a set first, then seal.");
     return false;
   }
   openConfirm({
-    title: "End session early?",
-    message: "Logged sets are saved. Incomplete sets stay incomplete.",
-    confirmLabel: "End session",
+    title: "End workout now?",
+    message: "Logged sets save. Unfinished sets stay open.",
+    confirmLabel: "End workout",
+    cancelLabel: "Keep training",
     onConfirm: () => {
       const payload = endWorkoutSession(sessionId);
       if (!payload) return;
@@ -915,7 +939,7 @@ function downloadExport() {
   a.click();
   URL.revokeObjectURL(url);
   markBackupExported();
-  showToast("Backup exported");
+  showToast("Backup downloaded");
 }
 
 function closeDateField(field) {
@@ -1380,7 +1404,7 @@ app.addEventListener("click", (event) => {
     pendingUndoFn = null;
     toastController.completeUndo();
     if (fn) fn();
-    toastController.showToast("Undone");
+    toastController.showToast("Change undone");
     return;
   }
 
@@ -1392,7 +1416,7 @@ app.addEventListener("click", (event) => {
   if (action === "download-recovery") {
     const raw = getRecoveryData();
     if (!raw) {
-      showToast("No recovery data found");
+      showToast("No recovery file on this device. Import a backup instead.");
       return;
     }
     const blob = new Blob([raw], { type: "application/json" });
@@ -1417,14 +1441,13 @@ app.addEventListener("click", (event) => {
       syncThemeAndTextSize(state, { force: true });
       clearModalState();
       setUi({
-        flash: { type: "ok", message: "Backup imported. Data restored on this device." },
+        flash: { type: "ok", message: "Backup imported. This device now shows the restored track." },
         tab: "profile",
       });
-      showToast("Import complete");
     } catch (error) {
       console.warn(error);
       clearModalState();
-      showFlash("error", error?.message || "Could not import that backup file.");
+      showFlash("error", formatBackupImportError(error));
     }
     return;
   }
@@ -1468,7 +1491,7 @@ app.addEventListener("click", (event) => {
   if (action === "set-hustle-mode") {
     const mode = normalizeHustleMode(t.dataset.mode);
     updateSettings({ hustleMode: mode });
-    showToast(mode === "creator" ? "Creator pipeline mode" : "Client outreach mode");
+    showToast(mode === "creator" ? "Creator mode" : "Outreach mode");
     return;
   }
 
@@ -1486,7 +1509,7 @@ app.addEventListener("click", (event) => {
       })),
       scripts: { ...(pack.scripts || {}) },
     });
-    showToast(`Loaded ${pack.label} starter`);
+    showToast(`${pack.label} starter loaded. Edit anytime.`);
     return;
   }
 
@@ -1567,15 +1590,15 @@ app.addEventListener("click", (event) => {
     const settings = state.fitnessSettings || defaultFitnessSettings();
     const why = settings.trainWhy || [];
     if (!settings.goal) {
-      showToast("Pick an outcome");
+      showToast("Pick an outcome.");
       return;
     }
     if (!why.length) {
-      showToast("Pick at least one why");
+      showToast("Pick at least one reason.");
       return;
     }
     if (!(settings.equipmentAvailable || []).length) {
-      showToast("Pick at least one piece of equipment");
+      showToast("Pick at least one equipment option.");
       return;
     }
     const restSeconds = restSecondsForGoal(settings.goal);
@@ -1760,15 +1783,16 @@ app.addEventListener("click", (event) => {
         ...(settings.goal ? { restSeconds: restSecondsForGoal(settings.goal) } : {}),
       });
       clearModalState();
-      showToast(plan.length ? `Built ${plan.length} exercises` : "No matches for your equipment");
+      showToast(plan.length ? `${plan.length} exercises added` : "No exercises match that equipment. Add gear or pick bodyweight.");
     };
     if (existing?.id) {
       const hasLoggedWork = (existing.exercises || []).some((ex) => (ex.sets || []).some((set) => set.done));
       if (hasLoggedWork) {
         openConfirm({
           title: "Replace today's workout?",
-          message: "Completed exercise logs in today's active workout will be cleared.",
-          confirmLabel: "Replace plan",
+          message: "Logged sets in the current workout clear.",
+          confirmLabel: "Replace workout",
+          cancelLabel: "Keep workout",
           danger: true,
           onConfirm: applyPlan,
         });
@@ -1920,7 +1944,7 @@ app.addEventListener("click", (event) => {
     blockExercise(name);
     deleteFitnessExercise(t.dataset.session, t.dataset.exercise);
     setUi({ openExerciseMenu: null });
-    showToast("Won't recommend again");
+    showToast(`${name} will not be suggested again`);
     return;
   }
 
@@ -1931,14 +1955,15 @@ app.addEventListener("click", (event) => {
     if (setId) {
       deleteFitnessSet(sessionId, exerciseId, setId);
       setUi({ openExerciseMenu: null });
-      showToast("Deleted");
+      showToast("Set deleted");
       return;
     }
     setUi({ openExerciseMenu: null });
     openConfirm({
       title: "Delete exercise?",
-      message: "Remove this exercise and its sets from today's session?",
-      confirmLabel: "Delete",
+      message: "Removes it and its sets from today. Undo appears after.",
+      confirmLabel: "Delete exercise",
+      cancelLabel: "Keep exercise",
       danger: true,
       onConfirm: () => {
         offerFitnessUndo(sessionId, "Exercise removed");
@@ -1966,7 +1991,7 @@ app.addEventListener("click", (event) => {
         : { name, startedAt: todayKey(), weekIndex: 1 },
     });
     setUi({ openExerciseMenu: null });
-    showToast(same ? `Focus · Week ${prev.weekIndex}` : `Focus · ${name}`);
+    showToast(same ? `Focus set: Week ${prev.weekIndex}` : `Focus set: ${name}`);
     return;
   }
 
@@ -2011,7 +2036,7 @@ app.addEventListener("click", (event) => {
     const list =
       preset === "bodyweight" ? ["bodyweight"] : EQUIPMENT_OPTIONS.map((opt) => opt.id);
     setEquipmentAvailable(list);
-    showToast(preset === "bodyweight" ? "Bodyweight only selected" : "Full gym selected");
+    showToast(preset === "bodyweight" ? "Bodyweight only" : "Full gym");
     return;
   }
 
@@ -2148,8 +2173,9 @@ app.addEventListener("click", (event) => {
     const exerciseId = t.dataset.exercise;
     openConfirm({
       title: "Delete exercise?",
-      message: "Remove this exercise and its sets from today's session?",
-      confirmLabel: "Delete",
+      message: "Removes it and its sets from today. Undo appears after.",
+      confirmLabel: "Delete exercise",
+      cancelLabel: "Keep exercise",
       danger: true,
       onConfirm: () => {
         offerFitnessUndo(sessionId, "Exercise removed");
@@ -2181,9 +2207,10 @@ app.addEventListener("click", (event) => {
       snapshot = { ...log[idx] };
     }
     openConfirm({
-      title: "Delete workout?",
-      message: "Remove this workout from your history? You can undo right after.",
-      confirmLabel: "Delete",
+      title: "Delete this workout?",
+      message: "Removes it from History. Undo appears after.",
+      confirmLabel: "Delete workout",
+      cancelLabel: "Keep workout",
       danger: true,
       onConfirm: () => {
         deleteWorkout(sessionId);
@@ -2214,14 +2241,13 @@ app.addEventListener("click", (event) => {
     loadMarcoDemo();
     syncThemeAndTextSize(state, { force: true });
     syncHashForCurrentTab({ replace: true });
-    showToast("Sample day loaded");
     return;
   }
 
   if (action === "welcome-just-start") {
     quickStartStarterDay();
     syncHashForCurrentTab({ replace: true });
-    showToast("Starter day ready. Tap Check on your first block.");
+    showToast("Starter blocks added. First block is up.");
     return;
   }
 
@@ -2312,7 +2338,7 @@ app.addEventListener("click", (event) => {
       });
       syncHashForCurrentTab({ replace: true });
       const first = String(ui.welcomeName || "").trim().split(/\s+/)[0] || "";
-      showToast(first ? `Welcome, ${first}` : "Track ready");
+      showToast(first ? `Track ready, ${first}.` : "Track ready.");
       return;
     }
     return;
@@ -2397,11 +2423,11 @@ app.addEventListener("click", (event) => {
   if (action === "welcome-challenge-length") {
     const days = Number(t.dataset.days);
     if (days === 90 && !state.settings?.premiumUnlocked) {
-      showToast("90-day challenges need beta preview. Turn it on under Profile, Beta.");
+      showToast("90-day tracks need Beta. Turn it on in Profile → Beta. Length unchanged.");
       return;
     }
     if (!setChallengeLength(days)) {
-      showToast("That length needs beta preview");
+      showToast(`${days}-day tracks need Beta. Turn it on in Profile → Beta. Length unchanged.`);
       return;
     }
     setUi({ welcomeChallengeLength: days });
@@ -2412,7 +2438,7 @@ app.addEventListener("click", (event) => {
     const focus = ui.welcomeFocus || state.settings?.welcomeFocus || "both";
     const eq = Array.isArray(ui.welcomeEquipment) ? ui.welcomeEquipment : defaultFitnessSettings().equipmentAvailable;
     if (focus !== "schedule" && !eq.length) {
-      showToast("Pick at least one equipment option");
+      showToast("Pick at least one equipment option.");
       return;
     }
     finishOnboarding({
@@ -2439,7 +2465,12 @@ app.addEventListener("click", (event) => {
     }
     syncHashForCurrentTab({ replace: true });
     const first = String(ui.welcomeName || "").trim().split(/\s+/)[0] || "";
-    showToast(first ? `Welcome, ${first}` : "Track ready");
+    showToast(first ? `Track ready, ${first}.` : "Track ready.");
+    return;
+  }
+
+  if (action === "commit-back") {
+    setUi({ modal: "welcome", welcomeStage: "onboarding", welcomeStep: 3 });
     return;
   }
 
@@ -2454,8 +2485,9 @@ app.addEventListener("click", (event) => {
     if (!sessionId) return;
     openConfirm({
       title: "Rebuild workout?",
-      message: "Current exercises stay until you save a new plan.",
-      confirmLabel: "Continue",
+      message: "Current exercises stay until you save the new plan.",
+      confirmLabel: "Start rebuild",
+      cancelLabel: "Keep current",
       onConfirm: () => {
         setUi({
           fitnessOpenExerciseId: null,
@@ -2468,7 +2500,7 @@ app.addEventListener("click", (event) => {
           fitnessRestPresetsOpen: false,
           rebuildSessionId: sessionId,
         });
-        showToast("Confirm setup, then pick muscles. Cancel keeps your plan.");
+        showToast("Save setup, then pick muscles. Cancel keeps your plan.");
       },
     });
     return;
@@ -2493,7 +2525,7 @@ app.addEventListener("click", (event) => {
   if (action === "confirm-restart-onboarding") {
     restartFromOnboarding();
     syncThemeAndTextSize(state, { force: true });
-    showToast("Welcome back to square one");
+    showToast("Setup restarted. Old track data cleared.");
     return;
   }
 
@@ -2503,7 +2535,11 @@ app.addEventListener("click", (event) => {
       enableBlockReminders().then((result) => {
         if (!result.ok) {
           updateSettings({ blockReminders: false });
-          showToast(result.reason === "unsupported" ? "Notifications not supported here" : "Permission needed for reminders");
+          showToast(
+            result.reason === "unsupported"
+              ? "Reminders stay off in this browser."
+              : "Reminders stay off. Allow notifications in browser settings to turn them on."
+          );
           return;
         }
         updateSettings({ blockReminders: true });
@@ -2519,14 +2555,14 @@ app.addEventListener("click", (event) => {
 
   if (action === "disable-premium-preview") {
     setPremiumUnlocked(false);
-    showToast("Beta preview off");
+    showToast("Beta features off");
     return;
   }
 
   if (action === "toggle-premium-beta") {
     const on = Boolean(t.checked);
     setPremiumUnlocked(on);
-    showToast(on ? "Beta preview on" : "Beta preview off");
+    showToast(on ? "Beta features on" : "Beta features off");
     return;
   }
 
@@ -2556,7 +2592,7 @@ app.addEventListener("click", (event) => {
     if (!url) return;
     navigator.clipboard?.writeText(url).then(
       () => showToast("Guest link copied"),
-      () => showToast("Could not copy link")
+      () => showToast("Link not copied. Nothing changed; try again.")
     );
     return;
   }
@@ -2568,7 +2604,7 @@ app.addEventListener("click", (event) => {
     if (!urls) return;
     navigator.clipboard?.writeText(urls).then(
       () => showToast("All beta links copied"),
-      () => showToast("Could not copy links")
+      () => showToast("Links not copied. Nothing changed; try again.")
     );
     return;
   }
@@ -2663,14 +2699,14 @@ app.addEventListener("click", (event) => {
     shareProgress(state, t.dataset.scope || "day", date, celebrate || undefined)
       .then((r) => {
         if (!r?.ok) return;
-        if (r.method === "download") showToast("Card saved");
-        else if (r.method === "clipboard") showToast("Copied to clipboard");
-        else showToast("Shared");
+        if (r.method === "download") showToast("Proof card saved to downloads");
+        else if (r.method === "clipboard") showToast("Proof card copied");
+        else showToast("Share sheet closed");
         if (fromCelebrate) {
           setUi({ celebrate: null, fitnessTab: "today" });
         }
       })
-      .catch(() => showToast("Share cancelled"));
+      .catch(() => {});
     return;
   }
 
@@ -2686,14 +2722,14 @@ app.addEventListener("click", (event) => {
       setUi({ tab: "today" });
       syncHashForCurrentTab({ replace: true });
     }
-    showToast(t.dataset.mode === "full" ? "Full app unlocked" : "Simple mode on");
+    showToast(t.dataset.mode === "full" ? "Full tabs on" : "Simple tabs on");
     return;
   }
 
   if (action === "set-fitness-level") {
     const level = normalizeExperienceLevel(t.dataset.level);
     patchFitnessSettings({ experienceLevel: level });
-    showToast(`Level saved · ${level}`);
+    showToast(`Level: ${level}`);
     return;
   }
 
@@ -2831,12 +2867,12 @@ app.addEventListener("click", (event) => {
         switchProfile(id);
         syncThemeAndTextSize(state, { force: true });
         if (prevId) {
-          offerUndo(`Switched to ${name}`, () => {
+          offerUndo(`Now on ${name}`, () => {
             switchProfile(prevId);
             syncThemeAndTextSize(state, { force: true });
           });
         } else {
-          showToast(`Switched to ${name}`);
+          showToast(`Now on ${name}`);
         }
       },
     });
@@ -2846,11 +2882,11 @@ app.addEventListener("click", (event) => {
   if (action === "create-profile") {
     const id = createProfile(t.dataset.kind || "blank");
     if (!id) {
-      showToast("Max 3 profiles on this device");
+      showToast("3 tracks max on this device. Remove one to add another.");
       return;
     }
     syncThemeAndTextSize(state, { force: true });
-    showToast(t.dataset.kind === "marco" ? "Sample profile added" : "Blank profile added");
+    showToast(t.dataset.kind === "marco" ? "Sample track added" : "Blank track added");
     return;
   }
 
@@ -2896,7 +2932,7 @@ app.addEventListener("click", (event) => {
   if (action === "delete-profile") {
     const profiles = listProfiles();
     if (profiles.length <= 1) {
-      showToast("Keep at least one profile");
+      showToast("One track must stay.");
       return;
     }
     const profile = profiles.find((p) => p.id === t.dataset.id);
@@ -2921,7 +2957,7 @@ app.addEventListener("click", (event) => {
         syncThemeAndTextSize(state, { force: true });
       });
     } else {
-      showToast(ok ? "Profile removed" : "Could not remove profile");
+      if (!ok) showToast("Track not removed. Nothing changed.");
     }
     return;
   }
@@ -2929,15 +2965,15 @@ app.addEventListener("click", (event) => {
   if (action === "set-challenge-length") {
     const days = Number(t.dataset.days);
     if (days === 90 && !state.settings?.premiumUnlocked) {
-      showToast("90-day challenges need beta preview. Turn it on under Profile, Beta.");
+      showToast("90-day tracks need Beta. Turn it on in Profile → Beta. Length unchanged.");
       return;
     }
     const ok = setChallengeLength(days);
     if (!ok) {
-      showToast("That length needs beta preview");
+      showToast(`${days}-day tracks need Beta. Turn it on in Profile → Beta. Length unchanged.`);
       return;
     }
-    showToast(`Challenge length ${days} days`);
+    showToast(`Track length: ${days} days`);
     return;
   }
 
@@ -2947,8 +2983,8 @@ app.addEventListener("click", (event) => {
     if (!text) return;
     navigator.clipboard
       ?.writeText(text)
-      .then(() => showToast("Copied"))
-      .catch(() => showToast("Copy failed"));
+      .then(() => showToast("Script copied"))
+      .catch(() => showToast("Not copied. Long-press to copy manually."));
     return;
   }
 
@@ -2973,6 +3009,7 @@ app.addEventListener("click", (event) => {
     const date = t.dataset.date;
     const id = t.dataset.id;
     if (!id || !date) return;
+    if (t.dataset.morphing === "1") return;
     const realToday = todayKey();
     const trackStart = state.challenge?.startDate;
     const isPreStart = Boolean(trackStart && date < trackStart);
@@ -2981,16 +3018,17 @@ app.addEventListener("click", (event) => {
       (date === realToday || (date === yesterdayKey() && state.settings.yesterdayCatchUp !== false));
     if (!isEditable) {
       const msg = isPreStart
-        ? `Before your track — starts ${formatDisplayDate(trackStart)}`
+        ? `Not started · starts ${formatDisplayDate(trackStart)}`
         : date > realToday
-          ? `Preview only — unlocks on ${formatDisplayDate(date)}`
-          : "Past day — view only";
+          ? `Preview only · unlocks on ${formatDisplayDate(date)}`
+          : "Past day · view only";
       showToast(msg);
       return;
     }
     const blocks = resolveBlocksForDate(state, date);
     const block = blocks.find((b) => b.id === id);
     const wasDone = Boolean(state.completions?.[date]?.[id]);
+    const wasSealedBefore = completionForDate(state, date).complete;
     const commitBlockToggle = () => {
       preferTodayPatch = true;
       toggleBlock(date, id);
@@ -3002,23 +3040,26 @@ app.addEventListener("click", (event) => {
       if (compAfter.complete && date === realToday) {
         maybeCelebrate(date);
       } else if (wasDone) {
-        showToast(`Unchecked ${block?.label || "block"}`);
+        if (wasSealedBefore && !compAfter.complete) {
+          const leftAfter = Math.max(0, compAfter.coreCount - compAfter.doneCore);
+          showToast(`Day reopened. ${leftAfter} core to seal.`);
+        } else {
+          showToast(`Unchecked ${block?.label || "block"}.`);
+        }
       } else {
         const { focus: nextFocus, mode: nextMode, missed: nextMissed = [] } = findNextCoreBlock(
           blocks,
           state.completions?.[date] || {},
           date === realToday ? nowMinutes() : null
         );
-        const missedTag = nextMissed.length ? ` · ${nextMissed.length} missed` : "";
-        if (!nextFocus) showToast(`Checked ${block?.label || "block"}`);
+        const carriedTag = nextMissed.length ? ` · ${nextMissed.length} carried` : "";
+        if (!nextFocus) showToast("Core done. Optional blocks remain.");
         else if (nextMode === "catchup") {
-          showToast(`Checked · ${nextMissed.length} missed still open`);
+          showToast(`${nextMissed.length} carried still open`);
         } else if (nextMode === "now") {
-          showToast(`Checked · Now: ${nextFocus.label}${missedTag}`);
-        } else if (nextMode === "next") {
-          showToast(`Checked · Next: ${nextFocus.label}${missedTag}`);
+          showToast(`Now: ${nextFocus.label}${carriedTag}`);
         } else {
-          showToast(`Checked · Open: ${nextFocus.label}${missedTag}`);
+          showToast(`Next: ${nextFocus.label}${carriedTag}`);
         }
       }
     };
@@ -3033,17 +3074,43 @@ app.addEventListener("click", (event) => {
       if (lateCheck.late) {
         const hrs = Math.max(1, Math.round(lateCheck.minutesLate / 60));
         const lateText = hrs === 1 ? "1 hour" : `${hrs} hours`;
-        const timePart = block?.time ? ` (${formatTimeShort(block.time)})` : "";
+        const timePart = block?.time ? `, ${formatTimeShort(block.time)}` : "";
         openConfirm({
-          title: "Confirm late check?",
-          message: date < realToday ? `${block?.label || "This block"}${timePart} was yesterday. Only check it if you actually finished it. Honest streaks only.` : `${block?.label || "This block"}${timePart} ended about ${lateText} ago. Only check it if you actually finished it. Honest streaks only.`,
-          confirmLabel: "Yes, I finished it",
-          cancelLabel: "Leave missed",
+          title: `Check ${block?.label || "block"}?`,
+          message:
+            date < realToday
+              ? `It was scheduled yesterday${timePart}. Check it only if you finished it. You can uncheck anytime.`
+              : `It was scheduled${timePart}, about ${lateText} ago. Check it only if you finished it. You can uncheck anytime.`,
+          confirmLabel: "Yes, finished",
+          cancelLabel: "Leave carried",
           onConfirm: () => {
             clearModalState();
             commitBlockToggle();
           },
         });
+        return;
+      }
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      if (
+        activeDirection &&
+        t.dataset.source === "header" &&
+        !reducedMotion
+      ) {
+        const willSeal = t.dataset.willSeal === "true";
+        const isUpper = activeDirection === "b";
+        t.dataset.morphing = "1";
+        t.setAttribute("aria-busy", "true");
+        t.classList.add("is-morphing", ...(willSeal ? ["is-morphing-seal"] : []));
+        const doneLabel = willSeal
+          ? isUpper ? "DAY SEALED" : "Day sealed"
+          : isUpper ? "CHECKED" : "Checked";
+        t.textContent = doneLabel;
+        announceDirectionLive(doneLabel);
+        setTimeout(() => {
+          commitBlockToggle();
+        }, 220);
         return;
       }
     }
@@ -3110,9 +3177,10 @@ app.addEventListener("click", (event) => {
     if (idx < 0) return;
     const entry = { ...log[idx] };
     openConfirm({
-      title: "Delete session?",
-      message: "Remove this session log? You can undo right after.",
-      confirmLabel: "Delete",
+      title: "Delete this session?",
+      message: "Undo appears after.",
+      confirmLabel: "Delete session",
+      cancelLabel: "Keep session",
       danger: true,
       onConfirm: () => {
         deleteUberEntry(id);
@@ -3145,9 +3213,10 @@ app.addEventListener("click", (event) => {
     if (idx < 0) return;
     const entry = { ...log[idx] };
     openConfirm({
-      title: "Delete log?",
-      message: "Remove this outreach log? You can undo right after.",
-      confirmLabel: "Delete",
+      title: "Delete this log?",
+      message: "Undo appears after.",
+      confirmLabel: "Delete log",
+      cancelLabel: "Keep log",
       danger: true,
       onConfirm: () => {
         deleteOutreach(id);
@@ -3305,7 +3374,7 @@ app.addEventListener("click", (event) => {
         selectedDay: dow,
         planMode: "template",
       });
-      showToast("Today updated from template");
+      showToast("Today replaced with template");
     });
     return;
   }
@@ -3356,7 +3425,7 @@ app.addEventListener("change", async (event) => {
   }
   if (input?.dataset?.action === "toggle-premium-beta") {
     setPremiumUnlocked(Boolean(input.checked));
-    showToast(input.checked ? "Beta preview on" : "Beta preview off");
+    showToast(input.checked ? "Beta features on" : "Beta features off");
     return;
   }
   if (input?.dataset?.action === "setup-toggle-module") {
@@ -3852,7 +3921,7 @@ app.addEventListener("submit", (event) => {
     if (id) updateUberEntry(id, payload);
     else addUberEntry(payload.miles, payload.earnings, payload.date);
     clearModalState();
-    showToast(id ? "Session updated" : "Session logged");
+    showToast("Session saved");
     return;
   }
 
@@ -3881,7 +3950,7 @@ app.addEventListener("submit", (event) => {
     if (id) updateOutreach(id, payload);
     else addOutreach(payload);
     clearModalState();
-    showToast(id ? "Log updated" : "Log saved");
+    showToast("Log saved");
     return;
   }
 
@@ -3891,7 +3960,7 @@ app.addEventListener("submit", (event) => {
     if (!id || !name) return;
     const ok = renameProfile(id, name);
     clearModalState();
-    showToast(ok ? "Profile updated" : "Could not update profile");
+    showToast(ok ? "Profile saved" : "Profile not saved. Changes kept on screen; retry.");
     return;
   }
 
@@ -3906,7 +3975,7 @@ app.addEventListener("submit", (event) => {
     });
     const activeId = listProfiles().find((p) => p.active)?.id;
     if (activeId) renameProfile(activeId, name);
-    showToast("Identity saved");
+    showToast("Name saved");
     return;
   }
 
@@ -3925,7 +3994,7 @@ app.addEventListener("submit", (event) => {
       .map((q) => q.trim())
       .filter(Boolean);
     setDay30Questions(lines);
-    showToast("Day 30 questions saved");
+    showToast("Review questions saved");
     return;
   }
 
@@ -3990,25 +4059,25 @@ app.addEventListener("submit", (event) => {
       blocks[index] = { ...prev, ...draft, id: prev.id || uid("custom") };
       saveBlocksContext(mode, day, date, blocks, `Edited block (${mode})`);
     }
-    if (wasSnapped) showToast("Time snapped to 15-minute increment");
+    if (wasSnapped) showToast("Rounded to the nearest 15 minutes");
     clearModalState();
     return;
   }
 
   if (form.dataset.action === "set-custom-challenge-length" || form.dataset.action === "welcome-custom-challenge") {
     if (!state.settings?.premiumUnlocked) {
-      showToast("Custom lengths need beta preview. Turn it on under Profile, Beta.");
+      showToast("Custom lengths need Beta. Turn it on in Profile → Beta. Length unchanged.");
       return;
     }
     const days = Number(form.days?.value);
     if (!setChallengeLength(days)) {
-      showToast("Use 7 to 365 days");
+      showToast("Length unchanged. Pick 7 to 365 days.");
       return;
     }
     if (form.dataset.action === "welcome-custom-challenge") {
       setUi({ welcomeChallengeLength: days });
     }
-    showToast(`Challenge length ${days} days`);
+    showToast(`Track length: ${days} days`);
     return;
   }
 
@@ -4023,7 +4092,7 @@ app.addEventListener("submit", (event) => {
     const name = form.displayName.value.trim().slice(0, 24);
     const focus = form.focus?.value || ui.welcomeFocus;
     if (!focus) {
-      showToast("Pick a starting lane");
+      showToast("Pick Schedule, Fitness, or Both.");
       return;
     }
     const modulesFromFocus = { ...modulesForFocus(focus), money: false };
@@ -4172,19 +4241,6 @@ syncKeyboardInset();
 window.visualViewport?.addEventListener("resize", syncKeyboardInset);
 window.visualViewport?.addEventListener("scroll", syncKeyboardInset);
 window.addEventListener("resize", syncKeyboardInset);
-
-/** Sunday weekly share nudge when streak ≥ 7. */
-(function maybeWeeklySharePrompt() {
-  if (!state) return;
-  if (new Date().getDay() !== 0) return;
-  if (state.settings?.weeklySharePromptedAt === todayKey()) return;
-  const streak = computeStreak(state);
-  if (streak < 7) return;
-  updateSettings({ weeklySharePromptedAt: todayKey() });
-  setTimeout(() => {
-    showToast(`Streak ${streak}. Share the week?`);
-  }, 1200);
-})();
 
 (function applyLaunchHash() {
   const rawHash = location.hash || "";

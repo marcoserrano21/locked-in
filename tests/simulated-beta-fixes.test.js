@@ -339,8 +339,8 @@ test("Defect 4: onboarding explains Build vs Maintain, offers student/class bloc
     { welcomeStep: 2, setupBuildDays: [0, 1, 2], setupBlockPreset: "student" },
     baseState
   );
-  assert.match(step2Html, /Build days = heavier push/i);
-  assert.match(step2Html, /Other days = Maintain/i);
+  assert.match(step2Html, /Build days: heavier push/i);
+  assert.match(step2Html, /Rest days: lighter, still seal/i);
   assert.match(step2Html, /Classes \+ study/);
   assert.doesNotMatch(step2Html, /choice-tile-check/);
 
@@ -413,9 +413,9 @@ test("Defect 6: retroactive late check requires attestation while on-time check 
 
   // main.js wires attestation confirm modal before committing late checks
   assert.match(mainJs, /isLateRetroactiveCheck\(/);
-  assert.match(mainJs, /Confirm late check\?/);
-  assert.match(mainJs, /Yes, I finished it/);
-  assert.match(mainJs, /Leave missed/);
+  assert.match(mainJs, /Check \$\{block\?\.label \|\| "block"\}\?/);
+  assert.match(mainJs, /Yes, finished/);
+  assert.match(mainJs, /Leave carried/);
 });
 
 test("Defect 7: Hustle mode toggle switches between honest Outreach and Creator pipeline labels", () => {

@@ -101,9 +101,9 @@ function cardCopy(state, scope, date) {
     const count = session ? (session.exercises || []).length : 0;
     return {
       brand: "LOCKED-IN",
-      metric: session ? `${vol} ${unit}` : "Lift logged",
+      metric: session ? `${vol} ${unit}` : "Workout",
       line: session ? `${count} exercises · ${formatDisplayDate(session.date)}` : "Training proof",
-      coach: "Show up. Log it. Repeat.",
+      coach: session ? "Workout sealed." : "In progress.",
       name,
       streak,
       accent: true,
@@ -122,7 +122,7 @@ function cardCopy(state, scope, date) {
       brand: "LOCKED-IN",
       metric: `${sealedCount}/7`,
       line: `${offset < 0 ? "Last week" : "This week"} · ${workouts} workouts`,
-      coach: "Proof over vibes.",
+      coach: sealedCount >= 7 ? "Week sealed." : "In progress.",
       name,
       streak,
       accent: sealedCount >= 5,
@@ -134,7 +134,7 @@ function cardCopy(state, scope, date) {
       brand: "LOCKED-IN",
       metric: `${streak}`,
       line: `Day streak · last ${windowDays} days`,
-      coach: "Proof over vibes.",
+      coach: streak > 0 ? "Streak active." : "In progress.",
       name,
       streak,
       accent: streak >= 7,
@@ -149,7 +149,7 @@ function cardCopy(state, scope, date) {
     line: sealed
       ? `Day ${dayNum}/${length} · ${formatDisplayDate(date)}`
       : `Day ${dayNum}/${length} · in progress`,
-    coach: sealed ? "All core blocks done." : "One block at a time.",
+    coach: sealed ? "Day sealed." : "In progress.",
     name,
     streak,
     accent: sealed,
