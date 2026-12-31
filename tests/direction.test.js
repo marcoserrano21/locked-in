@@ -204,6 +204,19 @@ test("hard ban: zero accent borders, stripes, or decorative outlines in directio
   assert.doesNotMatch(styleCss, /border-left\s*:/i, "style.css no border-left");
   assert.doesNotMatch(styleCss, /border-right\s*:/i, "style.css no border-right");
   assert.doesNotMatch(styleCss, /border-inline/i, "style.css no border-inline");
+  for (const [name, css] of [
+    ["directions.css", directionsCss],
+    ["style.css", styleCss],
+  ]) {
+    assert.doesNotMatch(
+      css,
+      /(?:border(?:-[a-z]+)?(?:-color)?|outline)\s*:[^;]*(?:var\(--(?:build|maintain|accent|signal|danger|soft|wc-)|orange|amber)/i,
+      `${name} has zero accent-colored borders or outlines`
+    );
+  }
+  assert.doesNotMatch(mainJs, /carried still open|missed still open/i);
+  assert.match(mainJs, /Checked \$\{checkedLabel\}\. Next carried: \$\{nextFocus\.label\}/);
+  assert.match(mainJs, /carried from earlier/);
   assert.doesNotMatch(proofJs, /before the week escapes/i, "Proof.js no shame copy");
   assert.doesNotMatch(proofJs, /soft stop before the hard cap/i, "Proof.js no soft-stop jargon");
   assert.doesNotMatch(proofJs, /<span>Maintain<\/span>/i, "Proof.js uses Rest not Maintain");

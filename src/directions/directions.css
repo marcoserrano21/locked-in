@@ -1505,7 +1505,7 @@ html[data-direction] .modal-backdrop {
 
 .dir-a-check-mark.is-done {
   background: var(--maintain);
-  border-color: var(--maintain);
+  border-color: transparent;
 }
 
 .dir-a-row-title {
@@ -2377,7 +2377,7 @@ html[data-direction] .modal-backdrop {
 
 .dir-b-check-box.is-done {
   background: var(--build);
-  border-color: var(--build);
+  border-color: transparent;
 }
 
 .dir-b-seq-label {
@@ -3167,7 +3167,7 @@ html[data-direction] .modal-backdrop {
 
 .dir-c-check-circle.is-done {
   background: var(--build);
-  border-color: var(--build);
+  border-color: transparent;
 }
 
 .dir-c-contents-time {

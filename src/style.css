@@ -685,7 +685,7 @@ body {
 
   .date-field.is-open .date-field-trigger,
   .date-field-trigger:hover {
-    border-color: color-mix(in srgb, var(--build) 42%, var(--rail));
+    border-color: var(--rail);
     background: color-mix(in srgb, var(--build) 8%, var(--bg-elev));
   }
 
@@ -945,17 +945,17 @@ body {
     gap: 0.45rem;
     padding: 0.55rem 0.1rem 0.25rem;
     border-radius: 1.1rem;
-    border: 1px solid color-mix(in srgb, var(--build) 35%, var(--rail));
+    border: 1px solid var(--rail);
     background: color-mix(in srgb, var(--build) 7%, var(--surface));
   }
 
   .fitness-pair-group.is-circuit {
-    border-color: color-mix(in srgb, var(--soft) 40%, var(--rail));
+    border-color: var(--rail);
     background: color-mix(in srgb, var(--soft) 8%, var(--surface));
   }
 
   .fitness-pair-group.is-drop-target {
-    outline: 2px solid var(--build);
+    outline: 2px solid var(--text-soft);
     outline-offset: 2px;
   }
 
@@ -1894,7 +1894,7 @@ body {
   .check.is-done {
     background: var(--build);
     color: var(--build-ink);
-    border-color: var(--build);
+    border-color: transparent;
     animation: check-seal 0.22s ease-out;
   }
 
@@ -2040,7 +2040,7 @@ body {
     left: calc(4rem - 0.28rem);
     right: 0;
     height: 0;
-    border-top: 1px dashed color-mix(in srgb, var(--maintain) 80%, transparent);
+    border-top: 1px dashed var(--rail);
     z-index: 2;
     pointer-events: none;
   }
@@ -2648,7 +2648,7 @@ body {
   .fitness-drag-placeholder {
     border-radius: 1.1rem;
     background: color-mix(in srgb, var(--build) 12%, var(--bg-elev));
-    border: 1px dashed color-mix(in srgb, var(--build) 40%, var(--rail));
+    border: 1px dashed var(--rail);
     box-sizing: border-box;
     pointer-events: none;
   }
@@ -2955,7 +2955,7 @@ body {
   }
 
   .premium-card {
-    border: 1px solid color-mix(in srgb, var(--maintain) 35%, transparent);
+    border: 1px solid var(--border);
   }
 
   .equipment-grid {
@@ -3150,7 +3150,7 @@ body {
     padding: 0.75rem 1rem;
     border-radius: 1rem;
     background: color-mix(in srgb, var(--wc-accent) 10%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--wc-accent) 28%, transparent);
+    border: 1px solid var(--border);
     width: 100%;
     opacity: 0;
     transform: translateY(8px);

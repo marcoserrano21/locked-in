@@ -3052,14 +3052,20 @@ app.addEventListener("click", (event) => {
           state.completions?.[date] || {},
           date === realToday ? nowMinutes() : null
         );
-        const carriedTag = nextMissed.length ? ` · ${nextMissed.length} carried` : "";
-        if (!nextFocus) showToast("Core done. Optional blocks remain.");
-        else if (nextMode === "catchup") {
-          showToast(`${nextMissed.length} carried still open`);
+        const checkedLabel = block?.label || "block";
+        const carriedNote = nextMissed.length
+          ? ` ${nextMissed.length} carried from earlier.`
+          : "";
+        if (!nextFocus) {
+          showToast(`Checked ${checkedLabel}. Core done; optional blocks remain.`);
+        } else if (nextMode === "catchup") {
+          showToast(
+            `Checked ${checkedLabel}. Next carried: ${nextFocus.label}.${carriedNote}`
+          );
         } else if (nextMode === "now") {
-          showToast(`Now: ${nextFocus.label}${carriedTag}`);
+          showToast(`Checked ${checkedLabel}. Now: ${nextFocus.label}.${carriedNote}`);
         } else {
-          showToast(`Next: ${nextFocus.label}${carriedTag}`);
+          showToast(`Checked ${checkedLabel}. Next: ${nextFocus.label}.${carriedNote}`);
         }
       }
     };
