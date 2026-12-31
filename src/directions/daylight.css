@@ -1208,3 +1208,451 @@ html[data-direction="c"] .workout-builder-modal h2 { font-size: 1.45rem; }
 html[data-direction="c"] .workout-builder-head,
 html[data-direction="c"] .workout-builder-footer { background: var(--modal-bg); }
 html[data-direction="c"] .workout-builder-head { border-bottom: 1px solid var(--border); }
+
+/* ==========================================================================
+   8. Major Simplification: Daylight Camp Breathing / De-Box + Muscle Picker
+   Spacing scale: 4 / 8 / 12 / 16 / 24 / 32 / 40.
+   Neutral 1px rules only; zero accent borders or nested boxes.
+   ========================================================================== */
+
+html[data-direction="c"] {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+}
+
+html[data-direction="c"][data-theme="light"],
+html[data-direction="c"][data-direction-surface="daylight"] {
+  --muscle-preview: #687870;
+}
+
+html[data-direction="c"][data-theme="dark"]:not([data-direction-surface="daylight"]) {
+  --muscle-preview: #7f9489;
+}
+
+html[data-direction="c"][data-theme="high"] {
+  --muscle-preview: #9e9e9e;
+}
+
+/* Section rhythm: 32px mobile/tablet, 40px desktop */
+html[data-direction="c"] .screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+@media (min-width: 1024px) {
+  html[data-direction="c"] .screen {
+    gap: var(--space-10);
+  }
+}
+
+html[data-direction="c"] .screen.space-y-3 > :not([hidden]) ~ :not([hidden]),
+html[data-direction="c"] .fitness-screen.space-y-3 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0;
+}
+
+html[data-direction="c"] .fitness-screen,
+html[data-direction="c"] .fitness-today-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+@media (min-width: 1024px) {
+  html[data-direction="c"] .fitness-screen,
+  html[data-direction="c"] .fitness-today-stack {
+    gap: var(--space-10);
+  }
+}
+
+html[data-direction="c"] .dir-c-issue-head {
+  margin-bottom: 0;
+  padding: var(--space-6) 0 var(--space-4);
+}
+
+/* Ruled transparent panels: padding 24px 0, zero boxes */
+html[data-direction="c"] .panel,
+html[data-direction="c"] .panel-quiet {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--border);
+  padding: var(--space-6) 0;
+  box-shadow: none;
+}
+
+html[data-direction="c"] .page-header + .panel,
+html[data-direction="c"] .page-header + .banner + .panel,
+html[data-direction="c"] .dir-c-issue-head + .dir-c-proof-empty {
+  border-top: none;
+}
+
+html[data-direction="c"] .dir-c-stage {
+  padding: var(--space-6) 0;
+  border-top: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+
+html[data-direction="c"] .dir-c-stage-sealed,
+html[data-direction="c"] .dir-c-stage-muted,
+html[data-direction="c"] .dir-c-proof-empty,
+html[data-direction="c"] .dir-c-share-card,
+html[data-direction="c"] .dir-review-panel {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--border);
+  padding: var(--space-6) 0;
+  margin: 0;
+  box-shadow: none;
+}
+
+html[data-direction="c"] .dir-c-stage-sealed,
+html[data-direction="c"] .dir-c-stage-muted {
+  border-top: none;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-direction="c"] .dir-c-archive-section,
+html[data-direction="c"] .dir-c-summary-index-wrap {
+  margin-top: 0;
+  padding: var(--space-6) 0 0;
+}
+
+html[data-direction="c"] .dir-c-carry-note {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-3) 0;
+  margin-top: 0;
+}
+
+/* Remove nested boxes inside panels/reviews/beta */
+html[data-direction="c"] .review-row {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-direction="c"] .review-row.is-yes,
+html[data-direction="c"] .review-row.is-no,
+html[data-direction="c"] .review-row.is-partial {
+  background: transparent;
+}
+
+html[data-direction="c"] .review-adjust-notes {
+  border-top: 1px solid var(--border);
+  background: transparent;
+}
+
+html[data-direction="c"] .beta-insights {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+
+/* Train exercises & strips: ruled transparent, zero nested boxes */
+html[data-direction="c"] .fitness-exercise-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: 1px solid var(--border);
+}
+
+html[data-direction="c"] .fitness-exercise-card,
+html[data-direction="c"] .fitness-pair-group,
+html[data-direction="c"] .fitness-empty,
+html[data-direction="c"] .exercise-empty-card,
+html[data-direction="c"] .workout-detail-card,
+html[data-direction="c"] .stretch-strip,
+html[data-direction="c"] .session-timer-bar,
+html[data-direction="c"] .rest-timer-bar,
+html[data-direction="c"] .proof-tile {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-4) 0;
+  box-shadow: none;
+}
+
+html[data-direction="c"] .fitness-exercise-card {
+  padding: var(--space-6) 0;
+}
+
+html[data-direction="c"] .fitness-pair-members .fitness-exercise-card:last-child {
+  border-bottom: none;
+}
+
+html[data-direction="c"] .fitness-set-row.is-done {
+  background: transparent;
+}
+
+html[data-direction="c"] .stretch-check {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-2) 0;
+}
+
+html[data-direction="c"] .stretch-list li:last-child .stretch-check {
+  border-bottom: none;
+}
+
+/* Segments: one layer (no outer bordered box/track wrapping inner buttons) */
+html[data-direction="c"] .segment,
+html[data-direction="c"] .segment-sm {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+}
+
+html[data-direction="c"] .segment-btn {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--control-text);
+  font-weight: 600;
+}
+
+html[data-direction="c"] .segment-btn.is-active,
+html[data-direction="c"] .segment-btn.accent.is-active {
+  background: var(--control-selected-bg);
+  color: var(--control-selected-text);
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+/* Chips gap 8px & helper spacing 8px */
+html[data-direction="c"] .muscle-selected-row,
+html[data-direction="c"] .equipment-rail {
+  gap: var(--space-2);
+}
+
+html[data-direction="c"] .help-text,
+html[data-direction="c"] .dir-check-helper {
+  margin-top: var(--space-2);
+}
+
+html[data-direction="c"] .modal-footer {
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+html[data-direction="c"] .modal-footer-row {
+  gap: var(--space-3);
+}
+
+/* Today 7-day strip: always fits cleanly inside 390px+ without horizontal clipping */
+html[data-direction="c"] .dir-c-strip-wrap {
+  margin-top: var(--space-6);
+  gap: var(--space-3);
+}
+
+html[data-direction="c"] .dir-c-strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(44px, 1fr));
+  gap: var(--space-1);
+  overflow-x: visible;
+  padding-bottom: 0;
+}
+
+@media (min-width: 640px) {
+  html[data-direction="c"] .dir-c-strip {
+    gap: var(--space-2);
+  }
+}
+
+html[data-direction="c"] .dir-c-strip-day {
+  min-width: 44px;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+
+html[data-direction="c"] .dir-c-strip-day.is-active {
+  border-color: transparent;
+}
+
+html[data-direction="c"] .dir-c-strip-state {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Proof archive mobile: clean 2-line layout with zero overlap or clipping */
+html[data-direction="c"] .dir-c-archive-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+}
+
+html[data-direction="c"] .dir-c-archive-idx {
+  grid-row: 1 / 3;
+  align-self: start;
+  padding-top: 2px;
+}
+
+html[data-direction="c"] .dir-c-archive-main {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+html[data-direction="c"] .dir-c-archive-stamp {
+  grid-column: 3;
+  grid-row: 1;
+  text-align: right;
+}
+
+html[data-direction="c"] .dir-c-archive-dek {
+  grid-column: 3;
+  grid-row: 2;
+  text-align: right;
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 640px) {
+  html[data-direction="c"] .dir-c-archive-row {
+    grid-template-columns: 28px minmax(0, 1fr) auto auto;
+    grid-template-rows: auto;
+    gap: var(--space-3);
+  }
+  html[data-direction="c"] .dir-c-archive-idx {
+    grid-row: 1;
+    align-self: center;
+    padding-top: 0;
+  }
+  html[data-direction="c"] .dir-c-archive-main {
+    grid-column: 2;
+    grid-row: 1;
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--space-3);
+  }
+  html[data-direction="c"] .dir-c-archive-dek {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  html[data-direction="c"] .dir-c-archive-stamp {
+    grid-column: 4;
+    grid-row: 1;
+  }
+}
+
+/* Muscle picker overrides inside Daylight C */
+html[data-direction="c"] .muscle-body-panel {
+  padding: var(--space-4) 0;
+  border: none;
+  border-radius: 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+
+html[data-direction="c"] .muscle-body-stage {
+  background: transparent;
+  padding: var(--space-1);
+}
+
+html[data-direction="c"] .muscle-body-stage .muscle-map-interactive {
+  width: 100%;
+  max-width: 12.5rem;
+  height: auto;
+  max-height: 17rem;
+}
+
+html[data-direction="c"] .muscle-pick-cell {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  height: 56px;
+  min-height: 56px;
+  font-weight: 600;
+}
+
+html[data-direction="c"] .muscle-pick-cell.is-selected {
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+html[data-direction="c"] .muscle-hit-exact:focus-visible {
+  stroke: var(--focus);
+  stroke-width: 24;
+  stroke-linejoin: round;
+}
+
+html[data-direction="c"] .muscle-map-label-btn.is-selected {
+  background: var(--control-selected-bg);
+  color: var(--control-selected-text);
+  border: 1px solid transparent;
+  font-weight: 600;
+}
+
+html[data-direction="c"] .muscle-selected-summary {
+  margin-top: 0;
+}
+
+html[data-direction="c"] .muscle-map-helper {
+  margin-top: var(--space-2);
+}
+
+html[data-direction="c"] .muscle-side-btn.is-active .muscle-side-badge {
+  background: color-mix(in srgb, var(--control-selected-text) 20%, transparent);
+  color: var(--control-selected-text);
+}
+
+html[data-direction="c"][data-theme="dark"]:not([data-direction-surface="daylight"]) .muscle-side-btn.is-active .muscle-side-badge,
+html[data-direction="c"][data-theme="high"] .muscle-side-btn.is-active .muscle-side-badge {
+  background: color-mix(in srgb, var(--control-selected-text) 20%, transparent);
+  color: var(--control-selected-text);
+}
+
+/* Keep .muscle-selected-row strictly flat & unbordered */
+html[data-direction="c"] .muscle-selected-row {
+  border: none;
+  background: transparent;
+}
+
+/* Reset panel borders inside modals that already provide a sheet surface */
+html[data-direction="c"] .modal-sheet .panel {
+  border-top: 1px solid var(--border);
+  padding: var(--space-4) 0;
+}
+
+/* Workout footer hint: no help-text top margin in either state, so the
+   footer height does not grow on first selection (see style.css). */
+html[data-direction="c"] .workout-builder-footer .modal-hint-slot {
+  margin-top: 0;
+}

@@ -20,10 +20,9 @@ import { tabLabelFor, visibleTabs } from "./Nav.js";
 import { surfaceModules } from "../modules.js";
 
 export function profileAppModeCopy(state) {
-  const extraTab = tabLabelFor("miles", state);
-  const simple = visibleTabs({ ...state, settings: { ...(state?.settings || {}), appMode: "simple" } });
-  const names = simple.map((t) => t.label).join(", ");
-  return `Simple has ${simple.length} tabs (${names}). Full adds ${extraTab} (${simple.length + 1} tabs).`;
+  const tabs = visibleTabs(state);
+  const names = tabs.map((t) => t.label).join(", ");
+  return `${tabs.length} tabs (${names}).`;
 }
 
 const THEMES = [
@@ -122,30 +121,17 @@ export function renderProfile(state, ui = {}, profiles = []) {
               })
               .join("")}
           </div>
-          <p class="mt-2 help-text">Scales type across Today, Fitness, Profile, and modals.</p>
-        </div>
-        <div>
-          <p class="mb-2 help-text" id="app-mode-label">App mode</p>
-          <div class="segment" role="group" aria-labelledby="app-mode-label">
-            <button type="button" class="segment-btn ${isSimpleMode ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="simple" aria-pressed="${isSimpleMode}">Simple</button>
-            <button type="button" class="segment-btn ${isFullMode ? "is-active accent" : ""}" data-action="set-app-mode" data-mode="full" aria-pressed="${isFullMode}">Full</button>
-          </div>
-          <p class="mt-2 help-text">${escapeHtml(profileAppModeCopy(state))}</p>
         </div>
         <label class="flex min-h-tap cursor-pointer flex-col gap-2 text-sm">
           <span class="flex items-center justify-between gap-3">
             <span id="catchup-label">Yesterday catch-up</span>
             <input type="checkbox" data-action="toggle-catchup" ${s.yesterdayCatchUp !== false ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="catchup-label" aria-describedby="catchup-help" />
           </span>
-          <span id="catchup-help" class="help-text">Check yesterday's core blocks until midnight, only inside your track. Today stays the main track.</span>
+          <span id="catchup-help" class="help-text">Check yesterday's core blocks until midnight.</span>
         </label>
         <label class="flex min-h-tap cursor-pointer items-center justify-between gap-3 text-sm">
           <span id="surface-train-label">Train tab</span>
           <input type="checkbox" data-action="toggle-surface" data-surface="fitness" ${surfaces.fitness ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="surface-train-label" />
-        </label>
-        <label class="flex min-h-tap cursor-pointer items-center justify-between gap-3 text-sm">
-          <span id="surface-hustle-label">Hustle flow</span>
-          <input type="checkbox" data-action="toggle-surface" data-surface="hustle" ${surfaces.hustle ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="surface-hustle-label" />
         </label>
       </section>
 
@@ -210,43 +196,6 @@ export function renderProfile(state, ui = {}, profiles = []) {
           }
         </details>
       </details>
-
-      <section class="panel space-y-3">
-        <button type="button" class="review-head w-full !px-0" data-action="toggle-profile-limits" aria-expanded="${limitsOpen}">
-          <div class="min-w-0 text-left">
-            <p class="text-sm font-semibold mb-0">Limits</p>
-            <p class="mt-1 help-text">${state.preset === "marco" ? "Mile limit / hard cap" : "Hours or $ limit / hard cap"}</p>
-          </div>
-          <span class="chevron-rot ${limitsOpen ? "is-open" : ""}" aria-hidden="true">${icon("down", "h-5 w-5")}</span>
-        </button>
-        <div class="day30-body ${limitsOpen ? "is-open" : ""}">
-          ${
-            limitsOpen
-              ? `<form class="space-y-2 mt-2" data-action="profile-miles">
-            ${
-              state.preset !== "marco"
-                ? `<div>
-                <label class="mb-1 block help-text" for="money-label">Money label</label>
-                <input class="input" id="money-label" name="moneyLabel" value="${escapeHtml(s.moneyLabel || "Side income")}" placeholder="Side income" />
-              </div>`
-                : ""
-            }
-            <div class="flex gap-2">
-              <div class="flex-1">
-                <label class="mb-1 block help-text" for="soft-stop">Target limit <span class="field-req" aria-hidden="true">*</span></label>
-                <input class="input" id="soft-stop" name="uberSoftStop" type="number" inputmode="numeric" min="1" placeholder="e.g. 400" required value="${Number(s.uberSoftStop || 400)}" />
-              </div>
-              <div class="flex-1">
-                <label class="mb-1 block help-text" for="uber-cap">Hard cap <span class="field-req" aria-hidden="true">*</span></label>
-                <input class="input" id="uber-cap" name="uberCap" type="number" inputmode="numeric" min="1" placeholder="e.g. 500" required value="${Number(s.uberCap || 500)}" />
-              </div>
-            </div>
-            <button class="btn w-full" type="submit">Save limits</button>
-          </form>`
-              : ""
-          }
-        </div>
-      </section>
 
       <section class="panel space-y-3">
         <button type="button" class="review-head w-full !px-0" data-action="toggle-profile-challenge" aria-expanded="${challengeOpen}">
@@ -336,7 +285,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
             <span id="reminders-label">Block reminders</span>
             <input type="checkbox" data-action="toggle-block-reminders" ${s.blockReminders ? "checked" : ""} class="h-4 w-4" style="accent-color:var(--build)" aria-labelledby="reminders-label" aria-describedby="reminders-help" />
           </span>
-          <span id="reminders-help" class="help-text">Reminders need an installed PWA and a recent open on iOS. They are not a home-screen widget or an OS alarm.</span>
+          <span id="reminders-help" class="help-text">Needs an installed PWA on iOS. Not an OS alarm.</span>
         </label>
         </div>
       </details>
@@ -356,7 +305,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
             ? `<p class="help-text">
           Share one guest link per friend. Each tester gets separate data on their own device. No account wall.
         </p>
-        <div class="panel-quiet space-y-1 !p-3">
+        <div class="beta-insights space-y-1">
           <p class="help-text font-semibold">Local insights (this device)</p>
           <p class="text-sm">${insights.completedWorkouts} workouts · ${insights.sealedDays} days sealed · ${insights.daysWithChecks} days with checks · streak ${insights.streak}</p>
         </div>
@@ -467,7 +416,7 @@ export function renderImportPreviewModal(ui, profiles = []) {
           <div class="mt-4 panel-quiet space-y-1.5 text-sm">
             <p class="help-text font-semibold">Incoming backup (v${escapeHtml(imp.version)})</p>
             <p>${escapeHtml(imp.profileCount)} track${imp.profileCount === 1 ? "" : "s"}: <strong>${escapeHtml(names)}</strong></p>
-            <p style="color:var(--text-soft)">${imp.completionDays} days with checks · ${imp.workouts} workouts · ${imp.moneyEntries} money entries · ${imp.outreachEntries} outreach logs</p>
+            <p style="color:var(--text-soft)">${imp.completionDays} days with checks · ${imp.workouts} workouts</p>
           </div>
         </div>
         <div class="modal-footer">
@@ -491,7 +440,7 @@ export function renderResetConfirmModal(state) {
           <h2 id="modal-title-reset-confirm" class="display text-3xl">Reset everything?</h2>
         </div>
         <div class="modal-body modal-scroll-inner scroll-touch mt-2">
-          <p class="text-sm" style="color:var(--mute)">This clears streak history, money logs, hustle checks, and review answers on this device. Cannot be undone unless you export a backup first.</p>
+          <p class="text-sm" style="color:var(--mute)">This clears streak history, workouts, schedule blocks, and review answers on this device. Cannot be undone unless you export a backup first.</p>
           ${stale ? `<p class="mt-2 text-sm banner banner-warn">No recent export on file. Export JSON first if you want a way back.</p>` : ""}
         </div>
         <div class="modal-footer">

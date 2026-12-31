@@ -29,6 +29,10 @@ module.registerHooks({
         format: "module",
         shortCircuit: true,
         source: `
+          export const FRONT_MAP_GROUPS = { left: ["neck", "chest", "biceps", "abs", "adductors"], right: ["shoulders", "forearms", "abductors", "quads"] };
+          export const BACK_MAP_GROUPS = { left: ["neck", "traps", "back", "glutes", "calves"], right: ["shoulders", "triceps", "forearms", "lower_back", "hamstrings"] };
+          export const FRONT_GROUP_IDS = [...FRONT_MAP_GROUPS.left, ...FRONT_MAP_GROUPS.right];
+          export const BACK_GROUP_IDS = [...BACK_MAP_GROUPS.left, ...BACK_MAP_GROUPS.right];
           export function renderMuscleMap() { return "<svg data-mock-map></svg>"; }
           export function renderMuscleThumb() { return ""; }
           export function renderMuscleGridIcon() { return ""; }
@@ -192,8 +196,8 @@ test("hash router maps tabs, handles Money/Miles visibility, deep links, invalid
   assert.equal(hashForTab("proof", simpleBlank), "#proof");
   assert.equal(hashForTab("profile", simpleBlank), "#profile");
   assert.equal(hashForTab("miles", simpleBlank), "#today");
-  assert.equal(hashForTab("miles", fullBlank), "#money");
-  assert.equal(hashForTab("miles", fullSample), "#miles");
+  assert.equal(hashForTab("miles", fullBlank), "#today");
+  assert.equal(hashForTab("miles", fullSample), "#today");
 
   assert.deepEqual(resolveHashRoute("#proof", simpleBlank).tab, "proof");
   assert.deepEqual(resolveHashRoute("#profile", simpleBlank).tab, "profile");
@@ -201,8 +205,13 @@ test("hash router maps tabs, handles Money/Miles visibility, deep links, invalid
   assert.equal(resolveHashRoute("#privacy", simpleBlank).openPrivacy, true);
   assert.equal(resolveHashRoute("#fitness", simpleBlank).launchFitnessShortcut, true);
 
-  assert.equal(resolveHashRoute("#money", fullBlank).tab, "miles");
-  assert.equal(resolveHashRoute("#money", simpleBlank).valid, false);
+  assert.equal(resolveHashRoute("#money", fullBlank).tab, "today");
+  assert.equal(resolveHashRoute("#money", fullBlank).redirected, true);
+  assert.equal(resolveHashRoute("#miles", fullSample).tab, "today");
+  assert.equal(resolveHashRoute("#miles", fullSample).redirected, true);
+  assert.equal(resolveHashRoute("#hustle", fullBlank).tab, "freelance");
+  assert.equal(resolveHashRoute("#hustle", fullBlank).canonicalHash, "#train");
+  assert.equal(resolveHashRoute("#hustle", fullBlank).redirected, true);
   assert.equal(resolveHashRoute("#money", simpleBlank).canonicalHash, "#today");
   assert.equal(resolveHashRoute("#does-not-exist", fullBlank).valid, false);
   assert.equal(resolveHashRoute("#does-not-exist", fullBlank).canonicalHash, "#today");

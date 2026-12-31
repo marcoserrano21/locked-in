@@ -69,16 +69,16 @@ test("yesterday catch-up inside track requires attestation", () => {
   assert.equal(late.late, true);
 });
 
-test("focus gating: schedule no Train/Hustle, fitness no Hustle, both both", () => {
+test("focus gating: schedule no Train, fitness Train only, both Train only (Hustle always off)", () => {
   assert.deepEqual(modulesForFocus("schedule"), { fitness: false, hustle: false });
   assert.deepEqual(modulesForFocus("fitness"), { fitness: true, hustle: false });
-  assert.deepEqual(modulesForFocus("both"), { fitness: true, hustle: true });
+  assert.deepEqual(modulesForFocus("both"), { fitness: true, hustle: false });
   const sched = state({ focus: "schedule", modules: { fitness: false, hustle: false } });
   assert.ok(!visibleTabs(sched).some((t) => t.id === "freelance"));
   const fit = state({ focus: "fitness", modules: { fitness: true, hustle: false } });
   assert.equal(visibleTabs(fit).find((t) => t.id === "freelance")?.label, "Train");
-  // explicit Profile enable wins
-  assert.equal(surfaceModules(state({ focus: "fitness", modules: { fitness: true, hustle: true } })).hustle, true);
+  // Hustle remains gated off even if legacy profile flags have hustle: true
+  assert.equal(surfaceModules(state({ focus: "fitness", modules: { fitness: true, hustle: true } })).hustle, false);
 });
 
 test("schedule onboarding step 3 has no gear/level; fitness does", () => {

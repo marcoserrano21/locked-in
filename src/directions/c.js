@@ -385,7 +385,7 @@ export function renderProof(state, ui = {}) {
           <button type="button" class="segment-btn ${ctx.shareScope === "week" ? "is-active accent" : ""}" data-action="proof-share-scope" data-scope="week" role="tab" aria-selected="${ctx.shareScope === "week"}" tabindex="${ctx.shareScope === "week" ? "0" : "-1"}">This week</button>
           <button type="button" class="segment-btn ${ctx.shareScope === "month" ? "is-active accent" : ""}" data-action="proof-share-scope" data-scope="month" role="tab" aria-selected="${ctx.shareScope === "month"}" tabindex="${ctx.shareScope === "month" ? "0" : "-1"}">Last ${ctx.heatCount} days</button>
         </div>
-        <button type="button" class="btn btn-primary w-full dir-c-check-btn" data-action="share-progress" data-scope="${ctx.shareScope}">${escapeHtml(shareCtaLabel)}</button>
+        <button type="button" class="btn ${ctx.sealedTotal === 0 ? "" : "btn-primary "}w-full dir-c-check-btn" data-action="share-progress" data-scope="${ctx.shareScope}">${escapeHtml(shareCtaLabel)}</button>
       </section>
     </section>`;
 }

@@ -152,6 +152,7 @@ import {
   patchSessionTimerClock,
 } from "./ui/Fitness.js";
 import { renderWorkoutBuilderModal } from "./ui/fitness/WorkoutBuilderModal.js";
+import { findExactMusclePreset, patchMusclePicker } from "./ui/fitness/MuscleGroupPicker.js";
 import { renderFitnessPrefsModal } from "./ui/fitness/FitnessPrefsModal.js";
 import { renderStrangerEntry, renderWelcomeModal } from "./ui/Welcome.js";
 import { renderTipsModal } from "./ui/Tips.js";
@@ -197,6 +198,8 @@ let preferFitnessPatch = false;
 let preferFitnessSetPatch = false;
 /** Patch add-exercise results without remounting the search field. */
 let preferAddExerciseSearchPatch = false;
+/** Patch muscle picker in place (map, flanking labels, presets, search, chips, grid, footer). */
+let preferMusclePickerPatch = false;
 /** Skip remount after body-weight commit so the caret stays put. */
 let preferBodyWeightSkip = false;
 let deferredInstallPrompt = null;
@@ -567,12 +570,14 @@ function applyHashRoute(rawHash, { replaceInvalid = false } = {}) {
     patch.fitnessPrefsStep = 1;
     patch.fitnessPrefsMode = "build";
     patch.selectedMuscleGroups = [];
+    patch.musclePresetBase = null;
+    patch.muscleSearch = "";
     patch.workoutBuilderPreset = "custom";
   } else if (route.openPrivacy) {
     patch.modal = "privacy";
   }
   setUi(patch);
-  if (!route.valid && replaceInvalid) {
+  if ((!route.valid && replaceInvalid) || route.redirected) {
     try {
       window.history.replaceState(null, "", buildHashUrl(window.location, route.canonicalHash));
     } catch {
@@ -777,6 +782,12 @@ function render() {
   }
   preferAddExerciseSearchPatch = false;
 
+  if (preferMusclePickerPatch && ui.modal === "workout-builder") {
+    preferMusclePickerPatch = false;
+    if (patchMusclePicker(app, ui, state)) return;
+  }
+  preferMusclePickerPatch = false;
+
   if (preferBodyWeightSkip) {
     preferBodyWeightSkip = false;
     return;
@@ -791,17 +802,20 @@ function render() {
       /* ignore */
     }
   }
-  document.title = `${ui.tab === "freelance" ? ((ui.hustleView || "fitness") === "hustle" ? "Hustle" : "Fitness") : tabLabelFor(ui.tab, state)} · Locked-In`;
+  const effectiveTab =
+    ui.tab === "miles" || (ui.tab === "freelance" && !surfaceModules(state).fitness)
+      ? "today"
+      : ui.tab;
+  document.title = `${tabLabelFor(effectiveTab, state)} · Locked-In`;
 
   let body = "";
-  if (ui.tab === "proof") body = activeDirection ? "" : renderProof(state, ui);
-  else if (ui.tab === "miles") body = renderMiles(state, ui);
-  else if (ui.tab === "freelance") body = renderFreelance(state, ui);
-  else if (ui.tab === "profile") body = renderProfile(state, ui, listProfiles());
+  if (effectiveTab === "proof") body = activeDirection ? "" : renderProof(state, ui);
+  else if (effectiveTab === "freelance") body = renderFreelance(state, ui);
+  else if (effectiveTab === "profile") body = renderProfile(state, ui, listProfiles());
   else body = activeDirection ? "" : renderToday(state, ui, { canInstall: canInstallPwa });
 
   if (activeDirection) {
-    body = renderDirectionBody(activeDirection, ui.tab, state, ui, {
+    body = renderDirectionBody(activeDirection, effectiveTab, state, ui, {
       canInstall: canInstallPwa,
       unknownRouteHash,
       fallbackBody: body,
@@ -814,8 +828,6 @@ function render() {
   else if (ui.modal === "import-preview") modal = renderImportPreviewModal(ui, listProfiles());
   else if (ui.modal === "edit-confirm") modal = renderEditConfirmModal();
   else if (ui.modal === "block-editor") modal = renderBlockEditorModal(ui);
-  else if (ui.modal === "uber-editor") modal = renderUberEditorModal(ui, state);
-  else if (ui.modal === "outreach-editor") modal = renderOutreachEditorModal(ui, state);
   else if (ui.modal === "profile-editor") modal = renderProfileEditorModal(ui, listProfiles());
   else if (ui.modal === "delete-profile") modal = renderDeleteProfileModal(ui);
   else if (ui.modal === "reset-confirm") modal = renderResetConfirmModal(state);
@@ -828,8 +840,6 @@ function render() {
     modal = renderFitnessPrefsModal(ui, state);
   else if (ui.modal === "workout-builder") modal = renderWorkoutBuilderModal(ui, state);
   else if (ui.modal === "workout-detail") modal = renderWorkoutDetailModal(state, ui);
-
-  else if (ui.modal === "hustle-editor") modal = renderHustleEditorModal(state, ui);
   else if (ui.modal === "shift-sheet") modal = renderShiftSheet(ui, state);
 
   const celebrate = ui.celebrate
@@ -1692,40 +1702,28 @@ app.addEventListener("click", (event) => {
     return;
   }
 
-  if (action === "hustle-tab") {
-    setUi({ hustleTab: t.dataset.tab, hustleLogPage: 0 });
-    return;
-  }
-
-  if (action === "hustle-view") {
-    setUi({ hustleView: t.dataset.view });
-    syncHashForCurrentTab();
-    window.scrollTo?.(0, 0);
-    return;
-  }
-
-  if (action === "set-hustle-mode") {
-    const mode = normalizeHustleMode(t.dataset.mode);
-    updateSettings({ hustleMode: mode });
-    // Segment already shows the mode; no toast (microcopy + no layout noise).
-    return;
-  }
-
-  if (action === "load-hustle-starter") {
-    const pack = getHustlePack(t.dataset.pack);
-    updateHustlePlaybook({
-      niche: pack.niche,
-      positioning: pack.positioning,
-      moneyBlock: pack.moneyBlock,
-      weeklyFlow: (pack.weeklyFlow || []).map((f) => ({ ...f })),
-      ramp: (pack.ramp || []).map((w) => ({
-        ...w,
-        id: w.id || uid("ramp"),
-        items: [...(w.items || [])],
-      })),
-      scripts: { ...(pack.scripts || {}) },
-    });
-    showToast(`${pack.label} starter loaded. Edit anytime.`);
+  if (
+    action === "hustle-tab" ||
+    action === "hustle-view" ||
+    action === "set-hustle-mode" ||
+    action === "load-hustle-starter" ||
+    action === "open-hustle-editor" ||
+    action === "hustle-editor-tab" ||
+    action === "hustle-flow-delete" ||
+    action === "hustle-flow-move" ||
+    action === "hustle-ramp-delete" ||
+    action === "add-outreach" ||
+    action === "edit-outreach" ||
+    action === "delete-outreach" ||
+    action === "set-outreach-status" ||
+    action === "toggle-hustle" ||
+    action === "copy-script" ||
+    action === "add-uber" ||
+    action === "edit-uber" ||
+    action === "delete-uber" ||
+    action === "set-app-mode" ||
+    action === "welcome-app-mode"
+  ) {
     return;
   }
 
@@ -1754,6 +1752,7 @@ app.addEventListener("click", (event) => {
       fitnessPrefsMode: "build",
       selectedMuscleGroups: [],
       muscleSearch: "",
+      musclePresetBase: null,
       workoutBuilderPreset: "custom",
       workoutBuilderFromSetup: false,
       workoutSetupPreserveSelection: false,
@@ -1833,6 +1832,7 @@ app.addEventListener("click", (event) => {
       modal: "workout-builder",
       selectedMuscleGroups: preserve ? ui.selectedMuscleGroups || [] : [],
       muscleSearch: preserve ? ui.muscleSearch || "" : "",
+      musclePresetBase: preserve ? ui.musclePresetBase || null : null,
       workoutBuilderPreset: preserve ? ui.workoutBuilderPreset || "custom" : "custom",
       workoutBuilderFromSetup: true,
       workoutSetupPreserveSelection: false,
@@ -1912,10 +1912,6 @@ app.addEventListener("click", (event) => {
 
   if (action === "muscle-preset") {
     const preset = t.dataset.preset || "";
-    // Robust active check: normalized/deduped set equality, plus the
-    // rendered aria-pressed the user sees. Exact length+includes failed
-    // live when the selection carried duplicates/alias ids, so reclicking
-    // a visibly active preset re-applied it instead of clearing.
     const pressed =
       t.getAttribute?.("aria-pressed") === "true" || t.classList?.contains("is-active");
     const { active: alreadyActive, next } = toggleMusclePresetSelection(
@@ -1923,23 +1919,30 @@ app.addEventListener("click", (event) => {
       preset,
       { pressed }
     );
-    const modalTop = app.querySelector(".workout-builder-modal .modal-scroll-inner")?.scrollTop ?? null;
-    const chipRowScroll = app.querySelector(".muscle-selected-row")?.scrollLeft ?? 0;
+    preferMusclePickerPatch = true;
     setUi({
       selectedMuscleGroups: next,
+      musclePresetBase: alreadyActive ? null : preset,
       workoutBuilderPreset: alreadyActive ? "custom" : preset,
     });
-    app
-      .querySelector(`[data-action="muscle-preset"][data-preset="${CSS.escape(preset)}"]`)
-      ?.focus({ preventScroll: true });
-    restoreMusclePickerScroll(modalTop, chipRowScroll);
+    return;
+  }
+
+  if (action === "muscle-search-clear") {
+    preferMusclePickerPatch = true;
+    setUi({ muscleSearch: "" });
+    app.querySelector("#muscle-search")?.focus({ preventScroll: true });
     return;
   }
 
   if (action === "muscle-clear-all") {
     if (!(ui.selectedMuscleGroups || []).length) return;
-    setUi({ selectedMuscleGroups: [], workoutBuilderPreset: "custom" });
-    app.querySelector('[data-action="muscle-clear-all"]')?.focus({ preventScroll: true });
+    preferMusclePickerPatch = true;
+    setUi({ selectedMuscleGroups: [], musclePresetBase: null, workoutBuilderPreset: "custom" });
+    (
+      app.querySelector("#muscle-search") ||
+      app.querySelector('[data-action="muscle-preset"][data-preset="push"]')
+    )?.focus({ preventScroll: true });
     return;
   }
 
@@ -1964,62 +1967,47 @@ app.addEventListener("click", (event) => {
 
   if (action === "toggle-muscle-group") {
     const pickSource = t.dataset.pickSource || null;
-    let group = t.dataset.group;
-    let resolvedLobe = t.dataset.pickLobe ?? null;
-    // Hit rects overlap (44px minimum, centres closer than that): a pointer
-    // tap resolves to the nearest lobe centre, not the topmost rect.
-    if (t.classList?.contains("muscle-hit") && event.clientX > 0) {
-      const svg = t.closest("svg");
-      const ctm = svg?.getScreenCTM?.();
-      if (svg && ctm) {
-        const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
-        let best = null;
-        for (const hit of svg.querySelectorAll(".muscle-hit")) {
-          const dx = Number(hit.dataset.cx) - pt.x;
-          const dy = Number(hit.dataset.cy) - pt.y;
-          const d = dx * dx + dy * dy;
-          if (!best || d < best.d) {
-            best = { d, group: hit.dataset.group, lobe: hit.dataset.pickLobe ?? null };
-          }
-        }
-        if (best) {
-          group = best.group;
-          resolvedLobe = best.lobe;
-        }
-      }
-    }
-    // Preserve the chip slot's internal scroll across the re-render so the
-    // chips do not jump back to the start on every toggle.
-    const modalTop = app.querySelector(".workout-builder-modal .modal-scroll-inner")?.scrollTop ?? null;
-    const chipRowScroll = app.querySelector(".muscle-selected-row")?.scrollLeft ?? 0;
+    const group = t.dataset.group;
+    if (!group) return;
     const current = ui.selectedMuscleGroups || [];
     const removing = current.includes(group);
-    const chipIndex = current.indexOf(group);
     const next = removing ? current.filter((g) => g !== group) : [...current, group];
-    setUi({ selectedMuscleGroups: next, workoutBuilderPreset: "custom" });
+    const matchedPreset = next.length ? findExactMusclePreset(next) : null;
+    const nextBase = !next.length ? null : matchedPreset || ui.musclePresetBase || null;
+    preferMusclePickerPatch = true;
+    setUi({
+      selectedMuscleGroups: next,
+      musclePresetBase: nextBase,
+      workoutBuilderPreset: matchedPreset || "custom",
+    });
     if (pickSource === "chip" && removing) {
-      // The removed chip unmounts. Focus its neighbour chip (or the preset
-      // bar when none remain), never the distant grid cell: that focus jump
-      // was the visible scroll jitter on chip remove.
-      const neighbour = next[Math.min(chipIndex, next.length - 1)];
-      const target = neighbour
-        ? app.querySelector(
-            `[data-action="toggle-muscle-group"][data-group="${CSS.escape(neighbour)}"][data-pick-source="chip"]`
-          )
-        : app.querySelector('[data-action="muscle-preset"][data-preset="push"]');
+      // The chip unmounts: land on the same group's cell, never the next
+      // chip (focus identity must not change under the user, or Enter
+      // removes a different group). Cell can be search-filtered out, so
+      // fall back to the same group's map label, then search/preset.
+      const cell = app.querySelector(
+        `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"][data-pick-source="cell"]`
+      );
+      const target =
+        (cell && !cell.hidden ? cell : null) ||
+        app.querySelector(
+          `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"][data-pick-source="map-label"]`
+        ) ||
+        app.querySelector("#muscle-search") ||
+        app.querySelector('[data-action="muscle-preset"][data-preset="push"]');
       target?.focus({ preventScroll: true });
-    } else {
-      // Restore focus to the resolved group/lobe, not the overlapped element
-      // the tap landed on: a chest tap whose topmost rect is neck must leave
-      // focus on chest, or the next Enter adds neck instead of removing chest.
-      focusMusclePickControl(pickSource, group, resolvedLobe);
+    } else if (pickSource === "map") {
+      const exactTarget = app.querySelector(
+        `.muscle-hit-exact[role="button"][data-group="${CSS.escape(group)}"]`
+      );
+      exactTarget?.focus({ preventScroll: true });
     }
-    restoreMusclePickerScroll(modalTop, chipRowScroll);
     return;
   }
 
   if (action === "muscle-map-side") {
     const side = t.dataset.side === "back" ? "back" : "front";
+    preferMusclePickerPatch = true;
     setUi({ muscleMapSide: side });
     app
       .querySelector(`[data-action="muscle-map-side"][data-side="${side}"]`)
@@ -2922,7 +2910,11 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "open-hustle-flow") {
-    setUi({ tab: "freelance", hustleView: "hustle", hustleTab: "flow", modal: null });
+    if (surfaceModules(state).fitness) {
+      setUi({ tab: "freelance", hustleView: "fitness", fitnessTab: "today", modal: null });
+    } else {
+      setUi({ tab: "today", todayMode: "track", modal: null });
+    }
     syncHashForCurrentTab();
     return;
   }
@@ -3101,9 +3093,9 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "toggle-surface") {
-    const surface = t.dataset.surface === "hustle" ? "hustle" : "fitness";
+    if (t.dataset.surface === "hustle") return;
     updateSettings({
-      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), [surface]: Boolean(t.checked) },
+      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), fitness: Boolean(t.checked), hustle: false },
     });
     return;
   }
@@ -3142,7 +3134,8 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "open-miles") {
-    setUi({ tab: "miles", modal: null });
+    setUi({ tab: "today", todayMode: "track", modal: null });
+    syncHashForCurrentTab({ replace: true });
     return;
   }
 
@@ -3723,9 +3716,9 @@ app.addEventListener("change", async (event) => {
     return;
   }
   if (input?.dataset?.action === "toggle-surface") {
-    const surface = input.dataset.surface === "hustle" ? "hustle" : "fitness";
+    if (input.dataset.surface === "hustle") return;
     updateSettings({
-      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), [surface]: Boolean(input.checked) },
+      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), fitness: Boolean(input.checked), hustle: false },
     });
     return;
   }
@@ -3840,7 +3833,10 @@ app.addEventListener("input", (event) => {
     return;
   }
   if (el?.dataset?.action === "muscle-search") {
-    if (ui.muscleSearch !== el.value) setUi({ muscleSearch: el.value });
+    if (ui.muscleSearch !== el.value) {
+      preferMusclePickerPatch = true;
+      setUi({ muscleSearch: el.value });
+    }
     return;
   }
   if (el?.name === "query" && el.closest('[data-action="search-exercise"]')) {
@@ -4224,11 +4220,15 @@ app.addEventListener("submit", (event) => {
   if (!form) return;
   event.preventDefault();
 
-  if (form.dataset.action === "uber-form") {
-    const miles = parseFloat(form.miles.value);
-    const earnings = parseFloat(form.earnings.value);
-    if (!miles || Number.isNaN(miles)) return;
-    addUberEntry(miles, Number.isNaN(earnings) ? 0 : earnings);
+  if (
+    form.dataset.action === "uber-form" ||
+    form.dataset.action === "save-uber" ||
+    form.dataset.action === "outreach-form" ||
+    form.dataset.action === "save-outreach" ||
+    form.dataset.action === "save-hustle-brief" ||
+    form.dataset.action === "hustle-flow-add" ||
+    form.dataset.action === "hustle-ramp-add"
+  ) {
     return;
   }
 
@@ -4323,15 +4323,6 @@ app.addEventListener("submit", (event) => {
   }
 
   if (form.dataset.action === "profile-miles") {
-    const soft = Number(form.uberSoftStop.value);
-    const cap = Number(form.uberCap.value);
-    const moneyLabel = form.moneyLabel?.value?.trim();
-    updateSettings({
-      uberSoftStop: Number.isFinite(soft) && soft > 0 ? soft : 400,
-      uberCap: Number.isFinite(cap) && cap > 0 ? cap : 500,
-      ...(moneyLabel ? { moneyLabel } : {}),
-    });
-    showToast(state.preset === "marco" ? "Mile limits saved" : "Money limits saved");
     return;
   }
 

@@ -162,7 +162,6 @@ export function scheduleNextBlockReminder(state, dateKey) {
   if (Notification.permission !== "granted") return;
 
   scheduleStreakAtRisk(state);
-  scheduleMondayFlow(state);
 
   const blocks = resolveBlocksForDate(state, dateKey) || [];
   const done = state.completions?.[dateKey] || {};

@@ -250,36 +250,16 @@ function renderHustlePanel(state, ui) {
 }
 
 export function renderFreelance(state, ui) {
-  const surfaces = surfaceModules(state);
-  const fallbackView = surfaces.fitness ? "fitness" : "hustle";
-  const requested = ui.hustleView || fallbackView;
-  const view =
-    requested === "hustle" && !surfaces.hustle
-      ? "fitness"
-      : requested === "fitness" && !surfaces.fitness
-        ? "hustle"
-        : requested;
   const isSample = state.preset === "marco";
-  const subtitle = isSample ? "Sample" : view === "fitness" ? "Workout plan" : "Money work";
-
-  const viewToggle = !(surfaces.fitness && surfaces.hustle) ? "" : `
-    <div class="segment mb-3" role="group" aria-label="Train views">
-      ${VIEW_TABS.map(
-        (t) =>
-          `<button type="button" class="segment-btn ${view === t.id ? "is-active accent" : ""}" data-action="hustle-view" data-view="${t.id}" aria-pressed="${view === t.id}">${t.label}</button>`
-      ).join("")}
-    </div>
-  `;
-
-  const body = view === "fitness" ? renderFitness(state, ui) : renderHustlePanel(state, ui);
+  const subtitle = isSample ? "Sample" : "Workout plan";
+  const body = renderFitness(state, ui);
 
   return `
     <section class="screen">
       <header class="page-header">
         <p class="eyebrow">${escapeHtml(subtitle)}</p>
-        <h1 class="display">${view === "fitness" ? "Fitness" : "Hustle"}</h1>
+        <h1 class="display">Train</h1>
       </header>
-      ${viewToggle}
       ${body}
     </section>
   `;

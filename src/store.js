@@ -116,6 +116,7 @@ export let ui = {
   planMode: "date",
   selectedMuscleGroups: [],
   muscleSearch: "",
+  musclePresetBase: null,
   muscleMapSide: "front",
   workoutBuilderPreset: "custom",
   fitnessHistoryPage: 0,
@@ -355,11 +356,11 @@ export function defaultProfileData() {
       lastBackupAt: null,
       installTipDismissed: false,
       challengeLength: 30,
-      appMode: "full",
+      appMode: "simple",
       tourStep: 0,
       tourCompleted: true,
       fitnessTourCompleted: true,
-      modulesUnlocked: { proof: true, miles: true },
+      modulesUnlocked: { proof: true, miles: false, hustle: false, fitness: true },
       premiumUnlocked: false,
       hustlePlaybook: demo.hustlePlaybook,
       blockReminders: false,
@@ -444,7 +445,7 @@ export function scrubLegacySampleProfile(profile) {
   let schedule = profile.schedule;
   if (
     schedule &&
-    /girlfriend|tesla shift|family video call|uber block|w3-tesla/i.test(JSON.stringify(schedule))
+    /girlfriend|tesla shift|family video call|uber block|w3-tesla|client outreach|evening side block/i.test(JSON.stringify(schedule))
   ) {
     schedule = cloneSeedSchedule();
   }
@@ -452,7 +453,7 @@ export function scrubLegacySampleProfile(profile) {
   let day30Questions = profile.day30Questions;
   if (
     Array.isArray(day30Questions) &&
-    /uber|family call|wednesday assignments/i.test(JSON.stringify(day30Questions))
+    /uber|family call|wednesday assignments|side-income|client outreach/i.test(JSON.stringify(day30Questions))
   ) {
     day30Questions = [...(CHALLENGE_META.reviewQuestions || [])];
   }
@@ -1191,17 +1192,13 @@ export function reorderDay30Question(index, dir) {
   });
 }
 
-export function setAppMode(mode) {
-  const appMode = mode === "full" ? "full" : "simple";
+export function setAppMode(_mode) {
   patchState((s) => ({
     ...s,
     settings: {
       ...s.settings,
-      appMode,
-      modulesUnlocked:
-        appMode === "full"
-          ? { ...(s.settings?.modulesUnlocked || {}), miles: true }
-          : { ...(s.settings?.modulesUnlocked || {}), miles: false },
+      appMode: "simple",
+      modulesUnlocked: { ...(s.settings?.modulesUnlocked || {}), miles: false, hustle: false },
     },
   }));
 }
@@ -1259,32 +1256,31 @@ export function setDay30Answer(questionId, answer) {
   }));
 }
 
-export function completeWelcome(displayName, focus = "both", appMode = "simple") {
+export function completeWelcome(displayName, focus = "both") {
   const name = String(displayName || "").trim().slice(0, 24) || "My track";
-  const mode = appMode === "full" ? "full" : "simple";
   if (appRoot?.profiles?.[appRoot.activeProfileId]) {
     appRoot.profiles[appRoot.activeProfileId].preset = "blank";
   }
-  const modulesFromFocus = { ...modulesForFocus(focus), money: mode === "full" };
+  const modulesFromFocus = { ...modulesForFocus(focus), money: false };
   patchState((s) => ({
     ...s,
     settings: {
       ...s.settings,
       displayName: name,
-      appMode: mode,
+      appMode: "simple",
       welcomeFocus: focus,
       modulesUnlocked: {
         proof: false,
-        miles: mode === "full",
+        miles: false,
         fitness: modulesFromFocus.fitness,
-        hustle: modulesFromFocus.hustle,
+        hustle: false,
       },
     },
   }));
   setUi({
     welcomeName: name,
     welcomeFocus: focus,
-    welcomeAppMode: mode,
+    welcomeAppMode: "simple",
     setupModules: modulesFromFocus,
   });
   persist();
@@ -1325,7 +1321,7 @@ export function quickStartStarterDay() {
         modulesUnlocked: {
           proof: false,
           miles: false,
-          hustle: true,
+          hustle: false,
           fitness: true,
         },
       },
@@ -1359,18 +1355,18 @@ export function finishOnboarding({
   experienceLevel = null,
 } = {}) {
   const name = String(displayName || "").trim().slice(0, 24);
-  const mode = appMode === "full" ? "full" : "simple";
+  const mode = "simple";
   needsWelcome = false;
   if (appRoot?.profiles?.[appRoot.activeProfileId]) {
     appRoot.profiles[appRoot.activeProfileId].preset = "blank";
   }
-  const modules = { ...modulesForFocus(focus), money: mode === "full" };
+  const modules = { ...modulesForFocus(focus), money: false };
   const lengthDays =
     resolveChallengeLength(challengeLength, false) ??
     resolveChallengeLength(30, false) ??
     30;
   const tab = focus === "fitness" ? "freelance" : "today";
-  const hustleView = focus === "fitness" || focus === "both" ? "fitness" : "hustle";
+  const hustleView = "fitness";
   const hasEquipment = modules.fitness && Array.isArray(equipmentAvailable) && equipmentAvailable.length > 0;
   const normalizedLevel = experienceLevel != null ? normalizeExperienceLevel(experienceLevel) : null;
 
@@ -1404,9 +1400,9 @@ export function finishOnboarding({
         onboardingCompleted: true,
         modulesUnlocked: {
           proof: Boolean(s.settings?.modulesUnlocked?.proof),
-          miles: mode === "full",
+          miles: false,
           fitness: modules.fitness,
-          hustle: modules.hustle,
+          hustle: false,
         },
       },
     };

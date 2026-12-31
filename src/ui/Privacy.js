@@ -5,7 +5,7 @@ export function renderPrivacyContent() {
     <div class="privacy-list space-y-3">
       <div class="privacy-item">
         <p class="eyebrow mb-1">Stored on this device</p>
-        <p class="text-sm" style="color:var(--text-soft)">Your schedule blocks, check-ins, workouts, streaks, money or hours logs, review answers, and preferences are stored in this browser on this device. Shared guest links stay separate from your main data. Nothing is synced to a cloud database.</p>
+        <p class="text-sm" style="color:var(--text-soft)">Your schedule blocks, check-ins, workouts, streaks, review answers, and preferences are stored in this browser on this device. Shared guest links stay separate from your main data. Nothing is synced to a cloud database.</p>
       </div>
       <div class="privacy-item">
         <p class="eyebrow mb-1">Analytics</p>

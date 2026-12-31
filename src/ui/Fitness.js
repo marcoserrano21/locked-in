@@ -428,7 +428,7 @@ function renderTodayPanel(state, ui) {
           ? `<p class="text-xs font-semibold" style="color:var(--build)">Focus · Week ${focusLift.weekIndex} · ${escapeHtml(focusLift.name)}</p>`
           : ""
       }
-      <p class="text-xs" style="color:var(--mute)">Start the clock when you begin. Log every set. Rest between moves (${escapeHtml(restSummary.copyLabel)}). Complete when done.</p>
+      <p class="text-xs" style="color:var(--mute)">Log sets · Rest ${escapeHtml(restSummary.copyLabel)}</p>
       ${
         ui.fitnessRestPresetsOpen
           ? `<div class="flex gap-1">
@@ -554,7 +554,7 @@ function renderHistoryPanel(state, settings, ui) {
             <button type="button" class="w-full text-left cursor-pointer" data-action="fitness-history-focus" data-focus="balance" aria-pressed="${focus === "balance"}">
               <p class="proof-tile-label">${copy.fitness.historyBalance}</p>
             </button>
-            <div class="mt-3 flex flex-wrap gap-1.5">
+            <div class="mt-3 flex flex-wrap gap-2">
               ${
                 topMuscles.length
                   ? topMuscles

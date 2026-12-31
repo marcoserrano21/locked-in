@@ -20,6 +20,10 @@ module.registerHooks({
         format: "module",
         shortCircuit: true,
         source: `
+          export const FRONT_MAP_GROUPS = { left: ["neck", "chest", "biceps", "abs", "adductors"], right: ["shoulders", "forearms", "abductors", "quads"] };
+          export const BACK_MAP_GROUPS = { left: ["neck", "traps", "back", "glutes", "calves"], right: ["shoulders", "triceps", "forearms", "lower_back", "hamstrings"] };
+          export const FRONT_GROUP_IDS = [...FRONT_MAP_GROUPS.left, ...FRONT_MAP_GROUPS.right];
+          export const BACK_GROUP_IDS = [...BACK_MAP_GROUPS.left, ...BACK_MAP_GROUPS.right];
           export function renderMuscleMap() { return "<svg data-mock-map></svg>"; }
           export function renderMuscleThumb() { return ""; }
           export function renderMuscleGridIcon() { return ""; }
@@ -192,8 +196,8 @@ test("visible Sample label appears on every sample surface and not on blank surf
 
   assert.match(renderToday(sample, { todayMode: "track" }), /Sample/);
   assert.match(renderToday(sample, { todayMode: "edit" }), /Sample/);
-  assert.match(renderFreelance(sample, { hustleView: "fitness" }), /<p class="eyebrow">Sample<\/p>\s*<h1 class="display">Fitness<\/h1>/);
-  assert.match(renderFreelance(sample, { hustleView: "hustle" }), /<p class="eyebrow">Sample<\/p>\s*<h1 class="display">Hustle<\/h1>/);
+  assert.match(renderFreelance(sample, { hustleView: "fitness" }), /<p class="eyebrow">Sample<\/p>\s*<h1 class="display">Train<\/h1>/);
+  assert.match(renderFreelance(sample, { hustleView: "hustle" }), /<p class="eyebrow">Sample<\/p>\s*<h1 class="display">Train<\/h1>/);
   assert.match(renderMiles(sample, {}), /Sample/);
   assert.match(renderProof(sample, {}), /Sample/);
   assert.match(renderProfile(sample, {}, []), /<p class="eyebrow">You<\/p>/); // one Sample label per screen: name carries it
@@ -212,23 +216,17 @@ test("Money/Miles naming, Profile app-mode copy, aria-pressed, and Miles stray $
   const blank = makeBlankState({ settings: { ...makeBlankState().settings, appMode: "simple" } });
   const blankFull = makeBlankState({ settings: { ...makeBlankState().settings, appMode: "full" } });
 
-  assert.equal(profileAppModeCopy(sample), "Simple has 4 tabs (Today, Train, Proof, Profile). Full adds Miles (5 tabs).");
-  assert.equal(profileAppModeCopy(blank), "Simple has 4 tabs (Today, Train, Proof, Profile). Full adds Money (5 tabs).");
+  assert.equal(profileAppModeCopy(sample), "4 tabs (Today, Train, Proof, Profile).");
+  assert.equal(profileAppModeCopy(blank), "4 tabs (Today, Train, Proof, Profile).");
 
   const sampleProfileHtml = renderProfile(sample, {}, []);
-  assert.match(sampleProfileHtml, /Full adds Miles \(5 tabs\)/);
-  assert.match(sampleProfileHtml, /data-action="set-app-mode" data-mode="simple" aria-pressed="false"/);
-  assert.match(sampleProfileHtml, /data-action="set-app-mode" data-mode="full" aria-pressed="true"/);
+  assert.doesNotMatch(sampleProfileHtml, /App mode|Miles|Money|Hustle|data-action="toggle-profile-limits"/i);
 
   const blankProfileHtml = renderProfile(blank, {}, []);
-  assert.match(blankProfileHtml, /Full adds Money \(5 tabs\)/);
-  assert.match(blankProfileHtml, /data-action="set-app-mode" data-mode="simple" aria-pressed="true"/);
-  assert.match(blankProfileHtml, /data-action="set-app-mode" data-mode="full" aria-pressed="false"/);
+  assert.doesNotMatch(blankProfileHtml, /App mode|Miles|Money|Hustle|data-action="toggle-profile-limits"/i);
 
   const sampleMilesHtml = renderMiles(sample, {});
   const blankMoneyHtml = renderMiles(blankFull, {});
-  assert.match(sampleMilesHtml, new RegExp(`<h1 class="display">${tabLabelFor("miles", sample)}</h1>`));
-  assert.match(blankMoneyHtml, new RegExp(`<h1 class="display">${tabLabelFor("miles", blankFull)}</h1>`));
   assert.doesNotMatch(sampleMilesHtml, /<p class="help-text">\$<\/p>/);
   assert.doesNotMatch(blankMoneyHtml, /<p class="help-text">\$<\/p>/);
   assert.match(sampleMilesHtml, /<p class="help-text">earnings<\/p>/);

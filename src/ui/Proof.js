@@ -41,14 +41,14 @@ const COACH_SAMPLE = {
     actionLabel: "Open Edit",
   },
   q2: {
-    text: "Side-income totals are unclear. Log each session; stop at your limit.",
-    action: "open-miles",
-    actionLabel: "Open Miles",
+    text: "Training sessions slipped. Schedule one block or open Train.",
+    action: "open-fitness-today",
+    actionLabel: "Open Train",
   },
   q3: {
-    text: "Monday outreach is open: research, post, send.",
-    action: "open-hustle-flow",
-    actionLabel: "Open Hustle",
+    text: "Build-day blocks drifted late. Move your top block earlier in Edit.",
+    action: "open-edit",
+    actionLabel: "Open Edit",
   },
   q4: {
     text: "Check-in call skipped. Add it as a core block that day.",
@@ -70,14 +70,14 @@ const COACH_GENERIC = {
     actionLabel: "Open Edit",
   },
   q2: {
-    text: "Money totals are unclear. Log each session; stop at your limit.",
-    action: "open-miles",
-    actionLabel: "Open Money",
+    text: "Training sessions slipped. Schedule one block or open Train.",
+    action: "open-fitness-today",
+    actionLabel: "Open Train",
   },
   q3: {
-    text: "Weekly flow is open: research, post, send.",
-    action: "open-hustle-flow",
-    actionLabel: "Open Hustle",
+    text: "Build-day blocks drifted late. Move your top block earlier in Edit.",
+    action: "open-edit",
+    actionLabel: "Open Edit",
   },
   q4: {
     text: "A core block was skipped. Put it back on its day in Edit.",
@@ -246,7 +246,7 @@ export function renderProof(state, ui) {
         coach.action === "today-mode"
           ? `data-action="set-tab" data-tab="today"`
           : `data-action="${coach.action}"`;
-      const label = coach.action === "open-miles" ? `Open ${milesTabLabel}` : coach.actionLabel;
+      const label = coach.actionLabel;
       return `<li class="space-y-2">
         <p class="text-sm" style="color:var(--text-soft)"><span class="font-semibold" style="color:var(--text)">Q${i + 1}:</span> ${escapeHtml(coach.text)}</p>
         <button type="button" class="btn !min-h-11 !text-xs w-full" ${actionAttr}>${escapeHtml(label)}</button>
@@ -361,7 +361,7 @@ export function renderProof(state, ui) {
             }
             ${
               showCoach && summary.atRisk > 0
-                ? `<div class="mt-3 rounded-2xl px-3 py-3" style="background:var(--bg-elev)">
+                ? `<div class="review-adjust-notes mt-3 pt-3">
                     <p class="eyebrow mb-2">Adjust notes</p>
                     ${
                       weakNotes

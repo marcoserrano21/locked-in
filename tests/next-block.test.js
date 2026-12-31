@@ -99,7 +99,7 @@ test("findNextCoreBlock advances after check, skips soft blocks, and seals when 
   assert.equal(done.mode, "sealed");
 });
 
-test("visibleTabs keeps fixed count/labels per mode and resolves Money vs Miles", () => {
+test("visibleTabs keeps fixed count/labels and never exposes Money or Miles", () => {
   const simpleBlank = { preset: "blank", settings: { appMode: "simple", modulesUnlocked: {} } };
   assert.deepEqual(
     visibleTabs(simpleBlank).map((t) => t.label),
@@ -109,18 +109,18 @@ test("visibleTabs keeps fixed count/labels per mode and resolves Money vs Miles"
   const fullBlank = { preset: "blank", settings: { appMode: "full", modulesUnlocked: {} } };
   assert.deepEqual(
     visibleTabs(fullBlank).map((t) => t.label),
-    ["Today", "Train", "Money", "Proof", "Profile"]
+    ["Today", "Train", "Proof", "Profile"]
   );
 
   const fullMarco = { preset: "marco", settings: { appMode: "full" } };
   assert.deepEqual(
     visibleTabs(fullMarco).map((t) => t.label),
-    ["Today", "Train", "Miles", "Proof", "Profile"]
+    ["Today", "Train", "Proof", "Profile"]
   );
 
   assert.equal(tabLabelFor("freelance", fullBlank), "Train");
-  assert.equal(tabLabelFor("miles", fullBlank), "Money");
-  assert.equal(tabLabelFor("miles", fullMarco), "Miles");
+  assert.equal(tabLabelFor("miles", fullBlank), "Today");
+  assert.equal(tabLabelFor("miles", fullMarco), "Today");
 });
 
 test("blank profile stays isolated from Marco playbook and shift overrides", () => {

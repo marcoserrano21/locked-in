@@ -521,8 +521,8 @@ test("module gating respects visibleTabs across A, B, and C", () => {
     assert.doesNotMatch(schedNav, /data-tab="miles"/, `dir ${id} hides Money`);
 
     const fullNav = mod.renderNav("today", full);
-    assert.match(fullNav, /data-tab="freelance"/, `dir ${id} shows Train/Hustle`);
-    assert.match(fullNav, /data-tab="miles"/, `dir ${id} shows Money`);
+    assert.match(fullNav, /data-tab="freelance"/, `dir ${id} shows Train`);
+    assert.doesNotMatch(fullNav, /data-tab="miles"/, `dir ${id} hides Money/Miles`);
   }
 });
 

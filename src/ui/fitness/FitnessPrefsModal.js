@@ -112,12 +112,12 @@ export function renderFitnessPrefsModal(ui, state) {
           <div id="fitness-prefs-equipment">
             <div class="flex items-center justify-between gap-2 mb-2">
               <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Equipment <span class="field-req" aria-hidden="true">*</span></p>
-              <div class="flex gap-1.5">
+              <div class="flex gap-2">
                 <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="fitness-equipment-preset" data-preset="bodyweight" aria-pressed="${available.size === 1 && available.has("bodyweight")}">Bodyweight only</button>
                 <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="fitness-equipment-preset" data-preset="all" aria-pressed="${available.size >= EQUIPMENT_OPTIONS.length}">Full gym</button>
               </div>
             </div>
-            <div class="flex flex-wrap gap-1.5">${equipmentChips}</div>
+            <div class="flex flex-wrap gap-2">${equipmentChips}</div>
             <p class="mt-2 help-text">${available.size} selected · ${matchCount} exercises match</p>
           </div>
 

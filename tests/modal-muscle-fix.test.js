@@ -27,6 +27,10 @@ module.registerHooks({
         format: "module",
         shortCircuit: true,
         source: `
+          export const FRONT_MAP_GROUPS = { left: ["neck", "chest", "biceps", "abs", "adductors"], right: ["shoulders", "forearms", "abductors", "quads"] };
+          export const BACK_MAP_GROUPS = { left: ["neck", "traps", "back", "glutes", "calves"], right: ["shoulders", "triceps", "forearms", "lower_back", "hamstrings"] };
+          export const FRONT_GROUP_IDS = [...FRONT_MAP_GROUPS.left, ...FRONT_MAP_GROUPS.right];
+          export const BACK_GROUP_IDS = [...BACK_MAP_GROUPS.left, ...BACK_MAP_GROUPS.right];
           export function renderMuscleMap() { return "<svg data-mock-map></svg>"; }
           export function renderMuscleThumb() { return ""; }
           export function renderMuscleGridIcon() { return ""; }
@@ -286,8 +290,8 @@ test("MUSCLE_PRESETS and MuscleGroupPicker support unified presets, search filte
   const s = makeState();
   const emptyHtml = renderMuscleGroupPicker({ selectedMuscleGroups: [], muscleSearch: "" }, s);
   assert.match(emptyHtml, /id="muscle-search"[^>]*type="search"|type="search"[^>]*id="muscle-search"/);
-  assert.match(emptyHtml, /data-action="muscle-clear-all"/);
-  assert.doesNotMatch(emptyHtml, /data-action="muscle-clear-all"[^>]*disabled/);
+  assert.match(emptyHtml, /data-action="muscle-search-clear"[^>]*disabled/);
+  assert.match(emptyHtml, /data-action="muscle-clear-all"[^>]*disabled/);
   assert.match(emptyHtml, /class="muscle-selected-summary"[^>]*aria-live="polite"[^>]*title="None selected"/);
   assert.match(emptyHtml, />None selected</);
   for (const id of ["push", "pull", "legs", "upper", "full"]) {
@@ -299,10 +303,18 @@ test("MUSCLE_PRESETS and MuscleGroupPicker support unified presets, search filte
   assert.match(pushHtml, /data-action="muscle-preset" data-preset="pull" aria-pressed="false"/);
   assert.match(pushHtml, /4 selected: Chest, Shoulders, Triceps, Abs/);
   assert.match(pushHtml, /data-pick-source="chip" aria-pressed="true"/);
+  assert.doesNotMatch(pushHtml, /data-action="muscle-clear-all"[^>]*disabled/);
 
   const filteredHtml = renderMuscleGroupPicker({ selectedMuscleGroups: [], muscleSearch: "lower back" }, s);
   assert.match(filteredHtml, /data-group="lower_back"[^>]*aria-pressed="false"\s*>/);
   assert.match(filteredHtml, /data-group="chest"[^>]*aria-pressed="false"\s+hidden>/);
+
+  const synHtml = renderMuscleGroupPicker({ selectedMuscleGroups: [], muscleSearch: "pecs" }, s);
+  assert.match(synHtml, /data-group="chest"[^>]*aria-pressed="false"\s*>/);
+  assert.match(synHtml, /data-group="quads"[^>]*aria-pressed="false"\s+hidden>/);
+
+  const modHtml = renderMuscleGroupPicker({ selectedMuscleGroups: ["chest", "shoulders"], musclePresetBase: "push", muscleSearch: "" }, s);
+  assert.match(modHtml, /Push · modified/);
 
   const noneMatchHtml = renderMuscleGroupPicker({ selectedMuscleGroups: [], muscleSearch: "zzz" }, s);
   assert.match(noneMatchHtml, /No muscle groups match 'zzz'\./);
@@ -345,14 +357,15 @@ test("Pick muscles: Back+presets in pinned header, Cancel/Save footer, entry res
   assert.match(footer, /data-action="close-modal"[^>]*>Cancel</);
   assert.match(footer, /data-action="save-workout-plan"/);
 
-  // Entry scroll reset + preset reclick clears + chip neighbour focus.
+  // Entry scroll reset + preset reclick clears + chip-remove same-group cell focus.
   assert.match(mainJs, /modalJustOpened && activeModal === "workout-builder"/);
   assert.match(mainJs, /resetBuilderScroll/);
   assert.match(mainJs, /toggleMusclePresetSelection\(/);
   assert.match(mainJs, /aria-pressed/);
   assert.match(mainJs, /alreadyActive \? "custom" : preset/);
   assert.match(mainJs, /pickSource === "chip" && removing/);
-  assert.match(mainJs, /restoreMusclePickerScroll\(modalTop, chipRowScroll\)/);
+  assert.match(mainJs, /preferMusclePickerPatch = true/);
+  assert.match(mainJs, /patchMusclePicker\(app, ui, state\)/);
   assert.match(mainJs, /if \(!ui\.workoutBuilderFromSetup\) \{\s*setUi\(\{ modal: null/);
 
   // Pinned regions + full-height sheet, one scroll body.

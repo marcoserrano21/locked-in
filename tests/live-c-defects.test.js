@@ -7,8 +7,8 @@ test("live C defects",()=>{
  assert.match(read("src/main.js"),/getExplicitStoredTheme\(\) \|\| state\?\.settings\?\.theme/);
  assert.match(read("src/directions/c.js"),/Build core checked, last 7 days/);
  assert.match(read("src/directions/c.js"),/dir-c-proof-legend/);
- assert.match(read("src/router.js"),/#hustle/);
- assert.match(read("src/main.js"),/"Hustle" : "Fitness"/);
+ assert.match(read("src/router.js"),/key === "hustle"/);
+ assert.match(read("src/ui/Freelance.js"),/<h1 class="display">Train<\/h1>/);
  const prefs=read("src/ui/fitness/FitnessPrefsModal.js");
  for(const a of ["set-session-minutes","set-split-type","set-gym-days","fitness-equipment-preset"]) assert.match(prefs,new RegExp(a+"[^>]*aria-pressed"));
  assert.match(read("src/ui/fitness/MuscleGroupPicker.js"),/muscle-preset[^>]*aria-pressed/);

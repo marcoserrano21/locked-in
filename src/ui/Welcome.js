@@ -197,7 +197,7 @@ export function renderWelcomeModal(ui, state) {
               <div class="welcome-preset-grid">
                 ${[
                   { id: "morning", label: "Morning focus", detail: "Wake, deep work, admin, wind down" },
-                  { id: "afternoon", label: "Afternoon grind", detail: "Plan, main work, outreach, recovery" },
+                  { id: "afternoon", label: "Afternoon grind", detail: "Plan, main work, admin, recovery" },
                   { id: "evening", label: "Evening builder", detail: "Day job, side project, workout, shutdown" },
                   { id: "student", label: "Classes + study", detail: "Classes, study session, assignments, prep" },
                 ]
@@ -259,7 +259,7 @@ export function renderWelcomeModal(ui, state) {
               <button type="button" class="btn equipment-preset-btn flex-1 !min-h-11 !text-xs ${isBwOnly ? "is-selected" : ""}" data-action="welcome-equipment-preset" data-preset="bodyweight" aria-pressed="${isBwOnly}">Bodyweight only</button>
               <button type="button" class="btn equipment-preset-btn flex-1 !min-h-11 !text-xs ${isFullGym ? "is-selected" : ""}" data-action="welcome-equipment-preset" data-preset="all" aria-pressed="${isFullGym}">Full gym</button>
             </div>
-            <div class="flex flex-wrap gap-1.5" role="group" aria-label="Available equipment">
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Available equipment">
               ${EQUIPMENT_OPTIONS.map((opt) => {
                 const on = coachEquipment.includes(opt.id);
                 return `<button type="button" class="chip ${on ? "chip-build" : ""}" data-action="welcome-fitness-equipment" data-id="${escapeHtml(opt.id)}" aria-pressed="${on}">${escapeHtml(opt.label)}</button>`;
@@ -282,14 +282,6 @@ export function renderWelcomeModal(ui, state) {
               }
             </div>
           </div>
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Tabs</p>
-            <div class="segment" role="group" aria-label="Tabs">
-              <button type="button" class="segment-btn ${appMode === "simple" ? "is-active accent" : ""}" data-action="welcome-app-mode" data-mode="simple" aria-pressed="${appMode === "simple"}">Simple · 4 tabs</button>
-              <button type="button" class="segment-btn ${appMode === "full" ? "is-active accent" : ""}" data-action="welcome-app-mode" data-mode="full" aria-pressed="${appMode === "full"}">Full · adds Money</button>
-            </div>
-          </div>
-        </div>
         <div class="modal-footer">
           ${primaryBtn("Start my track", { disabled: !equipmentOk, className: "w-full", attrs: 'data-action="welcome-finish"' })}
           <p class="form-missing-hint text-center modal-hint-slot">${!equipmentOk ? "Pick at least one equipment option." : ""}</p>

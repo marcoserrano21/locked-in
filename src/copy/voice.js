@@ -22,7 +22,7 @@ export const copy = {
     step3Title: "Build days",
     step3Subtitle: "Pick build days and a starter template. Edit blocks anytime.",
     step4Title: "Simple or Full?",
-    step4Subtitle: "Simple has 4 tabs: Today, Train, Proof, and Profile. Full adds Money (5 tabs).",
+    step4Subtitle: "Today, Train, Proof, and Profile keep everything focused.",
     step5Title: "Lock in.",
     step5Subtitle: "Pick your challenge length. Proof over vibes.",
   },
@@ -53,13 +53,10 @@ export const copy = {
   coach: {
     emptyWizard: "No blocks yet. Add them in Edit.",
     streakRisk: "Core blocks are still open today.",
-    mondayFlow: "Weekly flow still open.",
+    mondayFlow: "Core blocks are still open today.",
     workoutBlock: "Workout block still open.",
     workoutLate: "Workout block still open.",
-    moneySoft: (pct, isMiles = false) =>
-      isMiles
-        ? `At ${pct}% of your Miles limit.`
-        : `At ${pct}% of your Money limit.`,
+    moneySoft: () => "Core blocks are still open today.",
     reviewEarly: (_day, _length, n) => `${n} review answer${n === 1 ? "" : "s"} open in Proof.`,
     reviewLate: () => "Review is over half unanswered in Proof.",
   },
