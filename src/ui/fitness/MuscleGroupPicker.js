@@ -196,7 +196,7 @@ export function renderMuscleGroupPicker(ui, state, { presetsInHeader = false } =
             aria-label="Search muscle groups"
             autocomplete="off"
           />
-          <button type="button" class="btn muscle-search-clear shrink-0" data-action="muscle-search-clear" aria-label="Clear search" ${query.trim() ? "" : "disabled"}>Clear</button>
+          <button type="button" class="btn muscle-search-clear shrink-0" data-action="muscle-search-clear" aria-label="Clear search" ${query.trim() ? "" : "disabled"}>Clear search</button>
         </div>
         ${presetsInHeader ? "" : renderMusclePresetBar(ui)}
         <div class="muscle-selected-bar">
@@ -204,7 +204,7 @@ export function renderMuscleGroupPicker(ui, state, { presetsInHeader = false } =
             <p class="muscle-selected-summary" aria-live="polite" title="${escapeHtml(summaryText)}">
               <span class="muscle-selected-summary-text">${escapeHtml(summaryText)}</span>
             </p>
-            <button type="button" class="btn muscle-clear-btn shrink-0" data-action="muscle-clear-all" ${selectedCount === 0 ? "disabled" : ""}>Clear</button>
+            <button type="button" class="btn muscle-clear-btn shrink-0" data-action="muscle-clear-all" aria-label="Clear selected muscle groups" ${selectedCount === 0 ? "disabled" : ""}>Clear selected</button>
           </div>
           <!-- Reserved chip slot: always rendered at one fixed 44px height with internal horizontal scroll. -->
           <div class="muscle-selected-row flex flex-nowrap justify-start gap-2" role="group" aria-label="Selected muscle groups">${renderSelectedChips(selected)}</div>

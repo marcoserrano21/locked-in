@@ -168,9 +168,9 @@ test("public/icons/icon.svg and icons/icon.svg are identical and contain the che
   assert.doesNotMatch(pubSvg, /Marco Tracker/);
 });
 
-test("service worker cache is bumped to locked-in-v14 and precaches favicon fallbacks", () => {
+test("service worker cache is bumped to locked-in-v15 and precaches favicon fallbacks", () => {
   const sw = readText("public/sw.js");
-  assert.match(sw, /const\s+CACHE\s*=\s*"locked-in-v14";/);
+  assert.match(sw, /const\s+CACHE\s*=\s*"locked-in-v15";/);
   for (const url of ["./favicon.ico", "./icons/icon.svg", "./icons/app-icon-16.png", "./icons/app-icon-32.png", "./icons/app-icon-180.png"]) {
     assert.ok(sw.includes(`"${url}"`), `precache includes ${url}`);
   }

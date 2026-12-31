@@ -288,6 +288,8 @@ test("Simplification 3: anatomical dilated paths, flanking labels, synonyms, mod
   assert.match(html1, /Push · modified/);
   assert.doesNotMatch(html1, /data-action="muscle-clear-all"[^>]*disabled/);
   assert.doesNotMatch(html1, /data-action="muscle-search-clear"[^>]*disabled/);
+  assert.match(html1, /data-action="muscle-search-clear"[^>]*>Clear search<\/button>/);
+  assert.match(html1, /data-action="muscle-clear-all"[^>]*>Clear selected<\/button>/);
   assert.match(html1, /data-side-count="front"[^>]*>1</);
   assert.match(html1, /data-side-count="back"[^>]*>1</);
   assert.match(html1, /data-mock-grid="chest" data-selected="true"/);
@@ -342,4 +344,14 @@ test("Lane 6 defects: tablet map labels fit, chip-remove focus, stable footer", 
     daylight,
     /html\[data-direction="c"\] \.workout-builder-footer \.modal-hint-slot \{\s*margin-top: 0;/
   );
+});
+
+test("stale SW first load, distinct clear labels, footer chip clearance", () => {
+  const mainJs = read("src/main.js");
+  const style = read("src/style.css");
+  assert.match(mainJs, /hadController = Boolean\(navigator\.serviceWorker\.controller\)/);
+  assert.match(mainJs, /addEventListener\("controllerchange"/);
+  assert.match(mainJs, /updateViaCache: "none"/);
+  assert.match(style, /\.workout-builder-modal \.modal-scroll-inner \{[^}]*padding-bottom: 1\.5rem;[^}]*scroll-padding-bottom: 1\.5rem;/);
+  assert.match(style, /\.muscle-selected-row \{[^}]*height: 52px;[^}]*padding-block: 0\.25rem;/);
 });

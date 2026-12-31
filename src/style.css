@@ -4482,3 +4482,15 @@ body {
   line-height: 1.4;
   min-height: calc(0.8125rem * 1.4);
 }
+/* Last rows/chips must scroll fully clear of the pinned footer (its top
+   padding/margin otherwise visually clips them at max scroll). */
+.workout-builder-modal .modal-scroll-inner {
+  padding-bottom: 1.5rem;
+  scroll-padding-bottom: 1.5rem;
+}
+.muscle-selected-row {
+  height: 52px;
+  min-height: 52px;
+  max-height: 52px;
+  padding-block: 0.25rem;
+}
