@@ -1,0 +1,1179 @@
+/* Locked-In — Daylight Camp (Direction C) Full Recomposition Layer
+ * Loaded after directions.css; scoped strictly to html[data-direction="c"].
+ * Neutral 1px rules only; neutral inset focus ring; fill + bold selection;
+ * constant 1px button borders; flat poster radii (2px); no shadows or glow.
+ */
+
+/* ==========================================================================
+   1. Shell, Canvas & Chrome Cleanup (no prototype top bar offset)
+   ========================================================================== */
+
+html[data-direction="c"] body {
+  padding-top: 0;
+  font-family: var(--dir-font-body);
+  background: var(--page-bg);
+  background-color: var(--page-bg);
+  color: var(--text);
+  overflow-x: clip;
+}
+
+html[data-direction="c"] #app {
+  max-width: none;
+  background: var(--page-bg);
+  background-color: var(--page-bg);
+  color: var(--text);
+}
+
+html[data-direction="c"] .modal-backdrop {
+  padding: 1rem;
+  background: var(--backdrop);
+}
+
+html[data-direction="c"] .dir-entry-c {
+  padding-top: 1.5rem;
+}
+
+html[data-direction="c"] .dir-shell-c {
+  min-height: 100dvh;
+  background: var(--page-bg);
+}
+
+html[data-direction="c"] .dir-c-shell-body {
+  display: block;
+}
+
+html[data-direction="c"] .dir-main-c {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 0 1rem;
+}
+
+/* Desktop contents rail (hidden on mobile, sticky at >= 1024px) */
+html[data-direction="c"] .dir-rail-c {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  html[data-direction="c"] .dir-c-shell-body {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0.75rem 1.5rem 3.5rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 256px;
+    gap: 2.25rem;
+    align-items: start;
+  }
+
+  html[data-direction="c"] .dir-main-c {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  html[data-direction="c"] .dir-rail-c {
+    display: block;
+    position: sticky;
+    top: 1.25rem;
+    padding-top: 1.125rem;
+    border-top: 1px solid var(--border);
+  }
+
+  html[data-direction="c"] .dir-rail-c .dir-c-rail-head {
+    padding-bottom: 0.875rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  html[data-direction="c"] .dir-rail-c .dir-c-rail-issue {
+    margin: 0.35rem 0 0;
+    font-family: var(--dir-font-display);
+    font-size: 1.75rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    color: var(--build);
+  }
+
+  html[data-direction="c"] .dir-rail-c .dir-c-rail-date {
+    margin: 0.35rem 0 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--text-soft);
+  }
+
+  html[data-direction="c"] .dir-c-rail-index {
+    margin: 0;
+    padding: 0;
+  }
+
+  html[data-direction="c"] .dir-c-rail-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  html[data-direction="c"] .dir-c-rail-row dt {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mute);
+  }
+
+  html[data-direction="c"] .dir-c-rail-row dd {
+    margin: 0;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--text);
+  }
+
+  html[data-direction="c"] .dir-c-rail-foot {
+    padding-top: 0.875rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  html[data-direction="c"] .dir-c-rail-note {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    color: var(--text-soft);
+  }
+
+  html[data-direction="c"] .screen {
+    padding: 0 0 3rem;
+  }
+}
+
+/* ==========================================================================
+   2. Entry Typographic Poster Grain & Branded 404
+   ========================================================================== */
+
+html[data-direction="c"] .dir-c-hero-plate {
+  position: relative;
+  padding: 1.5rem 1.25rem 1.35rem;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(90deg, rgba(19, 38, 30, 0.025) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(19, 38, 30, 0.025) 1px, transparent 1px),
+    linear-gradient(125deg, rgba(19, 38, 30, 0.03) 0%, transparent 45%, rgba(19, 38, 30, 0.02) 100%);
+  background-size: 3px 3px, 4px 4px, 100% 100%;
+}
+
+html[data-direction="c"][data-theme="dark"]:not([data-direction-surface="daylight"]) .dir-c-hero-plate {
+  background-image:
+    linear-gradient(90deg, rgba(241, 236, 225, 0.025) 1px, transparent 1px),
+    linear-gradient(0deg, rgba(241, 236, 225, 0.025) 1px, transparent 1px),
+    linear-gradient(125deg, rgba(241, 236, 225, 0.03) 0%, transparent 45%, rgba(241, 236, 225, 0.02) 100%);
+}
+
+html[data-direction="c"][data-theme="high"] .dir-c-hero-plate {
+  background-image: none;
+  background-color: var(--surface);
+}
+
+html[data-direction="c"] .dir-c-hero-num {
+  color: var(--build);
+  animation: dir-c-num-settle 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html[data-direction="c"] .dir-c-404 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.75rem 1rem 0;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+@media (min-width: 1024px) {
+  html[data-direction="c"] .dir-c-404 {
+    margin: 0 0 1.25rem;
+  }
+}
+
+html[data-direction="c"] .dir-c-404-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.875rem;
+  min-width: 0;
+  flex: 1;
+}
+
+html[data-direction="c"] .dir-c-404-copy {
+  min-width: 0;
+}
+
+html[data-direction="c"] .dir-c-404-title {
+  margin: 0;
+  font-family: var(--dir-font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--text);
+}
+
+html[data-direction="c"] .dir-c-404 .dir-unknown-route-text {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--text-soft);
+}
+
+html[data-direction="c"] .dir-c-404 .dir-unknown-route-btn {
+  flex-shrink: 0;
+  border-radius: 2px;
+  background: var(--build);
+  color: var(--build-ink);
+  border: 1px solid transparent;
+}
+
+/* ==========================================================================
+   3. Global Typography, Focus Ring & Flat Poster Surfaces
+   ========================================================================== */
+
+html[data-direction="c"] .screen {
+  background: transparent;
+  background-color: transparent;
+  color: var(--text);
+  padding: 0 1rem calc(5.5rem + env(safe-area-inset-bottom));
+  gap: 1.125rem;
+}
+
+@media (min-width: 1024px) {
+  html[data-direction="c"] .screen {
+    padding: 0 0 3rem;
+  }
+}
+
+html[data-direction="c"] .page-header {
+  margin: 0;
+  padding: 1.25rem 0 1rem;
+  background: transparent;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-direction="c"] .page-header .eyebrow {
+  color: var(--mute);
+  margin-bottom: 0.35rem;
+}
+
+html[data-direction="c"] .page-header .display {
+  font-family: var(--dir-font-display);
+  font-size: clamp(2rem, 4.8vw, 3rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  color: var(--text);
+}
+
+html[data-direction="c"] .page-header p {
+  color: var(--text-soft);
+}
+
+html[data-direction="c"] .display {
+  font-family: var(--dir-font-display);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+}
+
+html[data-direction="c"] .serif-accent {
+  font-family: var(--dir-font-display);
+  font-style: normal;
+  font-weight: 700;
+}
+
+html[data-direction="c"] .eyebrow {
+  font-family: var(--dir-font-body);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+html[data-direction="c"] .help-text,
+html[data-direction="c"] .caption,
+html[data-direction="c"] .text-caption {
+  font-family: var(--dir-font-body);
+  color: var(--text-soft);
+}
+
+/* Neutral inset focus ring only */
+html[data-direction="c"] button:focus-visible,
+html[data-direction="c"] a:focus-visible,
+html[data-direction="c"] input:focus-visible,
+html[data-direction="c"] select:focus-visible,
+html[data-direction="c"] textarea:focus-visible,
+html[data-direction="c"] summary:focus-visible,
+html[data-direction="c"] [tabindex]:focus-visible,
+html[data-direction="c"] .btn:focus-visible,
+html[data-direction="c"] .icon-btn:focus-visible,
+html[data-direction="c"] .date-field-trigger:focus-visible,
+html[data-direction="c"] .date-cal-nav:focus-visible,
+html[data-direction="c"] .input:focus,
+html[data-direction="c"] .input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+/* Panels & quiet containers: flat 2px poster cards with neutral 1px rules */
+html[data-direction="c"] .panel,
+html[data-direction="c"] .panel-quiet {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  box-shadow: none;
+  padding: 1.125rem;
+}
+
+html[data-direction="c"] .panel {
+  background: var(--surface);
+  color: var(--text);
+}
+
+html[data-direction="c"] .panel-quiet {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+html[data-direction="c"] details.panel > summary {
+  min-height: 44px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+html[data-direction="c"] .review-row {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+html[data-direction="c"] .review-row.is-yes {
+  background: var(--surface-2);
+}
+
+html[data-direction="c"] .review-row.is-no,
+html[data-direction="c"] .review-row.is-partial {
+  background: var(--surface-2);
+}
+
+html[data-direction="c"] .review-head {
+  min-height: 48px;
+  color: var(--text);
+}
+
+/* Flatten rounded utility boxes inside panels/modals */
+html[data-direction="c"] .panel .rounded-2xl,
+html[data-direction="c"] .panel .rounded-xl,
+html[data-direction="c"] .panel .rounded-lg,
+html[data-direction="c"] .modal-sheet .rounded-2xl,
+html[data-direction="c"] .modal-sheet .rounded-xl,
+html[data-direction="c"] .modal-sheet .rounded-lg {
+  border-radius: 2px;
+}
+
+/* ==========================================================================
+   4. Controls: Buttons, Segments, Chips, Choice Tiles, Inputs & Date Picker
+   Constant 1px border-width across all states for zero layout shift.
+   ========================================================================== */
+
+html[data-direction="c"] .btn {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-family: var(--dir-font-body);
+  font-weight: 700;
+  box-shadow: none;
+  filter: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+html[data-direction="c"] .btn:hover {
+  background: var(--control-bg);
+  filter: none;
+}
+
+html[data-direction="c"] .btn-primary {
+  background: var(--build);
+  color: var(--build-ink);
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+html[data-direction="c"] .btn-primary:hover {
+  background: var(--build);
+  color: var(--build-ink);
+  opacity: 0.92;
+}
+
+html[data-direction="c"] .btn-ghost {
+  background: transparent;
+  color: var(--text-soft);
+  border: 1px solid transparent;
+}
+
+html[data-direction="c"] .btn-ghost:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+html[data-direction="c"] .btn-danger {
+  background: var(--danger);
+  color: var(--danger-ink);
+  border: 1px solid transparent;
+}
+
+html[data-direction="c"] .btn:disabled,
+html[data-direction="c"] .btn-primary:disabled {
+  background: var(--surface-2);
+  color: var(--mute);
+  border: 1px solid var(--border);
+  opacity: 0.55;
+  box-shadow: none;
+}
+
+html[data-direction="c"] .icon-btn,
+html[data-direction="c"] .icon-btn-sm {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  filter: none;
+}
+
+html[data-direction="c"] .icon-btn:hover,
+html[data-direction="c"] .icon-btn-sm:hover {
+  background: var(--control-bg);
+  filter: none;
+}
+
+html[data-direction="c"] .text-link {
+  color: var(--build);
+  text-underline-offset: 4px;
+}
+
+/* Segments: solid fill + bold selection, constant 1px border */
+html[data-direction="c"] .segment,
+html[data-direction="c"] .segment-sm {
+  border-radius: 2px;
+  padding: 0.25rem;
+  gap: 0.25rem;
+  background: var(--control-track);
+  border: 1px solid var(--border);
+}
+
+html[data-direction="c"] .segment-btn {
+  min-height: 44px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--control-text);
+  font-family: var(--dir-font-body);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+html[data-direction="c"] .segment-btn.is-active,
+html[data-direction="c"] .segment-btn.accent.is-active {
+  background: var(--control-selected-bg);
+  color: var(--control-selected-text);
+  border: 1px solid transparent;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+/* Chips, pills & track chips: square-ish poster style, no pill clutter */
+html[data-direction="c"] .chip,
+html[data-direction="c"] .profile-track-chip,
+html[data-direction="c"] .pill-day {
+  min-height: 44px;
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--chip-rest-bg);
+  color: var(--chip-rest-text);
+  font-family: var(--dir-font-body);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+html[data-direction="c"] .chip-build,
+html[data-direction="c"] .profile-track-chip.is-active,
+html[data-direction="c"] .pill-day.is-active {
+  background: var(--control-selected-bg);
+  color: var(--control-selected-text);
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+html[data-direction="c"] .chip-maintain {
+  background: var(--maintain);
+  color: var(--maintain-ink);
+  border: 1px solid transparent;
+}
+
+html[data-direction="c"] .chip-danger {
+  background: var(--danger);
+  color: var(--danger-ink);
+  border: 1px solid transparent;
+}
+
+html[data-direction="c"] .chip-neutral,
+html[data-direction="c"] .chip-data,
+html[data-direction="c"] .chip-soft,
+html[data-direction="c"] .chip-missed {
+  background: var(--surface-2);
+  color: var(--text-soft);
+  border: 1px solid var(--border);
+}
+
+/* Choice tiles, prefs tiles & equipment presets: fill + bold, zero checkmarks */
+html[data-direction="c"] .choice-tile,
+html[data-direction="c"] .prefs-tile,
+html[data-direction="c"] .equipment-preset-btn,
+html[data-direction="c"] .equipment-toggle {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .choice-tile.is-selected,
+html[data-direction="c"] .prefs-tile.is-selected,
+html[data-direction="c"] .equipment-preset-btn.is-selected,
+html[data-direction="c"] .equipment-toggle.is-selected {
+  background: var(--control-selected-bg);
+  color: var(--control-selected-text);
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+html[data-direction="c"] .choice-tile.is-selected .choice-tile-detail,
+html[data-direction="c"] .prefs-tile.is-selected .choice-tile-detail {
+  color: var(--control-selected-text);
+  opacity: 0.9;
+}
+
+/* Inputs & selects */
+html[data-direction="c"] .input,
+html[data-direction="c"] .input-welcome {
+  min-height: 44px;
+  border-radius: 2px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
+  font-family: var(--dir-font-body);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .input::placeholder {
+  color: var(--input-placeholder);
+}
+
+html[data-direction="c"] .input:focus,
+html[data-direction="c"] .input:focus-visible {
+  border-color: var(--input-border);
+  background: var(--input-bg);
+  box-shadow: inset 0 0 0 2px var(--focus);
+}
+
+/* Date picker */
+html[data-direction="c"] .date-field-trigger {
+  border-radius: 2px;
+  border: 1px solid var(--input-border);
+  background: var(--input-bg);
+  color: var(--text);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .date-field.is-open .date-field-trigger,
+html[data-direction="c"] .date-field-trigger:hover {
+  background: var(--surface-2);
+  border-color: var(--input-border);
+}
+
+html[data-direction="c"] .date-field-value {
+  font-family: var(--dir-font-body);
+  font-weight: 700;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-direction="c"] .date-popover {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--modal-bg);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .date-cal-title {
+  font-family: var(--dir-font-display);
+  font-weight: 700;
+  font-style: normal;
+}
+
+html[data-direction="c"] .date-cal-day {
+  border-radius: 2px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+}
+
+html[data-direction="c"] .date-cal-day.is-selected {
+  background: var(--control-selected-bg);
+  color: var(--control-selected-text);
+  font-weight: 700;
+}
+
+/* Progress rails */
+html[data-direction="c"] .day-rail,
+html[data-direction="c"] .onboarding-progress-rail {
+  border-radius: 0;
+  background: var(--control-track);
+  height: 4px;
+}
+
+html[data-direction="c"] .day-rail-fill,
+html[data-direction="c"] .onboarding-progress-fill {
+  border-radius: 0;
+  background: var(--build);
+}
+
+html[data-direction="c"] .day-rail-fill.warn {
+  background: var(--maintain);
+}
+
+html[data-direction="c"] .day-rail-fill.danger {
+  background: var(--danger);
+}
+
+/* ==========================================================================
+   5. Modals, Onboarding, Toasts & Banners
+   ========================================================================== */
+
+html[data-direction="c"] .modal-sheet {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--modal-bg);
+  color: var(--modal-text);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .modal-sheet .display {
+  font-family: var(--dir-font-display);
+  font-weight: 800;
+}
+
+html[data-direction="c"] .onboarding-top {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.75rem;
+}
+
+html[data-direction="c"] .onboarding-step-label {
+  font-family: var(--dir-font-body);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-direction="c"] .privacy-item {
+  padding: 0.875rem 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+html[data-direction="c"] .privacy-item:last-child {
+  border-bottom: none;
+}
+
+html[data-direction="c"] .tip-dot {
+  border-radius: 0;
+  height: 4px;
+  background: var(--border);
+}
+
+html[data-direction="c"] .tip-dot.is-active {
+  background: var(--build);
+}
+
+html[data-direction="c"] .banner {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .banner-ok {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+html[data-direction="c"] .banner-warn {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+html[data-direction="c"] .app-toast {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--toast-bg);
+  color: var(--toast-text);
+  box-shadow: none;
+  font-family: var(--dir-font-body);
+}
+
+html[data-direction="c"] .app-toast-action {
+  min-height: 44px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  background: var(--build);
+  color: var(--build-ink);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   6. Train / Fitness, Hustle, Miles, Plan & Profile Ruled Rows
+   ========================================================================== */
+
+html[data-direction="c"] .fitness-exercise-card,
+html[data-direction="c"] .fitness-pair-group,
+html[data-direction="c"] .fitness-empty,
+html[data-direction="c"] .exercise-empty-card,
+html[data-direction="c"] .workout-detail-card,
+html[data-direction="c"] .rest-timer-bar,
+html[data-direction="c"] .session-timer-bar,
+html[data-direction="c"] .stretch-strip,
+html[data-direction="c"] .muscle-body-panel {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .fitness-set-row {
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  box-shadow: none;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+html[data-direction="c"] .fitness-set-row:last-child {
+  border-bottom: none;
+}
+
+html[data-direction="c"] .fitness-set-row.is-done {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .fitness-set-row.is-drop-before,
+html[data-direction="c"] .fitness-set-row.is-drop-after,
+html[data-direction="c"] .fitness-exercise-card.is-drop-before,
+html[data-direction="c"] .fitness-exercise-card.is-drop-after {
+  box-shadow: none;
+  background: var(--surface-2);
+}
+
+html[data-direction="c"] .muscle-pick-cell,
+html[data-direction="c"] .muscle-filter-cell,
+html[data-direction="c"] .muscle-rail-cell {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .muscle-pick-cell.is-selected,
+html[data-direction="c"] .muscle-filter-cell.is-selected,
+html[data-direction="c"] .muscle-rail-cell.is-selected {
+  background: var(--control-selected-bg);
+  color: var(--control-selected-text);
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+html[data-direction="c"] .fitness-session-menu,
+html[data-direction="c"] .exercise-menu-sheet {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--modal-bg);
+  color: var(--modal-text);
+  box-shadow: none;
+}
+
+html[data-direction="c"] .stretch-check {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Flat workout completion (zero glow, sparkle, or confetti) */
+html[data-direction="c"] .workout-completion {
+  background: var(--page-bg);
+  color: var(--text);
+}
+
+html[data-direction="c"] .wc-glow,
+html[data-direction="c"] .wc-sparkle,
+html[data-direction="c"] .burst {
+  display: none !important;
+}
+
+html[data-direction="c"] .wc-badge {
+  border-radius: 2px;
+  background: var(--signal, var(--build));
+  color: var(--signal-ink, var(--build-ink));
+  box-shadow: none;
+  animation: dir-c-stamp-ceremony 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+html[data-direction="c"] .wc-headline {
+  font-family: var(--dir-font-display);
+  font-weight: 800;
+  color: var(--text);
+}
+
+html[data-direction="c"] .wc-link {
+  color: var(--build);
+}
+
+/* Hustle, Miles, Plan & Edit ruled rows */
+html[data-direction="c"] .plan-row,
+html[data-direction="c"] .task-row,
+html[data-direction="c"] .schedule-card,
+html[data-direction="c"] .beta-link-row {
+  border-radius: 0;
+  border-top: none;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  box-shadow: none;
+}
+
+html[data-direction="c"] .plan-row:last-child,
+html[data-direction="c"] .task-row:last-child,
+html[data-direction="c"] .schedule-card:last-child,
+html[data-direction="c"] .beta-link-row:last-child {
+  border-bottom: none;
+}
+
+html[data-direction="c"] .week-grid-cell {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+html[data-direction="c"] .week-grid-cell.is-selected {
+  background: var(--control-selected-bg);
+  color: var(--control-selected-text);
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+html[data-direction="c"] .check {
+  border-radius: 2px;
+  border: 1px solid var(--input-border);
+  background: transparent;
+  color: var(--build-ink);
+}
+
+html[data-direction="c"] .check.is-done {
+  background: var(--build);
+  border: 1px solid transparent;
+  color: var(--build-ink);
+}
+
+/* Profile & Edit screens inside C shell */
+html[data-direction="c"] .dir-edit-header {
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-direction="c"] .dir-c-share-card {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+html[data-direction="c"] .dir-c-celebrate-card {
+  border-radius: 2px;
+  border: 1px solid var(--border);
+  background: var(--modal-bg);
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   7. Layout-Mirroring Skeletons & Motion Ceremony
+   ========================================================================== */
+
+html[data-direction="c"] .dir-skeleton {
+  margin: 1rem 0 0;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+html[data-direction="c"] .dir-skeleton-today {
+  margin: 0;
+  padding: 0 0 1rem;
+  border-top: none;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-direction="c"] .dir-skeleton.is-ready {
+  display: none;
+  opacity: 0;
+}
+
+html[data-direction="c"] .dir-skeleton-masthead {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-direction="c"] .dir-skeleton-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+html[data-direction="c"] .dir-skeleton-num {
+  width: 64px;
+  height: 52px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+
+html[data-direction="c"] .dir-skeleton-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+html[data-direction="c"] .dir-skeleton-rows {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+}
+
+html[data-direction="c"] .dir-skeleton-row {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+html[data-direction="c"] .dir-skeleton-bar {
+  height: 10px;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+
+/* Seal stamp ceremony: flat scale/rotate settle, no shadow */
+@keyframes dir-c-stamp-ceremony {
+  from {
+    opacity: 0.72;
+    transform: scale(1.08) rotate(-2.5deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+html[data-direction="c"] .dir-c-stamp {
+  animation: dir-c-stamp-ceremony 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+html[data-direction="c"] .dir-c-issue-num,
+html[data-direction="c"] .dir-c-hero-num {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-direction="c"] [data-morph-check] {
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-direction="c"] *,
+  html[data-direction="c"] *::before,
+  html[data-direction="c"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  html[data-direction="c"] .dir-c-stamp,
+  html[data-direction="c"] .wc-badge,
+  html[data-direction="c"] .dir-c-issue-num,
+  html[data-direction="c"] .dir-c-hero-num,
+  html[data-direction="c"] .dir-skeleton-bar {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+/* Mobile overflow guard */
+html[data-direction="c"] .dir-c-banner-inner,
+html[data-direction="c"] .dir-c-entry,
+html[data-direction="c"] .screen,
+html[data-direction="c"] .panel {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* No-jitter: toast overlays, never shifts layout; re-renders never replay
+   enter animations on the same surface. */
+html[data-direction="c"] .toast-lane {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 90;
+  width: min(92vw, 480px);
+  pointer-events: none;
+  margin: 0;
+  padding: 0;
+}
+html[data-direction="c"] .toast-lane .app-toast { pointer-events: auto; }
+#app.no-enter-anim .modal-enter,
+#app.no-enter-anim .sheet-enter,
+#app.no-enter-anim .screen-fade,
+#app.no-enter-anim .dir-c-stamp-ceremony { animation: none !important; }
+html[data-direction="c"] .modal-sheet { overscroll-behavior: contain; }
+html[data-direction="c"] .modal-scroll-inner { scrollbar-width: none; }
+html[data-direction="c"] .modal-scroll-inner::-webkit-scrollbar { display: none; }
+
+/* Desktop canvas: legacy #app 440px cap must not shrink Daylight Camp. */
+html[data-direction="c"] #app { max-width: none; }
+html[data-direction="c"] .dir-entry-frame { max-width: 1120px; margin: 0 auto; padding: 0 1rem; }
+@media (max-width: 1023px) {
+  html[data-direction="c"] .dir-main-c { max-width: 620px; margin: 0 auto; }
+}
+html[data-direction="c"] .dir-c-sample-note { color: var(--mute); }
+html[data-direction="c"] label:has(> input[type="checkbox"]) { min-height: 44px; display: flex; align-items: center; gap: 0.6rem; }
+/* Segment widths fixed: bold selection never shifts bounds. */
+html[data-direction="c"] .segment { display: flex; }
+html[data-direction="c"] .segment-btn { flex: 1 1 0; min-width: 0; }
+
+/* Lane 6 fix round (2026-12-30) ------------------------------------------ */
+/* Every segment target >=44px wide (LB/KG included); bold never shifts. */
+html[data-direction="c"] .segment-btn { min-width: 44px; }
+
+/* Entry hero media: generated daylight camp photo inside the print plate. */
+html[data-direction="c"] .dir-c-hero-plate {
+  position: relative;
+  display: block;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  border-top: none;
+  border-bottom: 1px solid var(--border);
+  background: none;
+}
+html[data-direction="c"] .dir-c-hero-img {
+  display: block;
+  width: 100%;
+  height: clamp(168px, 34vw, 340px);
+  object-fit: cover;
+  object-position: center 62%;
+  border-radius: 2px;
+}
+html[data-direction="c"] .dir-c-hero-num {
+  position: absolute;
+  left: 0.9rem;
+  bottom: 2.6rem;
+  padding: 0.1rem 0.55rem;
+  background: var(--build);
+  color: var(--build-ink);
+  font-size: clamp(2.4rem, 8vw, 4rem);
+  line-height: 1.05;
+}
+html[data-direction="c"] .dir-c-hero-stamp {
+  position: absolute;
+  top: 0.9rem;
+  right: 0.9rem;
+}
+html[data-direction="c"] .dir-c-hero-caption {
+  padding: 0.6rem 0 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+/* Toast slot under Check: reserved two-line lane, in-flow, no overlay. */
+html[data-direction="c"] .dir-toast-slot {
+  min-height: 2.6em;
+  margin-top: 0.65rem;
+}
+/* Other screens: fixed lane docks above the nav and content can scroll
+   fully clear of it (extra bottom padding while a toast is present). */
+html[data-direction="c"] body:has(.app-toast) .screen {
+  padding-bottom: calc(10.5rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  html[data-direction="c"] body:has(.app-toast) .screen { padding-bottom: 7rem; }
+}
+
+/* Empty Proof state */
+html[data-direction="c"] .dir-c-proof-empty {
+  padding: 1.125rem;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--surface);
+  margin-bottom: 1.25rem;
+}
+html[data-direction="c"] .dir-c-proof-empty-title {
+  margin: 0;
+  font-family: var(--dir-font-display);
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text);
+}
+html[data-direction="c"] .dir-c-proof-empty-copy {
+  margin: 0.4rem 0 0.9rem;
+  color: var(--text-soft);
+}
+
+/* Muscle-map hit rects: transparent, neutral focus ring only. */
+html[data-direction="c"] .muscle-hit { cursor: pointer; outline: none; }
+html[data-direction="c"] .muscle-hit:focus-visible {
+  stroke: var(--focus);
+  stroke-width: 3;
+}

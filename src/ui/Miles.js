@@ -28,11 +28,11 @@ export function renderMiles(state, ui = {}) {
   const unitLabel = hoursMode ? "hours" : "miles used";
   const rateLabel = hoursMode ? `~$${rate}/hr` : `~$${rate}/mi`;
   const remainLabel = hoursMode
-    ? `${remaining} hours remaining · soft stop at ${soft}`
-    : `${remaining} miles remaining · soft stop at ${soft}`;
+    ? `${remaining} hours remaining · target limit ${soft}`
+    : `${remaining} miles remaining · target limit ${soft}`;
   const overLabel = hoursMode
-    ? `${soft} hours. Stop and reassess with numbers, not vibes.`
-    : `${soft} miles. Stop and reassess with numbers, not vibes.`;
+    ? `${soft} hours reached. Stop and review your numbers.`
+    : `${soft} miles reached. Stop and review your numbers.`;
 
   const all = (state.uberLog || []).slice().reverse();
   const { items: pageRows, page, totalPages } = paginate(all, ui.milesPage || 0);
@@ -57,8 +57,8 @@ export function renderMiles(state, ui = {}) {
   const title = tabLabelFor("miles", state);
   const eyebrow = isSample ? "Side income · Sample" : "Side income";
   const subtitle = isSample
-    ? "Sample session tracker. Set a soft stop and hard cap to keep side work in bounds."
-    : `${state.settings?.moneyLabel || "Side income"}. Soft stop then hard ceiling. Numbers, not vibes.`;
+    ? "Track sessions against a target limit and hard cap."
+    : `${state.settings?.moneyLabel || "Side income"}. Track sessions against a target limit and hard cap.`;
 
   return `
     <section class="screen">

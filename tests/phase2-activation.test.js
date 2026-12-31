@@ -225,7 +225,8 @@ test("Privacy content matches main.js analytics, is linked from Entry + Profile,
   assert.match(privacyHtml, /Export JSON backup/);
   assert.match(privacyHtml, /Import JSON backup/);
   assert.match(privacyHtml, /Reset app/);
-  assert.match(privacyHtml, /Sample/);
+  assert.match(privacyHtml, /Example data/);
+  assert.doesNotMatch(privacyHtml, /\bSample\b/); // modal adds zero Sample mentions
   assert.doesNotMatch(privacyHtml, /@[a-z0-9.-]+\.[a-z]{2,}/i);
 
   const privacyModalHtml = renderPrivacyModal();

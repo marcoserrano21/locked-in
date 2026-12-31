@@ -24,8 +24,8 @@ export function renderPrivacyContent() {
         </ul>
       </div>
       <div class="privacy-item">
-        <p class="eyebrow mb-1">Sample data</p>
-        <p class="text-sm" style="color:var(--text-soft)">Choosing <strong>See a sample day</strong> loads built-in example data on this device and is always labeled <strong>Sample</strong>.</p>
+        <p class="eyebrow mb-1">Example data</p>
+        <p class="text-sm" style="color:var(--text-soft)">Choosing the example day loads built-in example data on this device. It is labeled as example data, and your own track stays separate.</p>
       </div>
     </div>
   `;

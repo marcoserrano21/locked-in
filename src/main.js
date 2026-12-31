@@ -1,5 +1,7 @@
+import "./directions/fonts.css";
 import "./style.css";
 import "./directions/directions.css";
+import "./directions/daylight.css";
 import {
   activeDirection,
   initDirection,
@@ -258,7 +260,10 @@ function syncThemeAndTextSize(curState = state, { force = false } = {}) {
   const textSize = curState?.settings?.textSize || "default";
   const domTheme = document.documentElement.getAttribute("data-theme");
   const storedTheme = getStoredTheme();
-  if (force || domTheme !== theme || storedTheme !== theme) {
+  const daylightOverride = document.documentElement.dataset?.directionSurface === "daylight";
+  if (daylightOverride && theme === "dark") {
+    applyTheme("light", { force: true, skipStorage: true });
+  } else if (force || domTheme !== theme || storedTheme !== theme) {
     applyTheme(theme, { force: true });
   }
   const domSize = document.documentElement.getAttribute("data-text-size") || "default";
@@ -299,6 +304,15 @@ function offerUndo(message, restoreFn) {
 
 function patchToastInPlace() {
   if (!app) return;
+  // Today plain toasts live in the reserved slot under Check: in-flow,
+  // never overlaying All Blocks rows. Action (undo) toasts keep the lane.
+  const slot = app.querySelector("[data-toast-slot]");
+  if (slot && !ui.toast?.action) {
+    slot.textContent = ui.toast?.message || slot.dataset.default || "";
+    const lane = app.querySelector('[data-region="toast-lane"]');
+    if (lane) lane.innerHTML = "";
+    return;
+  }
   const lane = app.querySelector('[data-region="toast-lane"]');
   const html = renderToast(ui.toast);
   if (lane) {
@@ -566,6 +580,79 @@ function applyHashRoute(rawHash, { replaceInvalid = false } = {}) {
   }
 }
 
+
+/* --- No-jitter render commit (Marco live defect 2026-12-30) ---
+   Selection/input changes used to remount the whole app (innerHTML), replay
+   enter animations, drop button focus, and jump scroll. commitHtml patches
+   the live DOM in place when the new tree has identical structure (the
+   selection case: only classes/aria/text change), preserving nodes, focus,
+   and every scroll position. Structural changes fall back to innerHTML with
+   window + modal scroll and focus restored, animations suppressed. */
+let lastCommitKey = null;
+function syncNodeAttrs(live, next) {
+  const focused = document.activeElement === live;
+  for (const attr of [...live.attributes]) {
+    if (!next.hasAttribute(attr.name)) live.removeAttribute(attr.name);
+  }
+  for (const attr of [...next.attributes]) {
+    if (focused && attr.name === "value") continue;
+    if (live.getAttribute(attr.name) !== attr.value) live.setAttribute(attr.name, attr.value);
+  }
+  if ("value" in live && "value" in next && !focused && live.value !== next.value) {
+    live.value = next.value;
+  }
+  if ("checked" in live && "checked" in next && live.checked !== next.checked) {
+    live.checked = next.checked;
+  }
+}
+function patchTree(live, next) {
+  if (live.nodeType !== next.nodeType) return false;
+  if (live.nodeType === Node.TEXT_NODE) {
+    if (live.nodeValue !== next.nodeValue) live.nodeValue = next.nodeValue;
+    return true;
+  }
+  if (live.nodeType !== Node.ELEMENT_NODE) return true;
+  if (live.tagName !== next.tagName) return false;
+  if (live.childNodes.length !== next.childNodes.length) return false;
+  syncNodeAttrs(live, next);
+  for (let i = 0; i < live.childNodes.length; i++) {
+    if (!patchTree(live.childNodes[i], next.childNodes[i])) return false;
+  }
+  return true;
+}
+function commitHtml(html, key) {
+  const sameSurface = key === lastCommitKey && app.childNodes.length > 0;
+  if (sameSurface) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    const nextNodes = [...tpl.content.childNodes];
+    const liveNodes = [...app.childNodes];
+    if (nextNodes.length === liveNodes.length) {
+      // Trial on clones first so a structural mismatch never half-patches.
+      const clones = liveNodes.map((n) => n.cloneNode(true));
+      let ok = true;
+      for (let i = 0; i < clones.length && ok; i++) ok = patchTree(clones[i], nextNodes[i]);
+      if (ok) {
+        for (let i = 0; i < liveNodes.length; i++) patchTree(liveNodes[i], nextNodes[i]);
+        lastCommitKey = key;
+        return "patched";
+      }
+    }
+  }
+  const winY = window.scrollY;
+  const scrollers = [...app.querySelectorAll(".modal-scroll-inner, .modal-scroll-body, [data-scroll-preserve]")]
+    .map((el) => el.scrollTop);
+  app.classList.toggle("no-enter-anim", sameSurface);
+  app.innerHTML = html;
+  if (sameSurface) {
+    window.scrollTo(0, winY);
+    [...app.querySelectorAll(".modal-scroll-inner, .modal-scroll-body, [data-scroll-preserve]")]
+      .forEach((el, i) => { if (scrollers[i] != null) el.scrollTop = scrollers[i]; });
+  }
+  lastCommitKey = key;
+  return "remounted";
+}
+
 function render() {
   if (fitnessPointerDragging) return;
   if (!state) {
@@ -575,7 +662,10 @@ function render() {
   try {
   syncThemeAndTextSize(state);
   const storageAlertHtml = renderStorageAlertBanner(getStorageAlert());
-  const toast = renderToast(ui.toast);
+  const toast =
+    activeDirection && ui.tab === "today" && !ui.toast?.action
+      ? ""
+      : renderToast(ui.toast);
 
   if (needsWelcome) {
     document.title = "Locked-In";
@@ -594,7 +684,7 @@ function render() {
     if (!lastTrappedModal && activeModal) {
       modalOpener = captureModalOpener();
     }
-    app.innerHTML = activeDirection
+    commitHtml(activeDirection
       ? renderDirectionEntryShell(activeDirection, {
           ui,
           state,
@@ -610,7 +700,7 @@ function render() {
       </div>
       ${entryModal}
       <div class="toast-lane" data-region="toast-lane">${toast}</div>
-    `;
+    `, `entry:${activeModal || "none"}:${ui.welcomeStage || ""}`);
     settleEntrySkeleton();
     restoreFocus(focusSnap);
     if (modalJustClosed) {
@@ -764,7 +854,7 @@ function render() {
     modalOpener = captureModalOpener();
   }
 
-  app.innerHTML = activeDirection
+  commitHtml(activeDirection
     ? renderDirectionShell(activeDirection, {
         state,
         ui,
@@ -792,12 +882,13 @@ function render() {
     ${modal}
     ${celebrate}
     <div class="toast-lane" data-region="toast-lane">${toast}</div>
-  `;
+  `, `shell:${ui.tab}:${activeModal || "none"}:${ui.celebrate ? ui.celebrate.type : "none"}:${needsCommit ? "commit" : ""}`);
 
   if (activeDirection && ui.tab === "today") {
     const liveEl = app.querySelector("[data-direction-live]");
     if (liveEl) announceDirectionLive(liveEl.textContent);
   }
+  settleEntrySkeleton();
 
   if (savedModalScroll != null && scrollModals.has(ui.modal)) {
     const nextScroller = app.querySelector(".modal-scroll-inner");
@@ -1192,7 +1283,8 @@ function captureFocus() {
   const el = document.activeElement;
   if (!el || el === document.body || !app.contains(el)) return null;
   const tag = el.tagName;
-  if (!["INPUT", "TEXTAREA", "SELECT"].includes(tag) && !el.isContentEditable) return null;
+  const isField = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || el.isContentEditable;
+  if (!isField && !el.dataset?.action) return null;
   return {
     id: el.id || null,
     name: el.getAttribute("name") || null,
@@ -1202,6 +1294,7 @@ function captureFocus() {
     exercise: el.dataset?.exercise || null,
     set: el.dataset?.set || null,
     value: el.value,
+    dataset: { ...el.dataset },
     start: typeof el.selectionStart === "number" ? el.selectionStart : null,
     end: typeof el.selectionEnd === "number" ? el.selectionEnd : null,
   };
@@ -1218,6 +1311,23 @@ function restoreFocus(snap) {
   }
   if (!next && snap.name) {
     next = app.querySelector(`[name="${CSS.escape(snap.name)}"]`);
+  }
+  if (!next && snap.action && snap.dataset) {
+    const sig = Object.entries(snap.dataset)
+      .map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(String(v))}"]`)
+      .join("");
+    next = app.querySelector(sig);
+  }
+  if (!next && snap.action === "toggle-muscle-group" && snap.dataset?.group) {
+    // The exact control is gone (a deselected chip unmounts): land on the
+    // same group's labelled cell, never the first match (the SVG map rect).
+    next =
+      app.querySelector(
+        `[data-action="toggle-muscle-group"][data-group="${CSS.escape(snap.dataset.group)}"][data-pick-source="cell"]`
+      ) ||
+      app.querySelector(
+        `[data-action="toggle-muscle-group"][data-group="${CSS.escape(snap.dataset.group)}"]`
+      );
   }
   if (!next && snap.action) {
     next = app.querySelector(`[data-action="${CSS.escape(snap.action)}"]`);
@@ -1241,6 +1351,43 @@ function restoreFocus(snap) {
         }
       }
     }
+  } catch {
+    /* ignore */
+  }
+}
+
+/* Muscle picker controls share data-action + data-group across the map rect,
+   the selected chip, and the labelled cell, so focus must be restored by
+   data-pick-source too or the first DOM match (the SVG rect) steals it.
+   A deselected chip unmounts, so it falls back to the same group's cell.
+   Called explicitly after toggle because a tap does not focus a button on
+   every platform (iOS Safari), leaving captureFocus nothing to restore. */
+function focusMusclePickControl(source, group, lobe = null) {
+  if (!group) return;
+  const bySource = (s) =>
+    app.querySelector(
+      `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"][data-pick-source="${CSS.escape(s)}"]`
+    );
+  const exactLobeEl =
+    source === "map" && lobe != null
+      ? app.querySelector(
+          `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"][data-pick-source="map"][data-pick-lobe="${CSS.escape(String(lobe))}"]`
+        )
+      : null;
+  // Second lobes are aria-hidden pointer-only targets; never park focus on
+  // one (screen readers would announce nothing). Fall back to the same
+  // group's tabbable lobe 0 via bySource("map") below.
+  const exactLobe =
+    exactLobeEl && exactLobeEl.getAttribute("aria-hidden") !== "true" ? exactLobeEl : null;
+  const target =
+    exactLobe ||
+    (source && bySource(source)) ||
+    bySource("cell") ||
+    app.querySelector(
+      `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"]`
+    );
+  try {
+    target?.focus({ preventScroll: true });
   } catch {
     /* ignore */
   }
@@ -1491,7 +1638,7 @@ app.addEventListener("click", (event) => {
   if (action === "set-hustle-mode") {
     const mode = normalizeHustleMode(t.dataset.mode);
     updateSettings({ hustleMode: mode });
-    showToast(mode === "creator" ? "Creator mode" : "Outreach mode");
+    // Segment already shows the mode; no toast (microcopy + no layout noise).
     return;
   }
 
@@ -1545,7 +1692,7 @@ app.addEventListener("click", (event) => {
       requestAnimationFrame(() => {
         const scroller = document.querySelector(".modal-scroll-inner");
         if (scroller) scroller.scrollTop = 0;
-        document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "auto", block: "start" });
       });
     }
     return;
@@ -1619,7 +1766,7 @@ app.addEventListener("click", (event) => {
     requestAnimationFrame(() => {
       const scroller = document.querySelector(".modal-scroll-inner");
       if (scroller) scroller.scrollTop = 0;
-      document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "auto", block: "start" });
     });
     return;
   }
@@ -1706,21 +1853,47 @@ app.addEventListener("click", (event) => {
             : PPL_PRESETS;
     const groups = preset === "custom" ? ui.selectedMuscleGroups || [] : [...(map[preset] || [])];
     setUi({ workoutBuilderPreset: preset, selectedMuscleGroups: groups });
-    if (preset === "custom") {
-      requestAnimationFrame(() => {
-        const scroller = document.querySelector(".modal-scroll-inner");
-        if (scroller) scroller.scrollTop = 0;
-        document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    }
     return;
   }
 
   if (action === "toggle-muscle-group") {
-    const group = t.dataset.group;
+    const pickSource = t.dataset.pickSource || null;
+    let group = t.dataset.group;
+    let resolvedLobe = t.dataset.pickLobe ?? null;
+    // Hit rects overlap (44px minimum, centres closer than that): a pointer
+    // tap resolves to the nearest lobe centre, not the topmost rect.
+    if (t.classList?.contains("muscle-hit") && event.clientX > 0) {
+      const svg = t.closest("svg");
+      const ctm = svg?.getScreenCTM?.();
+      if (svg && ctm) {
+        const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(ctm.inverse());
+        let best = null;
+        for (const hit of svg.querySelectorAll(".muscle-hit")) {
+          const dx = Number(hit.dataset.cx) - pt.x;
+          const dy = Number(hit.dataset.cy) - pt.y;
+          const d = dx * dx + dy * dy;
+          if (!best || d < best.d) {
+            best = { d, group: hit.dataset.group, lobe: hit.dataset.pickLobe ?? null };
+          }
+        }
+        if (best) {
+          group = best.group;
+          resolvedLobe = best.lobe;
+        }
+      }
+    }
+    // Preserve the chip slot's internal scroll across the re-render so the
+    // chips do not jump back to the start on every toggle.
+    const chipRowScroll = app.querySelector(".muscle-selected-row")?.scrollLeft ?? 0;
     const current = ui.selectedMuscleGroups || [];
     const next = current.includes(group) ? current.filter((g) => g !== group) : [...current, group];
     setUi({ selectedMuscleGroups: next, workoutBuilderPreset: "custom" });
+    const chipRow = app.querySelector(".muscle-selected-row");
+    if (chipRow && chipRowScroll) chipRow.scrollLeft = chipRowScroll;
+    // Restore focus to the resolved group/lobe, not the overlapped element
+    // the tap landed on: a chest tap whose topmost rect is neck must leave
+    // focus on chest, or the next Enter adds neck instead of removing chest.
+    focusMusclePickControl(pickSource, group, resolvedLobe);
     return;
   }
 
@@ -2729,7 +2902,7 @@ app.addEventListener("click", (event) => {
   if (action === "set-fitness-level") {
     const level = normalizeExperienceLevel(t.dataset.level);
     patchFitnessSettings({ experienceLevel: level });
-    showToast(`Level: ${level}`);
+    // Segment already shows the level; no toast.
     return;
   }
 
@@ -2779,7 +2952,7 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "set-theme") {
-    const next = t.dataset.theme;
+    const next = t.dataset.themeValue;
     if (!next) return;
     clearDirectionSurfaceOverride();
     setThemeSetting(next);
@@ -3570,6 +3743,20 @@ app.addEventListener("focusin", (event) => {
   if (el?.id === "fitness-body-weight" || el?.dataset?.action === "fitness-set-field") {
     requestAnimationFrame(() => placeCaretAtEnd(el));
   }
+  // Keyboard focus on a selected-muscle chip: scroll the fixed chip slot
+  // horizontally so the whole chip (and its inset focus ring) is inside it.
+  // Browsers leave a half-cut chip half-cut on Tab. :focus-visible keeps
+  // taps/clicks from moving the chip under the finger; only the slot's own
+  // scrollLeft changes, so cells/modal/window never move.
+  if (el?.dataset?.pickSource === "chip" && el.matches?.(":focus-visible")) {
+    const row = el.closest(".muscle-selected-row");
+    if (row) {
+      const rowRect = row.getBoundingClientRect();
+      const chipRect = el.getBoundingClientRect();
+      if (chipRect.left < rowRect.left) row.scrollLeft -= rowRect.left - chipRect.left + 6;
+      else if (chipRect.right > rowRect.right) row.scrollLeft += chipRect.right - rowRect.right + 6;
+    }
+  }
 });
 
 function announceFitnessDnD(message) {
@@ -4259,15 +4446,15 @@ window.addEventListener("resize", syncKeyboardInset);
     syncHashForCurrentTab({ replace: true });
     return;
   }
-  applyHashRoute(rawHash, { replaceInvalid: true });
+  applyHashRoute(rawHash);
 })();
 
 window.addEventListener("hashchange", () => {
-  applyHashRoute(location.hash, { replaceInvalid: true });
+  applyHashRoute(location.hash);
 });
 
 window.addEventListener("popstate", () => {
-  applyHashRoute(location.hash, { replaceInvalid: true });
+  applyHashRoute(location.hash);
 });
 
 function handleEscapeKey(event) {
@@ -4298,6 +4485,13 @@ document.addEventListener("keydown", (event) => {
 /** Accessible arrow-key navigation for role=tablist segments. */
 app.addEventListener("keydown", (event) => {
   if (handleEscapeKey(event)) return;
+
+  const muscleHit = event.target?.closest?.(".muscle-hit");
+  if (muscleHit && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    muscleHit.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    return;
+  }
 
   const dayBtn = event.target?.closest?.(".date-cal-day");
   if (dayBtn && app.contains(dayBtn)) {

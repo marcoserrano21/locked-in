@@ -348,7 +348,7 @@ export function defaultProfileData() {
       theme: "dark",
       textSize: "default",
       displayName: "Sample profile",
-      bio: "Sample profile: testing daily blocks, training, and weekly proof.",
+      bio: "Testing daily blocks, training, and weekly proof.",
       portfolioUrl: "",
       linkedinUrl: "",
       lastBackupAt: null,
@@ -423,7 +423,7 @@ export function scrubLegacySampleProfile(profile) {
     settings.displayName = "Sample profile";
   }
   if (typeof settings.bio === "string" && /messy operations/i.test(settings.bio)) {
-    settings.bio = "Sample profile: testing daily blocks, training, and weekly proof.";
+    settings.bio = "Testing daily blocks, training, and weekly proof.";
   }
   if (typeof settings.portfolioUrl === "string" && /marco-serrano/i.test(settings.portfolioUrl)) {
     settings.portfolioUrl = "";

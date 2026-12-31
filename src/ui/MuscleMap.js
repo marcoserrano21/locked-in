@@ -178,6 +178,35 @@ function clipCalvesBelowKnee(svg) {
   calves.setAttribute("clip-path", `url(#${id})`);
 }
 
+// Lobe centres in outer SVG coords (bbox quarters), large regions first so
+// specific small regions win hit-testing on overlap.
+const HIT_CENTRES = {
+  front: [
+    ["forearms", [[145, 302], [292, 302]]],
+    ["quads", [[181, 391], [256, 391]]],
+    ["abs", [[219, 290]]],
+    ["chest", [[185, 172], [253, 172]]],
+    ["biceps", [[167, 239], [271, 239]]],
+    ["shoulders", [[173, 184], [266, 184]]],
+    ["abductors", [[183, 355], [254, 355]]],
+    ["adductors", [[194, 403], [242, 403]]],
+    ["neck", [[218, 145]]],
+  ],
+  back: [
+    ["forearms", [[563, 296], [718, 296]]],
+    ["calves", [[594, 501], [687, 501]]],
+    ["hamstrings", [[605, 443], [678, 443]]],
+    ["back", [[609, 258], [673, 258]]],
+    ["triceps", [[584, 209], [698, 209]]],
+    ["glutes", [[607, 358], [675, 358]]],
+    ["shoulders", [[592, 172], [690, 172]]],
+    ["traps", [[641, 191]]],
+    ["lower_back", [[641, 294]]],
+    ["neck", [[639, 127]]],
+  ],
+};
+const HIT_SIZE = 132;
+
 function paintBodyMap(side, selectedSet, { interactive = false, multi = false, intensityMap = null, zoomGroup = "" } = {}) {
   const svg = getTemplate(side).cloneNode(true);
   const zoomVb = zoomGroup ? MUSCLE_ZOOM_VB[normalizeMuscleGroup(zoomGroup)] : "";
@@ -234,13 +263,14 @@ function paintBodyMap(side, selectedSet, { interactive = false, multi = false, i
     path.setAttribute("data-muscle-group", group);
 
     if (interactive && !skipInteractive) {
+      // Visual only; the >=44px hit rects appended below are the targets.
       path.setAttribute("class", "muscle-region");
-      path.setAttribute("data-action", "toggle-muscle-group");
-      path.setAttribute("data-group", group);
-      path.setAttribute("role", "button");
-      path.setAttribute("tabindex", "0");
-      path.setAttribute("aria-label", group);
-      path.style.pointerEvents = "auto";
+      path.removeAttribute("data-action");
+      path.removeAttribute("data-group");
+      path.removeAttribute("role");
+      path.removeAttribute("tabindex");
+      path.removeAttribute("aria-label");
+      path.style.pointerEvents = "none";
     } else {
       path.removeAttribute("class");
       path.removeAttribute("data-action");
@@ -252,6 +282,35 @@ function paintBodyMap(side, selectedSet, { interactive = false, multi = false, i
         path.style.pointerEvents = "none";
         path.setAttribute("fill", MUTED);
       }
+    }
+  }
+
+  if (interactive) {
+    const NS = "http://www.w3.org/2000/svg";
+    for (const [group, centres] of HIT_CENTRES[side] || []) {
+      if (side === "front" && FRONT_INTERACTIVE_SKIP.has(group)) continue;
+      centres.forEach(([cx, cy], i) => {
+        const hit = svg.ownerDocument.createElementNS(NS, "rect");
+        hit.setAttribute("x", String(cx - HIT_SIZE / 2));
+        hit.setAttribute("y", String(cy - HIT_SIZE / 2));
+        hit.setAttribute("width", String(HIT_SIZE));
+        hit.setAttribute("height", String(HIT_SIZE));
+        hit.setAttribute("fill", "transparent");
+        hit.setAttribute("class", "muscle-hit");
+        hit.setAttribute("data-action", "toggle-muscle-group");
+        hit.setAttribute("data-group", group);
+        hit.setAttribute("data-pick-source", "map");
+        hit.setAttribute("data-pick-lobe", String(i));
+        hit.setAttribute("data-cx", String(cx));
+        hit.setAttribute("data-cy", String(cy));
+        hit.setAttribute("role", "button");
+        hit.setAttribute("aria-pressed", String(selectedSet.has(group)));
+        hit.setAttribute("aria-label", group.replace(/_/g, " "));
+        // One tab stop per group; the second lobe is pointer-only.
+        hit.setAttribute("tabindex", i === 0 ? "0" : "-1");
+        if (i > 0) hit.setAttribute("aria-hidden", "true");
+        svg.appendChild(hit);
+      });
     }
   }
 

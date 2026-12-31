@@ -449,7 +449,7 @@ test("Defect 7: Hustle mode toggle switches between honest Outreach and Creator 
   const creatorLogHtml = renderFreelance(creatorActive, { hustleView: "hustle", hustleTab: "log" });
   assert.match(creatorLogHtml, /Content pipeline/);
   assert.match(creatorLogHtml, /published/);
-  assert.match(creatorLogHtml, /in progress\+/);
+  assert.match(creatorLogHtml, /in progress or published/);
   for (const stage of hustleModeConfig("creator").statuses) {
     assert.match(creatorLogHtml, new RegExp(`data-status="${stage}"`));
   }

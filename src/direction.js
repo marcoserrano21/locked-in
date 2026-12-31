@@ -1,8 +1,10 @@
 /**
- * View-only redesign direction switcher (?dir=a|b|c).
+ * Locked-In Daylight Camp (Direction C) is the default and only rendered direction.
+ * ?dir= query param is accepted harmlessly (a/b/invalid also resolve to "c").
  * NEVER persisted to localStorage, NEVER added to store state or backups.
  */
 
+export const DEFAULT_DIRECTION = "c";
 export const VALID_DIRECTIONS = ["a", "b", "c"];
 
 export const DIRECTION_META = {
@@ -13,15 +15,8 @@ export const DIRECTION_META = {
 
 const PROD_HOST = "locked-in-marco.vercel.app";
 
-export function parseDirection(search = typeof window !== "undefined" ? window.location.search : "") {
-  try {
-    const raw = new URLSearchParams(search).get("dir");
-    if (!raw) return null;
-    const normalized = String(raw).trim().toLowerCase();
-    return VALID_DIRECTIONS.includes(normalized) ? normalized : null;
-  } catch {
-    return null;
-  }
+export function parseDirection(_search = typeof window !== "undefined" ? window.location.search : "") {
+  return DEFAULT_DIRECTION;
 }
 
 export function hasDirectionParam(search = typeof window !== "undefined" ? window.location.search : "") {
@@ -32,25 +27,28 @@ export function hasDirectionParam(search = typeof window !== "undefined" ? windo
   }
 }
 
-/** Active direction resolved once at boot (null = current production UI). */
+/** Active direction resolved once at boot (always "c" — Daylight Camp). */
 export const activeDirection = parseDirection();
 
-export function initDirection(doc = typeof document !== "undefined" ? document : null, dir = activeDirection) {
-  if (!doc?.documentElement) return dir;
+export function initDirection(
+  doc = typeof document !== "undefined" ? document : null,
+  _dir = activeDirection,
+  opts = {}
+) {
+  if (!doc?.documentElement) return DEFAULT_DIRECTION;
   const ds = doc.documentElement.dataset;
-  if (VALID_DIRECTIONS.includes(dir)) {
-    ds.direction = dir;
-    if (dir === "c") {
-      // In-memory only so Direction C renders daylight-first until user toggles theme.
-      ds.directionSurface = "daylight";
-    } else {
-      delete ds.directionSurface;
-    }
-  } else {
-    delete ds.direction;
+  ds.direction = DEFAULT_DIRECTION;
+  const explicit =
+    opts.explicitTheme ??
+    doc.documentElement.getAttribute?.("data-theme-explicit") ??
+    (doc.documentElement.getAttribute?.("data-theme") === "high" ? "high" : null);
+  if (explicit === "dark" || explicit === "high") {
     delete ds.directionSurface;
+  } else {
+    // In-memory only so Daylight Camp renders daylight-first until user explicitly chooses dark/high.
+    ds.directionSurface = "daylight";
   }
-  return dir;
+  return DEFAULT_DIRECTION;
 }
 
 export function clearDirectionSurfaceOverride(doc = typeof document !== "undefined" ? document : null) {

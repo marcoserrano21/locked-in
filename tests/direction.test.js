@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {
+  DEFAULT_DIRECTION,
   VALID_DIRECTIONS,
+  activeDirection,
   parseDirection,
   hasDirectionParam,
   initDirection,
@@ -15,8 +17,13 @@ import {
   renderPrototypeSwitcher,
   renderUnknownRouteNotice,
   renderEntrySkeleton,
+  renderTodaySkeleton,
   buildCueLine,
 } from "../src/directions/shared.js";
+import {
+  renderDirectionEntryShell,
+  renderDirectionShell,
+} from "../src/directions/shell.js";
 import * as dirA from "../src/directions/a.js";
 import * as dirB from "../src/directions/b.js";
 import * as dirC from "../src/directions/c.js";
@@ -25,6 +32,18 @@ import { todayKey } from "../src/dates.js";
 
 const directionsCss = fs.readFileSync(
   new URL("../src/directions/directions.css", import.meta.url),
+  "utf8"
+);
+const daylightCss = fs.readFileSync(
+  new URL("../src/directions/daylight.css", import.meta.url),
+  "utf8"
+);
+const indexHtml = fs.readFileSync(
+  new URL("../index.html", import.meta.url),
+  "utf8"
+);
+const directionCDoc = fs.readFileSync(
+  new URL("../design-system/redesign/DIRECTION-C.md", import.meta.url),
   "utf8"
 );
 const styleCss = fs.readFileSync(
@@ -206,6 +225,7 @@ test("hard ban: zero accent borders, stripes, or decorative outlines in directio
   assert.doesNotMatch(styleCss, /border-inline/i, "style.css no border-inline");
   for (const [name, css] of [
     ["directions.css", directionsCss],
+    ["daylight.css", daylightCss],
     ["style.css", styleCss],
   ]) {
     assert.doesNotMatch(
@@ -214,6 +234,30 @@ test("hard ban: zero accent borders, stripes, or decorative outlines in directio
       `${name} has zero accent-colored borders or outlines`
     );
   }
+  // daylight.css full hard-ban suite
+  assert.doesNotMatch(daylightCss, /border-left\s*:/i, "daylight.css no border-left");
+  assert.doesNotMatch(daylightCss, /border-right\s*:/i, "daylight.css no border-right");
+  assert.doesNotMatch(daylightCss, /border-inline/i, "daylight.css no border-inline");
+  assert.doesNotMatch(
+    daylightCss,
+    /border-(top|bottom)\s*:\s*[2-9]\d*px/i,
+    "daylight.css no thick >=2px single-sided border"
+  );
+  assert.doesNotMatch(
+    daylightCss,
+    /box-shadow\s*:\s*inset\s+(?!0 0 0 2px var\(--focus\))/i,
+    "daylight.css only neutral inset focus shadow allowed"
+  );
+  assert.doesNotMatch(
+    daylightCss,
+    /repeating-(radial|conic)-gradient/i,
+    "daylight.css no repeating radial/conic noise hacks"
+  );
+  assert.match(
+    daylightCss,
+    /box-shadow:\s*inset 0 0 0 2px var\(--focus\)/,
+    "daylight.css neutral inset focus ring defined"
+  );
   assert.doesNotMatch(mainJs, /carried still open|missed still open/i);
   assert.match(mainJs, /Checked \$\{checkedLabel\}\. Next carried: \$\{nextFocus\.label\}/);
   assert.match(mainJs, /carried from earlier/);
@@ -248,31 +292,108 @@ test("hard ban: Direction B contains zero telemetry cosplay words", () => {
   }
 });
 
-test("parseDirection allowlist, default null, and initDirection DOM dataset", () => {
+test("Direction C is default with no dir param and initDirection honors explicit dark/high", () => {
+  assert.equal(DEFAULT_DIRECTION, "c");
+  assert.equal(activeDirection, "c");
   assert.deepEqual(VALID_DIRECTIONS, ["a", "b", "c"]);
-  assert.equal(parseDirection("?dir=a"), "a");
-  assert.equal(parseDirection("?dir=B"), "b");
+  assert.equal(parseDirection(""), "c");
+  assert.equal(parseDirection("?dir="), "c");
+  assert.equal(parseDirection("?dir=a"), "c");
+  assert.equal(parseDirection("?dir=B"), "c");
   assert.equal(parseDirection("?guest=proto-c&dir=c"), "c");
-  assert.equal(parseDirection("?dir=d"), null);
-  assert.equal(parseDirection("?dir="), null);
-  assert.equal(parseDirection(""), null);
+  assert.equal(parseDirection("?dir=d"), "c");
   assert.equal(hasDirectionParam("?dir=x"), true);
   assert.equal(hasDirectionParam("?guest=proto-a"), false);
 
-  const mockDoc = { documentElement: { dataset: {} } };
+  const mockDoc = { documentElement: { dataset: {}, getAttribute: () => null } };
   initDirection(mockDoc, "a");
-  assert.equal(mockDoc.documentElement.dataset.direction, "a");
-  assert.equal(mockDoc.documentElement.dataset.directionSurface, undefined);
-
-  initDirection(mockDoc, "c");
   assert.equal(mockDoc.documentElement.dataset.direction, "c");
   assert.equal(mockDoc.documentElement.dataset.directionSurface, "daylight");
 
   clearDirectionSurfaceOverride(mockDoc);
   assert.equal(mockDoc.documentElement.dataset.directionSurface, undefined);
 
-  initDirection(mockDoc, null);
-  assert.equal(mockDoc.documentElement.dataset.direction, undefined);
+  const darkDoc = {
+    documentElement: {
+      dataset: {},
+      getAttribute: (name) => (name === "data-theme-explicit" ? "dark" : null),
+    },
+  };
+  initDirection(darkDoc, "c");
+  assert.equal(darkDoc.documentElement.dataset.direction, "c");
+  assert.equal(darkDoc.documentElement.dataset.directionSurface, undefined);
+
+  const highDoc = {
+    documentElement: {
+      dataset: {},
+      getAttribute: (name) => (name === "data-theme" ? "high" : null),
+    },
+  };
+  initDirection(highDoc, "c");
+  assert.equal(highDoc.documentElement.dataset.direction, "c");
+  assert.equal(highDoc.documentElement.dataset.directionSurface, undefined);
+});
+
+test("shell renders C with no prototype switcher chrome, C desktop rail, and single Sample label", () => {
+  const sample = makeSampleState();
+  const loc = { pathname: "/", search: "", hash: "" };
+  for (const dir of ["c", "a", "b"]) {
+    const entryShell = renderDirectionEntryShell(dir, {
+      ui: {},
+      state: sample,
+      locationLike: loc,
+    });
+    assert.doesNotMatch(entryShell, /proto-chrome/, `entry shell ${dir} hides switcher chrome`);
+    assert.doesNotMatch(entryShell, /dir-compare-strip/, `entry shell ${dir} removes compare cards`);
+    assert.match(entryShell, /dir-entry-c/, `entry shell ${dir} renders C`);
+    const entryText = entryShell.replace(/<[^>]+>/g, " ");
+    assert.ok(
+      (entryText.match(/\bSample\b/gi) || []).length <= 1,
+      `entry shell ${dir} shows at most one Sample mention`
+    );
+
+    const todayShell = renderDirectionShell(dir, {
+      state: sample,
+      ui: { tab: "today" },
+      body: dirC.renderToday(sample, {}),
+      locationLike: loc,
+    });
+    assert.doesNotMatch(todayShell, /proto-chrome/, `app shell ${dir} hides switcher chrome`);
+    assert.match(todayShell, /dir-shell-c/, `app shell ${dir} renders C shell`);
+    assert.match(todayShell, /dir-rail-c/, `app shell ${dir} renders C contents rail`);
+    assert.match(todayShell, /Streak/, `app shell ${dir} rail shows Streak`);
+    assert.match(todayShell, /Core today/, `app shell ${dir} rail shows Core today`);
+    assert.match(todayShell, /Build/, `app shell ${dir} rail shows Build`);
+    assert.match(todayShell, /Rest/, `app shell ${dir} rail shows Rest`);
+    assert.match(todayShell, /On this device/, `app shell ${dir} rail shows on-device note`);
+    const mainAndRailText = todayShell.replace(/<[^>]+>/g, " ");
+    assert.equal(
+      (mainAndRailText.match(/\bSample\b/gi) || []).length,
+      1,
+      `app shell ${dir} Today + rail carries exactly one Sample mention`
+    );
+  }
+});
+
+test("index.html uses C Daylight first paint, Bricolage + Source Sans 3 only, and DIRECTION-C has no self-scores", () => {
+  assert.match(indexHtml, /data-direction="c"/);
+  assert.doesNotMatch(indexHtml, /fonts\.googleapis\.com/, "fonts embedded, no external link");
+  assert.match(indexHtml, /Bricolage Grotesque/);
+  assert.match(indexHtml, /Source Sans 3/);
+  for (const removedFont of [
+    /Barlow/,
+    /Instrument\+Serif/,
+    /Azeret\+Mono/,
+    /Oswald/,
+    /Plus\+Jakarta\+Sans/,
+    /Schibsted\+Grotesk/,
+  ]) {
+    assert.doesNotMatch(indexHtml, removedFont, `index.html removes legacy font ${removedFont}`);
+  }
+  assert.match(indexHtml, /#F2ECE1/);
+  assert.match(indexHtml, /#f2ece1/);
+  assert.doesNotMatch(directionCDoc, /Self-Score|\b[45]\/5\b/i, "DIRECTION-C.md has no self-scores");
+  assert.match(directionCDoc, /daylight-camp-hero-data\.js/, "DIRECTION-C.md names hero media");
 });
 
 test("shouldAllowAnalyticsForLocation blocks dir param, localhost, and preview hosts", () => {
@@ -413,9 +534,13 @@ test("action contract, seal cue, trigger-only cue line, hero art, and structural
   assert.equal(buildCueLine({ label: "Morning routine", time: "7:30 AM" }, null), "At 7:30a");
   assert.equal(buildCueLine({ label: "Open task", time: "" }, null), "Anytime");
 
-  assert.match(renderUnknownRouteNotice("#wat"), /No view at #wat/);
-  assert.match(renderUnknownRouteNotice("#wat"), /Stay on Today/);
-  assert.match(renderEntrySkeleton("a"), /data-dir-skeleton[^>]*aria-busy="true"/);
+  const notice404 = renderUnknownRouteNotice("#wat");
+  assert.match(notice404, /404/);
+  assert.match(notice404, /Oops, that page does not exist/);
+  assert.match(notice404, /No view at #wat/);
+  assert.match(notice404, /Stay on Today/);
+  assert.match(renderEntrySkeleton("c"), /data-dir-skeleton[^>]*aria-busy="true"/);
+  assert.match(renderTodaySkeleton(), /dir-skeleton-today[^>]*data-dir-skeleton[^>]*aria-busy="true"/);
 
   const sample = makeSampleState(); // 1 of 2 core done => next tap seals the day
   const today = todayKey();
@@ -437,7 +562,11 @@ test("action contract, seal cue, trigger-only cue line, hero art, and structural
     }
     assert.match(entry, /Set up my track/, `dir ${id} entry setup CTA`);
     assert.match(entry, /Start with starter blocks/, `dir ${id} entry starter CTA`);
-    assert.match(entry, /dir-compare-strip/, `dir ${id} entry compare cards`);
+    if (id === "c") {
+      assert.doesNotMatch(entry, /dir-compare-strip/, "dir c entry removes A/B compare cards");
+    } else {
+      assert.match(entry, /dir-compare-strip/, `dir ${id} entry compare cards`);
+    }
     assert.doesNotMatch(entry, /<svg\b/, `dir ${id} entry has no shape-illustration SVG`);
     assert.doesNotMatch(
       entry,
@@ -447,8 +576,14 @@ test("action contract, seal cue, trigger-only cue line, hero art, and structural
     const expectedHeroClass =
       id === "a" ? /dir-a-hero-folio/ : id === "b" ? /dir-b-hero-strip/ : /dir-c-hero-plate/;
     assert.match(entry, expectedHeroClass, `dir ${id} entry uses typographic hero`);
-    assert.match(entry, /data-dir-skeleton/, `dir ${id} entry skeleton`);
-    assert.match(entry, /aria-busy="true"/, `dir ${id} entry aria-busy`);
+    if (id === "c") {
+      // C skeleton is the real load skeleton in index.html, not an in-page fake.
+      assert.doesNotMatch(entry, /data-dir-skeleton/, "dir c entry has no fake skeleton");
+      assert.match(entry, /data:image\/jpeg;base64,/, "dir c entry hero media embedded");
+    } else {
+      assert.match(entry, /data-dir-skeleton/, `dir ${id} entry skeleton`);
+      assert.match(entry, /aria-busy="true"/, `dir ${id} entry aria-busy`);
+    }
 
     // Last core block button explicitly says seal day + count + reopen helper + morph hook
     const lastCoreHtml = mod.renderToday(sample, { selectedDate: today }, { nowMins: 23 * 60 });

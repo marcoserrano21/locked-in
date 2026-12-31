@@ -192,11 +192,11 @@ test("visible Sample label appears on every sample surface and not on blank surf
 
   assert.match(renderToday(sample, { todayMode: "track" }), /Sample/);
   assert.match(renderToday(sample, { todayMode: "edit" }), /Sample/);
-  assert.match(renderFreelance(sample, { hustleView: "fitness" }), /Fitness · Sample/);
-  assert.match(renderFreelance(sample, { hustleView: "hustle" }), /Hustle · Sample/);
+  assert.match(renderFreelance(sample, { hustleView: "fitness" }), /<p class="eyebrow">Sample<\/p>\s*<h1 class="display">Fitness<\/h1>/);
+  assert.match(renderFreelance(sample, { hustleView: "hustle" }), /<p class="eyebrow">Sample<\/p>\s*<h1 class="display">Hustle<\/h1>/);
   assert.match(renderMiles(sample, {}), /Sample/);
   assert.match(renderProof(sample, {}), /Sample/);
-  assert.match(renderProfile(sample, {}, []), /You · Sample/);
+  assert.match(renderProfile(sample, {}, []), /<p class="eyebrow">You<\/p>/); // one Sample label per screen: name carries it
 
   assert.doesNotMatch(renderToday(blank, { todayMode: "track" }), /\bSample\b/);
   assert.doesNotMatch(renderToday(blank, { todayMode: "edit" }), /\bSample\b/);

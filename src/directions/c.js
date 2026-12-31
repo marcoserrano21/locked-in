@@ -1,19 +1,23 @@
 import { escapeHtml, icon } from "../ui/dom.js";
+import { DAYLIGHT_CAMP_HERO_SRC } from "./daylight-camp-hero-data.js";
 import { visibleTabs } from "../ui/Nav.js";
 import { renderFlash } from "../ui/Install.js";
 import { renderDateField } from "../ui/DatePicker.js";
-import { formatDisplayDate } from "../dates.js";
-import { computeStreak, countSealedDays } from "../streaks.js";
-import { challengeDayNumber } from "../challenge.js";
+import { addDays, dateKey, formatDisplayDate, parseDateKey, todayKey } from "../dates.js";
+import { completionForDate, computeStreak, countSealedDays } from "../streaks.js";
+import { challengeDayNumber, challengeProgress } from "../challenge.js";
+import { DAY_NAMES, dayType, defaultBuildDays } from "../schedule.js";
+import { resolveBlocksForDate, sortBlocksChronological } from "../work.js";
+import { formatBackupDate } from "../backup.js";
+import { formatTimeShort } from "../ui/plan/ScheduleTimeline.js";
 import {
   buildDirectionTodayCtx,
   buildDirectionProofCtx,
   buildTomorrowSummary,
+  formatRunLabel,
   renderCoachStrip,
   renderDay30ReviewModule,
-  renderDirectionCompareCards,
   renderDirectionEditView,
-  renderEntrySkeleton,
 } from "./shared.js";
 
 /**
@@ -22,7 +26,7 @@ import {
  * + Bureau Borsche deadpan index. Daylight-first warm bone + forest ink + sparing red-orange seal.
  */
 
-export function renderEntry(_ui, _state, locationLike) {
+export function renderEntry(_ui, _state, _locationLike) {
   return `
     <section class="dir-c-entry" data-region="stranger-entry">
       <div class="dir-c-entry-banner">
@@ -30,13 +34,12 @@ export function renderEntry(_ui, _state, locationLike) {
         <span class="dir-c-banner-tag">Training camp</span>
       </div>
 
-      <div class="dir-c-hero-plate" aria-hidden="true">
-        <span class="dir-c-hero-num dir-tabular">01</span>
-        <div class="dir-c-hero-meta">
-          <span class="dir-c-stamp">SEALED</span>
-          <p class="dir-c-eyebrow dir-tabular">Issue 01 · Build &amp; rest archive</p>
-        </div>
-      </div>
+      <figure class="dir-c-hero-plate">
+        <img class="dir-c-hero-img" src="${DAYLIGHT_CAMP_HERO_SRC}" alt="Morning light over a forest training camp: a bench with a notebook and towel beside a gravel path, a runner stretching by the track." width="1600" height="1067" fetchpriority="high" />
+        <span class="dir-c-hero-num dir-tabular" aria-hidden="true">01</span>
+        <span class="dir-c-stamp dir-c-hero-stamp" aria-hidden="true">SEALED</span>
+        <figcaption class="dir-c-hero-caption dir-tabular">Issue 01 · Build &amp; rest archive · Daylight camp</figcaption>
+      </figure>
 
       <div class="dir-c-entry-grid">
         <div class="dir-c-entry-lead">
@@ -48,7 +51,7 @@ export function renderEntry(_ui, _state, locationLike) {
             <button type="button" class="btn w-full dir-c-cta-alt" data-action="welcome-start-setup">Set up my track</button>
             <button type="button" class="btn w-full dir-c-cta-alt" data-action="welcome-just-start">Start with starter blocks</button>
           </div>
-          <p class="dir-c-entry-trust">No account. Stays on this device. Sample day is clearly labeled.</p>
+          <p class="dir-c-entry-trust">No account. Stays on this device. Nothing leaves your browser.</p>
           <div class="dir-c-entry-meta">
             <button type="button" class="dir-c-text-link" data-action="open-privacy">Privacy &amp; data</button>
           </div>
@@ -82,11 +85,8 @@ export function renderEntry(_ui, _state, locationLike) {
               </div>
             </li>
           </ol>
-          ${renderEntrySkeleton("c")}
         </aside>
       </div>
-
-      ${renderDirectionCompareCards("c", locationLike)}
     </section>`;
 }
 
@@ -192,7 +192,7 @@ export function renderToday(state, ui = {}, opts = {}) {
         <button type="button" class="btn btn-primary w-full dir-c-check-btn" data-action="toggle-block" data-id="${escapeHtml(ctx.focus.id)}" data-date="${escapeHtml(ctx.selectedDate)}" data-source="header" data-morph-check data-will-seal="${ctx.isLastCore}">
           ${escapeHtml(ctx.primaryCheckLabel)}
         </button>
-        ${ctx.primaryCheckHelper ? `<p class="dir-check-helper">${escapeHtml(ctx.primaryCheckHelper)}</p>` : ""}
+        <p class="dir-check-helper dir-toast-slot" data-toast-slot data-default="${escapeHtml(ctx.primaryCheckHelper || "")}" role="status" aria-live="polite">${escapeHtml(ui.toast && !ui.toast.action ? ui.toast.message : ctx.primaryCheckHelper || "")}</p>
       </section>`
           : !ctx.blocks.length
             ? `
@@ -249,7 +249,7 @@ export function renderToday(state, ui = {}, opts = {}) {
       <header class="dir-c-issue-head">
         <div class="dir-c-colophon dir-tabular">
           <span>${escapeHtml(ctx.selectedDayFull)} · ${escapeHtml(ctx.selectedDateLabel)}</span>
-          <span>${escapeHtml(dayStatus)} · ${ctx.sealedTotal} sealed</span>
+          <span>${escapeHtml(dayStatus)}</span>
         </div>
         <div class="dir-c-issue-row">
           <div class="dir-c-issue-title-group" aria-label="${escapeHtml(ctx.progress.dayNumber ? `Day ${ctx.progress.dayNumber} of ${ctx.progress.lengthDays}` : ctx.runLabel)}">
@@ -349,6 +349,13 @@ export function renderProof(state, ui = {}) {
         </div>
       </header>
 
+      ${ctx.sealedTotal === 0 ? `
+      <section class="dir-c-proof-empty" aria-label="No sealed days yet">
+        <p class="dir-c-proof-empty-title">No sealed days yet.</p>
+        <p class="dir-c-proof-empty-copy">Check today's first block and this page starts filling in.</p>
+        <button type="button" class="btn btn-primary dir-c-check-btn" data-action="set-tab" data-tab="today">Go to today's first block</button>
+      </section>` : ""}
+
       <section class="dir-c-archive-section" aria-label="Archive of last 14 days">
         <div class="dir-c-list-head">
           <p class="dir-c-eyebrow mb-0">Last 14 days</p>
@@ -406,5 +413,63 @@ export function renderCelebrate(payload, state) {
           <button type="button" class="btn w-full" data-action="dismiss-celebrate">Done</button>
         </div>
       </div>
+    </div>`;
+}
+
+export function renderDaylightRail(state, ui = {}) {
+  if (!state) return "";
+  const realToday = todayKey();
+  const dateLabel = formatDisplayDate(realToday);
+  const progress = challengeProgress(state.challenge);
+  const runLabel = formatRunLabel(progress);
+  const streak = computeStreak(state);
+  const completion = completionForDate(state, realToday);
+  const buildDays = Array.isArray(state.settings?.buildDays)
+    ? state.settings.buildDays
+    : defaultBuildDays();
+  const buildLabels = DAY_NAMES.filter((_, idx) => buildDays.includes(idx));
+  const restLabels = DAY_NAMES.filter((_, idx) => !buildDays.includes(idx));
+  const tomorrow = dateKey(addDays(parseDateKey(realToday), 1));
+  const tomDow = parseDateKey(tomorrow).getDay();
+  const tomMode = dayType(tomDow, state) === "foundation" ? "Build" : "Rest";
+  const tomFirst = sortBlocksChronological(resolveBlocksForDate(state, tomorrow))[0] || null;
+  const tomFirstLabel = tomFirst?.time ? formatTimeShort(tomFirst.time) : "no blocks";
+  const lastBackup = formatBackupDate(state.settings?.lastBackupAt);
+
+  return `
+    <div class="dir-c-rail-contents">
+      <header class="dir-c-rail-head">
+        <p class="dir-c-eyebrow">Contents · Track</p>
+        ${ui.tab === "today" ? "" : `<p class="dir-c-rail-issue dir-tabular">${escapeHtml(runLabel)}</p>
+        <p class="dir-c-rail-date dir-tabular">${escapeHtml(dateLabel)}</p>`}
+      </header>
+      <dl class="dir-c-rail-index dir-tabular">
+        <div class="dir-c-rail-row">
+          <dt>Streak</dt>
+          <dd>${streak}</dd>
+        </div>
+        <div class="dir-c-rail-row">
+          <dt>Core today</dt>
+          <dd>${completion.complete ? "Sealed" : `${completion.doneCore}/${completion.coreCount}`}</dd>
+        </div>
+        <div class="dir-c-rail-row">
+          <dt>Build</dt>
+          <dd>${escapeHtml(buildLabels.length ? buildLabels.join(", ") : "None")}</dd>
+        </div>
+        <div class="dir-c-rail-row">
+          <dt>Rest</dt>
+          <dd>${escapeHtml(restLabels.length ? restLabels.join(", ") : "None")}</dd>
+        </div>
+        <div class="dir-c-rail-row">
+          <dt>Tomorrow</dt>
+          <dd>${escapeHtml(DAY_NAMES[tomDow])} · ${escapeHtml(tomMode)} · ${escapeHtml(tomFirstLabel)}</dd>
+        </div>
+      </dl>
+      <footer class="dir-c-rail-foot">
+        <p class="dir-c-eyebrow">On this device</p>
+        <p class="dir-c-rail-note">No account. Data stays here.</p>
+        <p class="dir-c-rail-note dir-tabular">Last backup: ${escapeHtml(lastBackup)}</p>
+        <p class="dir-c-rail-note">Backups live in Profile → Data.</p>
+      </footer>
     </div>`;
 }

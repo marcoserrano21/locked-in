@@ -2605,6 +2605,42 @@ body {
     font-weight: 700;
   }
 
+  /* Reserved selected-chip slot: one fixed 44px row is always held open
+     and chips scroll horizontally inside it (nowrap), so selecting or
+     deselecting any count 0-16 never shifts the cells below. No visible
+     scrollbar (app-wide rule too); swipe or tab through the chips, the
+     cut-off chip at the edge is the scroll affordance. justify-start (not
+     center) so overflow is never clipped on the left. No border/outline. */
+  .muscle-selected-row {
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    /* Tabbing to a half-cut chip scrolls it fully into the slot. */
+    scroll-padding-inline: 12px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .muscle-selected-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .muscle-selected-row .chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* Inset focus ring: an offset outline would be clipped by the slot's
+     overflow. Neutral, same bounds, no border change. */
+  .muscle-selected-row .chip:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--focus);
+  }
+
   .muscle-body-panel {
     padding: 0.85rem;
     border-radius: 1.15rem;

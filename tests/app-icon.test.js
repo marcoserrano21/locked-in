@@ -140,7 +140,7 @@ test("renderIconPng produces valid opaque RGB PNGs matching icon.svg geometry", 
 test("index.html references app-icon paths, theme-color, OG meta, splash SVG, and no legacy PNG refs", () => {
   const html = readText("index.html");
   assert.doesNotMatch(html, LEGACY_PNG_RE, "index.html must not reference legacy PNG filenames");
-  assert.match(html, /<meta\s+name="theme-color"\s+content="#0B0E14"\s*\/>/);
+  assert.match(html, /<meta\s+name="theme-color"\s+content="#F2ECE1"\s*\/>/);
   assert.match(html, /<link\s+rel="icon"\s+href="\/favicon\.ico"\s+sizes="16x16 32x32 48x48"\s*\/>/);
   assert.match(html, /<link\s+rel="icon"\s+href="\/icons\/icon\.svg"\s+type="image\/svg\+xml"\s*\/>/);
   assert.match(html, /<link\s+rel="icon"\s+href="\/icons\/app-icon-32\.png"\s+type="image\/png"\s+sizes="32x32"\s*\/>/);

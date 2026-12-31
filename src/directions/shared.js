@@ -739,18 +739,59 @@ export function renderUnknownRouteNotice(unknownRouteHash) {
   const clean = String(unknownRouteHash || "").trim();
   if (!clean) return "";
   return `
-    <aside class="dir-unknown-route" role="status" data-region="unknown-route-notice">
-      <p class="dir-unknown-route-text">No view at ${escapeHtml(clean)}. Showing Today.</p>
-      <button type="button" class="dir-unknown-route-btn" data-action="set-tab" data-tab="today">Stay on Today</button>
+    <aside class="dir-unknown-route dir-c-404" role="status" data-region="unknown-route-notice">
+      <div class="dir-c-404-body">
+        <span class="dir-c-stamp">404</span>
+        <div class="dir-c-404-copy">
+          <p class="dir-c-404-title">Oops, that page does not exist</p>
+          <p class="dir-unknown-route-text">No view at ${escapeHtml(clean)}. Showing Today.</p>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary dir-unknown-route-btn" data-action="set-tab" data-tab="today">Stay on Today</button>
     </aside>`;
 }
 
 export function renderEntrySkeleton(dir) {
   return `
     <div class="dir-skeleton dir-skeleton-${escapeHtml(dir)}" data-dir-skeleton aria-busy="true" aria-label="Loading">
-      <div class="dir-skeleton-bar is-wide" aria-hidden="true"></div>
-      <div class="dir-skeleton-bar is-mid" aria-hidden="true"></div>
-      <div class="dir-skeleton-bar is-short" aria-hidden="true"></div>
+      <div class="dir-skeleton-masthead" aria-hidden="true">
+        <div class="dir-skeleton-bar is-mid"></div>
+        <div class="dir-skeleton-bar is-short"></div>
+      </div>
+      <div class="dir-skeleton-head" aria-hidden="true">
+        <div class="dir-skeleton-num"></div>
+        <div class="dir-skeleton-lines">
+          <div class="dir-skeleton-bar is-short"></div>
+          <div class="dir-skeleton-bar is-wide"></div>
+        </div>
+      </div>
+      <div class="dir-skeleton-rows" aria-hidden="true">
+        <div class="dir-skeleton-row"><div class="dir-skeleton-bar is-wide"></div></div>
+        <div class="dir-skeleton-row"><div class="dir-skeleton-bar is-mid"></div></div>
+        <div class="dir-skeleton-row"><div class="dir-skeleton-bar is-wide"></div></div>
+      </div>
+    </div>`;
+}
+
+export function renderTodaySkeleton() {
+  return `
+    <div class="dir-skeleton dir-skeleton-c dir-skeleton-today" data-dir-skeleton aria-busy="true" aria-label="Loading">
+      <div class="dir-skeleton-masthead" aria-hidden="true">
+        <div class="dir-skeleton-bar is-mid"></div>
+        <div class="dir-skeleton-bar is-short"></div>
+      </div>
+      <div class="dir-skeleton-head" aria-hidden="true">
+        <div class="dir-skeleton-num"></div>
+        <div class="dir-skeleton-lines">
+          <div class="dir-skeleton-bar is-wide"></div>
+          <div class="dir-skeleton-bar is-mid"></div>
+        </div>
+      </div>
+      <div class="dir-skeleton-rows" aria-hidden="true">
+        <div class="dir-skeleton-row"><div class="dir-skeleton-bar is-wide"></div></div>
+        <div class="dir-skeleton-row"><div class="dir-skeleton-bar is-mid"></div></div>
+        <div class="dir-skeleton-row"><div class="dir-skeleton-bar is-wide"></div></div>
+      </div>
     </div>`;
 }
 

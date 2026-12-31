@@ -9,10 +9,10 @@ import { surfaceModules } from "../modules.js";
 import { paginate, renderPager } from "./Pagination.js";
 
 const HUSTLE_TABS = [
-  { id: "flow", label: "Flow" },
-  { id: "ramp", label: "Ramp" },
-  { id: "scripts", label: "Scripts" },
-  { id: "log", label: "Log" },
+  { id: "flow", label: "Steps", aria: "Weekly steps", help: "Do these steps each week. Check one off when it is done." },
+  { id: "ramp", label: "Weeks", aria: "First 4 weeks", help: "Build up over 4 weeks, one focus per week." },
+  { id: "scripts", label: "Scripts", aria: "Scripts to copy", help: "Copy a message, then send it your way." },
+  { id: "log", label: "Log", aria: "Log", help: "Track each touch and what happened next." },
 ];
 
 const VIEW_TABS = [
@@ -88,7 +88,7 @@ function renderHustlePanel(state, ui) {
     <div class="segment" role="group" aria-label="Hustle sections">
       ${HUSTLE_TABS.map(
         (t) =>
-          `<button type="button" class="segment-btn ${tab === t.id ? "is-active accent" : ""}" data-action="hustle-tab" data-tab="${t.id}" aria-pressed="${tab === t.id}">${t.label}</button>`
+          `<button type="button" class="segment-btn ${tab === t.id ? "is-active accent" : ""}" data-action="hustle-tab" data-tab="${t.id}" aria-pressed="${tab === t.id}" aria-label="${t.aria}">${t.label}</button>`
       ).join("")}
     </div>
   `;
@@ -113,7 +113,7 @@ function renderHustlePanel(state, ui) {
     panel = `
       <section class="panel">
         <div class="mb-3 flex items-center justify-between gap-2">
-          <p class="eyebrow mb-0">Weekly flow</p>
+          <p class="eyebrow mb-0">This week's steps</p>
           <span class="text-xs" style="color:var(--mute)">${flowDone}/${playbook.weeklyFlow.length}</span>
         </div>
         <p class="mb-3 text-xs" style="color:var(--mute)">${escapeHtml(playbook.moneyBlock)}</p>
@@ -126,7 +126,7 @@ function renderHustlePanel(state, ui) {
         <div class="rounded-2xl px-3 py-3" style="background:var(--bg-elev)">
           <div class="flex items-center justify-between gap-2 mb-2">
             <p class="text-sm font-semibold">${escapeHtml(w.label)}</p>
-            <button type="button" class="btn !min-h-11 !text-xs ${checks[w.id] ? "btn-primary" : ""}" data-action="toggle-hustle" data-id="${escapeHtml(w.id)}">${checks[w.id] ? "done" : "mark"}</button>
+            <button type="button" class="btn !min-h-11 !text-xs ${checks[w.id] ? "btn-primary" : ""}" data-action="toggle-hustle" data-id="${escapeHtml(w.id)}">${checks[w.id] ? "Done" : "Mark done"}</button>
           </div>
           <ul class="space-y-1 text-sm" style="color:var(--text-soft)">
             ${w.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
@@ -137,7 +137,7 @@ function renderHustlePanel(state, ui) {
     panel = `
       <section class="panel space-y-2">
         <div class="mb-1 flex items-center justify-between gap-2">
-          <p class="eyebrow mb-0">4-week ramp</p>
+          <p class="eyebrow mb-0">First 4 weeks</p>
           <span class="text-xs" style="color:var(--mute)">${rampDone}/${playbook.ramp.length}</span>
         </div>
         ${ramp}
@@ -145,7 +145,8 @@ function renderHustlePanel(state, ui) {
   } else if (tab === "scripts") {
     panel = `
       <section class="panel space-y-3">
-        <p class="eyebrow">Scripts</p>
+        <p class="eyebrow">Messages to copy</p>
+        <p class="text-xs" style="color:var(--mute)">Tap copy, paste it where you send, make it yours.</p>
         ${cfg.scriptKeys.map(
           (s) => `
           <div class="rounded-2xl px-3 py-3" style="background:var(--bg-elev)">
@@ -207,7 +208,7 @@ function renderHustlePanel(state, ui) {
   return `
     ${modeToggle}
     <div class="mb-3 flex justify-end">
-      <button type="button" class="btn !min-h-11 !text-xs" data-action="open-hustle-editor">Edit command center</button>
+      <button type="button" class="btn !min-h-11 !text-xs" data-action="open-hustle-editor">Edit playbook</button>
     </div>
     <section class="panel space-y-3">
       <div class="grid grid-cols-3 gap-3">
@@ -224,8 +225,8 @@ function renderHustlePanel(state, ui) {
           <p class="display text-3xl">${won}</p>
         </div>
       </div>
-      ${progressRail(flowDone, playbook.weeklyFlow.length, "Weekly flow")}
-      ${progressRail(rampDone, playbook.ramp.length, "4-week ramp")}
+      ${progressRail(flowDone, playbook.weeklyFlow.length, "This week's steps done")}
+      ${progressRail(rampDone, playbook.ramp.length, "First 4 weeks done")}
     </section>
 
     <section class="panel-quiet">
@@ -243,6 +244,7 @@ function renderHustlePanel(state, ui) {
     </section>
 
     ${tabBar}
+    <p class="help-text" style="margin-top:0.5rem">${escapeHtml((HUSTLE_TABS.find((t) => t.id === tab) || HUSTLE_TABS[0]).help)}</p>
     ${panel}
   `;
 }
@@ -258,7 +260,7 @@ export function renderFreelance(state, ui) {
         ? "hustle"
         : requested;
   const isSample = state.preset === "marco";
-  const subtitle = view === "fitness" ? "Fitness" : "Hustle";
+  const subtitle = isSample ? "Sample" : view === "fitness" ? "Workout plan" : "Money work";
 
   const viewToggle = !(surfaces.fitness && surfaces.hustle) ? "" : `
     <div class="segment mb-3" role="group" aria-label="Train views">
@@ -274,8 +276,8 @@ export function renderFreelance(state, ui) {
   return `
     <section class="screen">
       <header class="page-header">
-        <p class="eyebrow">${escapeHtml(subtitle)}${isSample ? " · Sample" : ""}</p>
-        <h1 class="display">${surfaces.fitness ? "Train" : "Hustle"}</h1>
+        <p class="eyebrow">${escapeHtml(subtitle)}</p>
+        <h1 class="display">${view === "fitness" ? "Fitness" : "Hustle"}</h1>
       </header>
       ${viewToggle}
       ${body}

@@ -15,6 +15,7 @@ function renderGroupCell(group, selected, hit) {
       class="muscle-pick-cell ${active ? "is-selected" : ""}"
       data-action="toggle-muscle-group"
       data-group="${escapeHtml(group.id)}"
+      data-pick-source="cell"
       aria-pressed="${active}">
       <div class="muscle-pick-icon">${renderMuscleGridIcon(group.id)}</div>
       <span class="muscle-pick-label">${escapeHtml(group.label)}</span>
@@ -38,16 +39,16 @@ export function renderMuscleGroupPicker(ui, state) {
           ${renderInteractiveBodyMap(selected, side)}
         </div>
         <p class="mt-2 text-center help-text">${side === "front" ? "Tap a region to add or remove it. Calves live on Back." : "Tap a region to add or remove it."}</p>
-        ${
-          selected.length
-            ? `<div class="mt-3 flex flex-wrap justify-center gap-1.5">${selected
-                .map(
-                  (id) =>
-                    `<button type="button" class="chip chip-build" data-action="toggle-muscle-group" data-group="${escapeHtml(id)}">${escapeHtml(id.replace(/_/g, " "))}</button>`
-                )
-                .join("")}</div>`
-            : ""
-        }
+        <!-- Reserved chip slot: always rendered at one fixed row height
+             (CSS) with internal horizontal scroll, so selecting or
+             deselecting any number of groups (0-16) never shifts the
+             cells below. Chips stay reachable by swipe and by tabbing. -->
+        <div class="muscle-selected-row mt-3 flex flex-nowrap justify-start gap-1.5" role="group" aria-label="Selected muscle groups">${selected
+          .map(
+            (id) =>
+              `<button type="button" class="chip chip-build" data-action="toggle-muscle-group" data-group="${escapeHtml(id)}" data-pick-source="chip" aria-label="Remove ${escapeHtml(id.replace(/_/g, " "))}">${escapeHtml(id.replace(/_/g, " "))}</button>`
+          )
+          .join("")}</div>
       </div>
       <div>
         <p class="muscle-section-label">Main muscle groups</p>

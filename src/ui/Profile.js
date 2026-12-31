@@ -34,7 +34,12 @@ const THEMES = [
 
 export function renderProfile(state, ui = {}, profiles = []) {
   const s = state.settings || {};
-  const theme = s.theme || "dark";
+  // Daylight Camp first paint overrides a stored dark default to light;
+  // the segment must show the theme actually on screen.
+  const daylightOverride =
+    typeof document !== "undefined" &&
+    document.documentElement?.dataset?.directionSurface === "daylight";
+  const theme = daylightOverride ? "light" : s.theme || "dark";
   const prog = challengeProgress(state.challenge);
   const dayNum = prog.dayNumber;
   const length = state.challenge?.lengthDays || s.challengeLength || 30;
@@ -87,7 +92,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
   return `
     <section class="screen space-y-3">
       <header class="page-header">
-        <p class="eyebrow">${isSample ? "You · Sample" : "You"}</p>
+        <p class="eyebrow">You</p>
         <h1 class="display">Profile</h1>
         <p class="mt-1 text-base font-semibold" style="color:var(--header-soft)">${escapeHtml(displayName)}</p>
         <p class="mt-1 text-sm" style="color:var(--header-soft)">${escapeHtml(bio)}</p>
@@ -102,7 +107,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
           <div class="segment" role="group" aria-labelledby="theme-label">
             ${THEMES.map(
               (t) =>
-                `<button type="button" class="segment-btn ${theme === t.id ? "is-active accent" : ""}" data-action="set-theme" data-theme="${t.id}" aria-pressed="${theme === t.id}" aria-label="${t.id === "high" ? "High contrast theme" : `${t.label} theme`}">${t.label}</button>`
+                `<button type="button" class="segment-btn ${theme === t.id ? "is-active accent" : ""}" data-action="set-theme" data-theme-value="${t.id}" aria-pressed="${theme === t.id}" aria-label="${t.id === "high" ? "High contrast theme" : `${t.label} theme`}">${t.label}</button>`
             ).join("")}
           </div>
         </div>
@@ -210,7 +215,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
         <button type="button" class="review-head w-full !px-0" data-action="toggle-profile-limits" aria-expanded="${limitsOpen}">
           <div class="min-w-0 text-left">
             <p class="text-sm font-semibold mb-0">Limits</p>
-            <p class="mt-1 help-text">${state.preset === "marco" ? "Mile soft stop / hard cap" : "Hours or $ soft stop / hard cap"}</p>
+            <p class="mt-1 help-text">${state.preset === "marco" ? "Mile limit / hard cap" : "Hours or $ limit / hard cap"}</p>
           </div>
           <span class="chevron-rot ${limitsOpen ? "is-open" : ""}" aria-hidden="true">${icon("down", "h-5 w-5")}</span>
         </button>
@@ -228,7 +233,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
             }
             <div class="flex gap-2">
               <div class="flex-1">
-                <label class="mb-1 block help-text" for="soft-stop">Soft stop <span class="field-req" aria-hidden="true">*</span></label>
+                <label class="mb-1 block help-text" for="soft-stop">Target limit <span class="field-req" aria-hidden="true">*</span></label>
                 <input class="input" id="soft-stop" name="uberSoftStop" type="number" inputmode="numeric" min="1" placeholder="e.g. 400" required value="${Number(s.uberSoftStop || 400)}" />
               </div>
               <div class="flex-1">
@@ -317,7 +322,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
         ${
           stale
             ? `<div class="banner banner-warn" role="status">
-                No fresh export in ${since == null ? `${BACKUP_STALE_DAYS}+` : since} day${since === 1 ? "" : "s"}. Last backup: ${escapeHtml(lastLabel)}. Export is your account on this phone.
+                No fresh export in ${since == null ? `${BACKUP_STALE_DAYS}+` : since} day${since === 1 ? "" : "s"}. Last backup: ${escapeHtml(lastLabel)}. A backup file is the only copy if this device is lost.
               </div>`
             : `<p class="help-text">Last export: ${escapeHtml(lastLabel)}. Device wipe = data gone unless exported.</p>`
         }
@@ -467,7 +472,7 @@ export function renderResetConfirmModal(state) {
     <div class="modal-backdrop">
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Confirm reset" data-stop tabindex="-1">
         <h2 class="display text-3xl">Reset everything?</h2>
-        <p class="mt-2 text-sm" style="color:var(--mute)">This clears streak history, money logs, hustle checks, and review answers on this device.</p>
+        <p class="mt-2 text-sm" style="color:var(--mute)">This clears streak history, money logs, hustle checks, and review answers on this device. Cannot be undone unless you export a backup first.</p>
         ${stale ? `<p class="mt-2 text-sm banner banner-warn">No recent export on file. Export JSON first if you want a way back.</p>` : ""}
         <div class="mt-4 flex flex-col gap-2">
           <button type="button" class="btn w-full" data-action="export-backup">Export JSON first</button>
@@ -488,7 +493,7 @@ export function renderRestartOnboardingModal(state) {
       <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Restart from onboarding" data-stop>
         <h2 class="display text-3xl">Start from onboarding?</h2>
         <p class="mt-2 text-sm" style="color:var(--mute)">
-          Wipes data on this device and opens Welcome so you can walk Simple vs Complete like a new user.
+          Wipes saved data on this device and opens setup so you can start a fresh track. Cannot be undone unless you export a backup first.
         </p>
         ${stale ? `<p class="mt-2 text-sm banner banner-warn">No recent export. Export JSON first if you need your streak back.</p>` : ""}
         <div class="mt-4 flex flex-col gap-2">
