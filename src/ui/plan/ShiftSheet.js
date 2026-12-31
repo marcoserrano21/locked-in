@@ -30,35 +30,41 @@ export function renderShiftSheet(ui, state) {
   const type = ui.shiftSheetType || ov?.type || "work";
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Edit shift" data-stop>
-        <h2 class="display text-3xl">${formatDisplayDate(date)}</h2>
-        <form class="mt-4 space-y-3" data-action="override-form">
-          <input type="hidden" name="date" value="${escapeHtml(date)}" />
-          <div class="segment">
-            <button type="button" class="segment-btn ${type === "work" ? "is-active accent" : ""}" data-action="shift-type-pick" data-type="work">Work</button>
-            <button type="button" class="segment-btn ${type === "off" ? "is-active accent" : ""}" data-action="shift-type-pick" data-type="off">Off</button>
-          </div>
-          <input type="hidden" name="type" id="shift-type" value="${type}" />
-          <div class="flex gap-2">
-            <div class="flex-1">
-              <label class="mb-1 block help-text" for="shift-start">Start</label>
-              <input class="input" id="shift-start" name="start" placeholder="10:00 AM" value="${escapeHtml(ov?.start || "")}" />
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-shift-sheet" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-shift-sheet" class="display text-3xl">${formatDisplayDate(date)}</h2>
+        </div>
+        <form class="modal-form" data-action="override-form">
+          <div class="modal-body modal-scroll-inner scroll-touch mt-3 space-y-3">
+            <input type="hidden" name="date" value="${escapeHtml(date)}" />
+            <div class="segment" role="group" aria-label="Shift type">
+              <button type="button" class="segment-btn ${type === "work" ? "is-active accent" : ""}" data-action="shift-type-pick" data-type="work" aria-pressed="${type === "work"}">Work</button>
+              <button type="button" class="segment-btn ${type === "off" ? "is-active accent" : ""}" data-action="shift-type-pick" data-type="off" aria-pressed="${type === "off"}">Off</button>
             </div>
-            <div class="flex-1">
-              <label class="mb-1 block help-text" for="shift-end">End</label>
-              <input class="input" id="shift-end" name="end" placeholder="6:30 PM" value="${escapeHtml(ov?.end || "")}" />
+            <input type="hidden" name="type" id="shift-type" value="${type}" />
+            <div class="flex gap-2">
+              <div class="flex-1">
+                <label class="mb-1 block help-text" for="shift-start">Start</label>
+                <input class="input" id="shift-start" name="start" placeholder="10:00 AM" value="${escapeHtml(ov?.start || "")}" />
+              </div>
+              <div class="flex-1">
+                <label class="mb-1 block help-text" for="shift-end">End</label>
+                <input class="input" id="shift-end" name="end" placeholder="6:30 PM" value="${escapeHtml(ov?.end || "")}" />
+              </div>
+            </div>
+            <div>
+              <label class="mb-1 block help-text" for="shift-note">Note (optional)</label>
+              <input class="input" id="shift-note" name="note" placeholder="Anything to remember" value="${escapeHtml(ov?.note || "")}" />
             </div>
           </div>
-          <div>
-            <label class="mb-1 block help-text" for="shift-note">Note (optional)</label>
-            <input class="input" id="shift-note" name="note" placeholder="Anything to remember" value="${escapeHtml(ov?.note || "")}" />
-          </div>
-          <div class="flex gap-2 pt-1">
-            <button type="button" class="btn flex-1" data-action="clear-override" data-date="${escapeHtml(date)}">Clear shift</button>
-            <button type="submit" class="btn btn-primary flex-1">Save shift</button>
+          <div class="modal-footer">
+            <div class="modal-footer-row">
+              <button type="button" class="btn" data-action="close-modal">Cancel</button>
+              <button type="submit" class="btn btn-primary">Save shift</button>
+            </div>
+            <button type="button" class="btn w-full" data-action="clear-override" data-date="${escapeHtml(date)}">Clear shift</button>
           </div>
         </form>
-        <button type="button" class="btn w-full mt-2" data-action="close-modal">Cancel</button>
       </div>
     </div>
   `;

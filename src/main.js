@@ -118,6 +118,7 @@ import {
   defaultFitnessSettings,
   EQUIPMENT_OPTIONS,
   effectiveRestSeconds,
+  MUSCLE_PRESETS,
   PPL_PRESETS,
   UL_PRESETS,
   CALISTHENICS_PRESETS,
@@ -839,14 +840,20 @@ function render() {
         : renderCelebrate(ui.celebrate, state)
     : "";
 
-  const scrollModals = new Set(["workout-setup", "fitness-prefs", "workout-builder", "add-exercise", "privacy"]);
+  const activeModal = ui.celebrate
+    ? `celebrate:${ui.celebrate.type || "day"}`
+    : modal
+      ? ui.modal || (needsCommit ? "commit" : null)
+      : ui.openExerciseMenu
+        ? "exercise-menu"
+        : null;
+
   let savedModalScroll = null;
-  if (scrollModals.has(ui.modal)) {
+  if (lastTrappedModal && activeModal === lastTrappedModal) {
     const scroller = app.querySelector(".modal-scroll-inner");
     if (scroller) savedModalScroll = scroller.scrollTop;
   }
 
-  const activeModal = modal ? ui.modal || (needsCommit ? "commit" : null) : null;
   const focusSnap = captureFocus();
   const modalJustOpened = Boolean(activeModal) && activeModal !== lastTrappedModal;
   const modalJustClosed = Boolean(lastTrappedModal) && !activeModal;
@@ -890,7 +897,7 @@ function render() {
   }
   settleEntrySkeleton();
 
-  if (savedModalScroll != null && scrollModals.has(ui.modal)) {
+  if (savedModalScroll != null && activeModal === lastTrappedModal) {
     const nextScroller = app.querySelector(".modal-scroll-inner");
     if (nextScroller) nextScroller.scrollTop = savedModalScroll;
   }
@@ -1040,6 +1047,7 @@ function closeDateField(field) {
   const popover = field.querySelector(".date-popover");
   if (trigger) trigger.setAttribute("aria-expanded", "false");
   if (popover) popover.hidden = true;
+  trapModalFocus({ focusFirst: false });
 }
 
 function closeAllDateFields(except = null) {
@@ -1054,19 +1062,21 @@ function openDateField(field) {
   closeAllDateFields(field);
   const input = field.querySelector(".date-field-input");
   const popover = field.querySelector(".date-popover");
+  const host = popover?.querySelector("[data-date-cal-host]") || popover;
   const trigger = field.querySelector(".date-field-trigger");
   const selected = input?.value || todayKey();
   const [y, m] = selected.split("-").map(Number);
-  if (popover) {
-    popover.innerHTML = renderDateCal({
+  if (host) {
+    host.innerHTML = renderDateCal({
       selected,
       viewYear: y,
       viewMonth: m - 1,
     });
-    popover.hidden = false;
   }
+  if (popover) popover.hidden = false;
   field.classList.add("is-open");
   if (trigger) trigger.setAttribute("aria-expanded", "true");
+  trapModalFocus({ focusFirst: false });
   requestAnimationFrame(() => {
     const focusDay =
       popover?.querySelector(".date-cal-day.is-selected") ||
@@ -1082,9 +1092,10 @@ function openDateField(field) {
 
 function refreshDateCal(field, viewYear, viewMonth) {
   const popover = field?.querySelector(".date-popover");
+  const host = popover?.querySelector("[data-date-cal-host]") || popover;
   const input = field?.querySelector(".date-field-input");
-  if (!popover) return;
-  popover.innerHTML = renderDateCal({
+  if (!host) return;
+  host.innerHTML = renderDateCal({
     selected: input?.value || todayKey(),
     viewYear,
     viewMonth,
@@ -1158,6 +1169,7 @@ function clearModalState() {
 
     tipsTrack: null,
     rebuildSessionId: null,
+    muscleSearch: "",
     selectedMuscleGroups: ui.modal === "workout-builder" ? [] : ui.selectedMuscleGroups,
   });
 }
@@ -1173,14 +1185,14 @@ function captureModalOpener() {
     active &&
     active !== document.body &&
     app.contains(active) &&
-    !active.closest?.('[role="dialog"]')
+    !active.closest?.('[role="dialog"], .exercise-menu-sheet')
   ) {
     el = active;
   } else if (
     lastInteractionTrigger &&
     lastInteractionTrigger.isConnected &&
     app.contains(lastInteractionTrigger) &&
-    !lastInteractionTrigger.closest?.('[role="dialog"]')
+    !lastInteractionTrigger.closest?.('[role="dialog"], .exercise-menu-sheet')
   ) {
     el = lastInteractionTrigger;
   }
@@ -1434,21 +1446,37 @@ function placeCaretAtEnd(el) {
   }
 }
 
+function getActiveTrapContainer() {
+  return (
+    app.querySelector(".date-field.is-open .date-popover:not([hidden])") ||
+    app.querySelector('.celebrate[role="dialog"]') ||
+    app.querySelector('.modal-backdrop [role="dialog"]') ||
+    app.querySelector('.exercise-menu-sheet[role="menu"]') ||
+    app.querySelector('[role="dialog"]')
+  );
+}
+
+function getFocusableElements(container) {
+  if (!container) return [];
+  return [
+    ...container.querySelectorAll(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ),
+  ].filter((el) => !el.closest("[hidden]") && el.getAttribute("aria-hidden") !== "true");
+}
+
 function trapModalFocus({ focusFirst = false } = {}) {
   if (modalFocusHandler) {
     document.removeEventListener("keydown", modalFocusHandler);
     modalFocusHandler = null;
   }
-  const sheet = app.querySelector('[role="dialog"]');
+  const sheet = getActiveTrapContainer();
   if (!sheet) return;
-  const focusable = [...sheet.querySelectorAll(
-    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-  )];
+  const focusable = getFocusableElements(sheet);
   if (!focusable.length) return;
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
   const activeInside = sheet.contains(document.activeElement);
   if (focusFirst && !activeInside) {
+    const first = focusable[0];
     requestAnimationFrame(() => {
       try {
         first.focus({ preventScroll: true });
@@ -1459,10 +1487,17 @@ function trapModalFocus({ focusFirst = false } = {}) {
   }
   modalFocusHandler = (e) => {
     if (e.key !== "Tab") return;
-    if (e.shiftKey && document.activeElement === first) {
+    const activeContainer = getActiveTrapContainer();
+    if (!activeContainer) return;
+    const items = getFocusableElements(activeContainer);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const inside = activeContainer.contains(document.activeElement);
+    if (e.shiftKey && (!inside || document.activeElement === first)) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
+    } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
       e.preventDefault();
       first.focus();
     }
@@ -1518,6 +1553,13 @@ app.addEventListener("click", (event) => {
   if (action === "date-cal-today") {
     const field = t.closest(".date-field");
     commitDateFieldValue(field, todayKey());
+    return;
+  }
+
+  if (action === "date-cal-close") {
+    const field = t.closest(".date-field");
+    closeDateField(field);
+    field?.querySelector(".date-field-trigger")?.focus({ preventScroll: true });
     return;
   }
 
@@ -1685,6 +1727,7 @@ app.addEventListener("click", (event) => {
       modal: prefs ? "workout-builder" : "workout-setup",
       fitnessPrefsMode: "build",
       selectedMuscleGroups: [],
+      muscleSearch: "",
       workoutBuilderPreset: "custom",
       workoutBuilderFromSetup: false,
       workoutSetupPreserveSelection: false,
@@ -1693,7 +1736,6 @@ app.addEventListener("click", (event) => {
       requestAnimationFrame(() => {
         const scroller = document.querySelector(".modal-scroll-inner");
         if (scroller) scroller.scrollTop = 0;
-        document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "auto", block: "start" });
       });
     }
     return;
@@ -1760,6 +1802,7 @@ app.addEventListener("click", (event) => {
     setUi({
       modal: "workout-builder",
       selectedMuscleGroups: preserve ? ui.selectedMuscleGroups || [] : [],
+      muscleSearch: preserve ? ui.muscleSearch || "" : "",
       workoutBuilderPreset: preserve ? ui.workoutBuilderPreset || "custom" : "custom",
       workoutBuilderFromSetup: true,
       workoutSetupPreserveSelection: false,
@@ -1767,7 +1810,6 @@ app.addEventListener("click", (event) => {
     requestAnimationFrame(() => {
       const scroller = document.querySelector(".modal-scroll-inner");
       if (scroller) scroller.scrollTop = 0;
-      document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "auto", block: "start" });
     });
     return;
   }
@@ -1838,6 +1880,26 @@ app.addEventListener("click", (event) => {
     return;
   }
 
+  if (action === "muscle-preset") {
+    const preset = t.dataset.preset || "";
+    const groups = [...(MUSCLE_PRESETS[preset] || [])];
+    const chipRowScroll = app.querySelector(".muscle-selected-row")?.scrollLeft ?? 0;
+    setUi({ selectedMuscleGroups: groups, workoutBuilderPreset: preset });
+    const chipRow = app.querySelector(".muscle-selected-row");
+    if (chipRow && chipRowScroll) chipRow.scrollLeft = chipRowScroll;
+    app
+      .querySelector(`[data-action="muscle-preset"][data-preset="${CSS.escape(preset)}"]`)
+      ?.focus({ preventScroll: true });
+    return;
+  }
+
+  if (action === "muscle-clear-all") {
+    if (!(ui.selectedMuscleGroups || []).length) return;
+    setUi({ selectedMuscleGroups: [], workoutBuilderPreset: "custom" });
+    app.querySelector('[data-action="muscle-clear-all"]')?.focus({ preventScroll: true });
+    return;
+  }
+
   if (action === "workout-builder-preset") {
     const preset = t.dataset.preset || "custom";
     const settings = state.fitnessSettings || defaultFitnessSettings();
@@ -1899,7 +1961,11 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "muscle-map-side") {
-    setUi({ muscleMapSide: t.dataset.side === "back" ? "back" : "front" });
+    const side = t.dataset.side === "back" ? "back" : "front";
+    setUi({ muscleMapSide: side });
+    app
+      .querySelector(`[data-action="muscle-map-side"][data-side="${side}"]`)
+      ?.focus({ preventScroll: true });
     return;
   }
 
@@ -3715,6 +3781,10 @@ app.addEventListener("input", (event) => {
   if (el?.dataset?.action === "set-body-weight") {
     return;
   }
+  if (el?.dataset?.action === "muscle-search") {
+    if (ui.muscleSearch !== el.value) setUi({ muscleSearch: el.value });
+    return;
+  }
   if (el?.name === "query" && el.closest('[data-action="search-exercise"]')) {
     const q = el.value;
     clearTimeout(fitnessSearchTimer);
@@ -4469,13 +4539,56 @@ function handleEscapeKey(event) {
     open.querySelector(".date-field-trigger")?.focus();
     return true;
   }
-  if (ui.modal && ui.modal !== "welcome") {
+  if (ui.openExerciseMenu) {
+    event.preventDefault();
+    setUi({ openExerciseMenu: null });
+    return true;
+  }
+  if (ui.celebrate) {
+    event.preventDefault();
+    if (ui.celebrate.type === "fitness") {
+      setUi({ celebrate: null, fitnessTab: "today" });
+    } else {
+      const date = ui.celebrate?.date || todayKey();
+      markCelebrated(date);
+      setUi({ celebrate: null });
+    }
+    return true;
+  }
+  const commitOpen =
+    !needsWelcome &&
+    !state?.challenge?.startDate &&
+    ui.modal !== "welcome" &&
+    ui.modal !== "tips" &&
+    ui.modal !== "privacy" &&
+    !state?.settings?.onboardingCompleted;
+  if (commitOpen) {
+    event.preventDefault();
+    setUi({ modal: "welcome", welcomeStage: "onboarding", welcomeStep: 3 });
+    return true;
+  }
+  if (ui.modal === "welcome" || (needsWelcome && ui.welcomeStage === "onboarding" && !ui.modal)) {
+    event.preventDefault();
+    const step = Math.max(1, Number(ui.welcomeStep) || 1);
+    if (step > 1) {
+      setUi({ welcomeStep: step - 1 });
+    } else {
+      setUi({ welcomeStage: "entry", modal: null });
+    }
+    return true;
+  }
+  if (ui.modal) {
     event.preventDefault();
     const wasPrivacy = ui.modal === "privacy";
     clearModalState();
     if (wasPrivacy && !needsWelcome && window.location.hash === "#privacy") {
       syncHashForCurrentTab({ replace: true });
     }
+    return true;
+  }
+  if (ui.fitnessSessionMenuOpen || ui.openBlockMenuIndex != null) {
+    event.preventDefault();
+    setUi({ fitnessSessionMenuOpen: false, openBlockMenuIndex: null });
     return true;
   }
   return false;

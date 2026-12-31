@@ -822,52 +822,54 @@ export function renderAddExerciseModal(ui, settings) {
 
   return `
     <div class="modal-backdrop modal-enter">
-      <div class="modal-sheet modal-scroll-body sheet-enter fitness-modal add-exercise-modal" role="dialog" aria-modal="true" aria-label="${title}" data-stop>
-        <div class="flex items-center justify-between gap-3 shrink-0">
-          <div class="min-w-0">
-            <h2 class="display text-3xl">${title}</h2>
-            ${replacing ? `<p class="help-text mt-1">Only this exercise changes. Your other logged work stays.</p>` : ""}
+      <div class="modal-sheet modal-scroll-body sheet-enter fitness-modal add-exercise-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-add-exercise" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-add-exercise" class="display text-3xl">${title}</h2>
+          ${replacing ? `<p class="help-text mt-1">Only this exercise changes. Your other logged work stays.</p>` : ""}
+          <form class="mt-3" data-action="search-exercise">
+            <input type="hidden" name="sessionId" value="${escapeHtml(sessionId)}" />
+            <input class="input !text-base" id="add-exercise-search" name="query" placeholder="Search exercises..." value="${escapeHtml(query)}" autocomplete="off" enterkeyhint="search" />
+          </form>
+        </div>
+        <div class="modal-scroll-inner scroll-touch modal-body mt-3 space-y-4">
+          <div class="segment" role="group" aria-label="List filter">
+            ${["all", "favorites", "recent"]
+              .map(
+                (id) =>
+                  `<button type="button" class="segment-btn ${listFilter === id ? "is-active accent" : ""}" data-action="fitness-list-filter" data-filter="${id}" aria-pressed="${listFilter === id}">${id === "all" ? "All" : id === "favorites" ? "Favorites" : "Recent"}</button>`
+              )
+              .join("")}
           </div>
-          <button type="button" class="btn !min-h-11 !px-3" data-action="close-modal">Cancel</button>
-        </div>
-        <form class="mt-4 shrink-0" data-action="search-exercise">
-          <input type="hidden" name="sessionId" value="${escapeHtml(sessionId)}" />
-          <input class="input !text-base" id="add-exercise-search" name="query" placeholder="Search exercises..." value="${escapeHtml(query)}" autocomplete="off" enterkeyhint="search" />
-        </form>
-        <div class="segment mt-4 shrink-0" role="group" aria-label="List filter">
-          ${["all", "favorites", "recent"]
-            .map(
-              (id) =>
-                `<button type="button" class="segment-btn ${listFilter === id ? "is-active accent" : ""}" data-action="fitness-list-filter" data-filter="${id}" aria-pressed="${listFilter === id}">${id === "all" ? "All" : id === "favorites" ? "Favorites" : "Recent"}</button>`
-            )
-            .join("")}
-        </div>
-        <div class="equipment-rail scroll-touch mt-4 shrink-0" role="group" aria-label="Equipment filter">
-          ${EQUIPMENT_OPTIONS.map((opt) => {
-            const on = available.includes(opt.id);
-            return `<button type="button" class="chip shrink-0 ${on ? "chip-build" : ""}" data-action="toggle-picker-equipment" data-id="${opt.id}" aria-pressed="${on}">${escapeHtml(opt.label)}</button>`;
-          }).join("")}
-        </div>
-        <div class="muscle-rail scroll-touch mt-4 shrink-0" role="group" aria-label="Muscle">
-          ${FILTER_GROUPS.map(
-            (g) => `
-            <button type="button" class="muscle-rail-cell ${muscle === g.id ? "is-selected" : ""}" data-action="fitness-muscle" data-muscle="${g.id}" aria-pressed="${muscle === g.id}">
-              ${g.id === "all" ? `<span class="text-sm font-semibold">All</span>` : renderMuscleThumb(g.id)}
-              <span class="muscle-filter-label">${escapeHtml(g.label)}</span>
-            </button>`
-          ).join("")}
-        </div>
-        <div class="modal-scroll-inner scroll-touch mt-5 space-y-3" data-region="add-exercise-results">
-          ${renderAddExerciseResults(results, settings, sessionId, pickAction, query, listFilter)}
-        </div>
-        <form class="mt-4 space-y-3 border-t pt-4 shrink-0" style="border-color:var(--rail)" data-action="custom-exercise">
-          <input type="hidden" name="sessionId" value="${escapeHtml(sessionId)}" />
-          <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Custom</p>
-          <div class="flex gap-2">
-            <input class="input flex-1" name="name" placeholder="Custom name" required />
-            <button type="submit" class="btn btn-primary !px-4">Add</button>
+          <div class="equipment-rail scroll-touch" role="group" aria-label="Equipment filter">
+            ${EQUIPMENT_OPTIONS.map((opt) => {
+              const on = available.includes(opt.id);
+              return `<button type="button" class="chip shrink-0 ${on ? "chip-build" : ""}" data-action="toggle-picker-equipment" data-id="${opt.id}" aria-pressed="${on}">${escapeHtml(opt.label)}</button>`;
+            }).join("")}
           </div>
-        </form>
+          <div class="muscle-rail scroll-touch" role="group" aria-label="Muscle">
+            ${FILTER_GROUPS.map(
+              (g) => `
+              <button type="button" class="muscle-rail-cell ${muscle === g.id ? "is-selected" : ""}" data-action="fitness-muscle" data-muscle="${g.id}" aria-pressed="${muscle === g.id}">
+                ${g.id === "all" ? `<span class="muscle-thumb muscle-thumb-all" aria-hidden="true"></span>` : renderMuscleThumb(g.id)}
+                <span class="muscle-filter-label">${escapeHtml(g.label)}</span>
+              </button>`
+            ).join("")}
+          </div>
+          <div class="space-y-3" data-region="add-exercise-results">
+            ${renderAddExerciseResults(results, settings, sessionId, pickAction, query, listFilter)}
+          </div>
+          <form class="space-y-3 border-t pt-4" style="border-color:var(--rail)" data-action="custom-exercise">
+            <input type="hidden" name="sessionId" value="${escapeHtml(sessionId)}" />
+            <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Custom</p>
+            <div class="flex gap-2">
+              <input class="input flex-1" name="name" placeholder="Custom name" required />
+              <button type="submit" class="btn btn-primary !px-4">Add</button>
+            </div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn w-full" data-action="close-modal">Cancel</button>
+        </div>
       </div>
     </div>
   `;
@@ -880,9 +882,16 @@ export function renderWorkoutDetailModal(state, ui) {
   if (!session) {
     return `
       <div class="modal-backdrop">
-        <div class="modal-sheet" role="dialog" aria-modal="true" data-stop>
-          <p class="text-sm" style="color:var(--mute)">Session not found.</p>
-          <button type="button" class="btn mt-4 w-full" data-action="close-modal">Close</button>
+        <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-workout-detail-empty" data-stop>
+          <div class="modal-head">
+            <h2 id="modal-title-workout-detail-empty" class="display text-3xl">Workout detail</h2>
+          </div>
+          <div class="modal-body modal-scroll-inner scroll-touch mt-2">
+            <p class="text-sm" style="color:var(--mute)">Session not found.</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn w-full" data-action="close-modal">Close</button>
+          </div>
         </div>
       </div>`;
   }
@@ -892,13 +901,12 @@ export function renderWorkoutDetailModal(state, ui) {
 
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet modal-scroll-body" role="dialog" aria-modal="true" aria-label="Workout detail" data-stop>
-        <div class="flex items-center justify-between gap-3 shrink-0">
-          <h2 class="display text-3xl">${formatDisplayDate(session.date)}</h2>
-          <button type="button" class="btn !min-h-11 !px-3" data-action="close-modal">Close</button>
+      <div class="modal-sheet modal-scroll-body" role="dialog" aria-modal="true" aria-labelledby="modal-title-workout-detail" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-workout-detail" class="display text-3xl">${formatDisplayDate(session.date)}</h2>
+          <p class="mt-2 text-sm" style="color:var(--mute)">${exercises.length} exercise${exercises.length === 1 ? "" : "s"} · ${formatVolume(vol)} ${escapeHtml(unit)} volume</p>
         </div>
-        <p class="mt-2 text-sm shrink-0" style="color:var(--mute)">${exercises.length} exercise${exercises.length === 1 ? "" : "s"} · ${formatVolume(vol)} ${escapeHtml(unit)} volume</p>
-        <div class="modal-scroll-inner scroll-touch mt-4 workout-detail-list">
+        <div class="modal-scroll-inner scroll-touch modal-body mt-3 workout-detail-list">
           ${exercises
             .map((ex) => {
               const hist = exerciseVolumeHistory(state.fitnessLog || [], ex.name, 5);
@@ -935,8 +943,11 @@ export function renderWorkoutDetailModal(state, ui) {
             })
             .join("")}
         </div>
-        <div class="shrink-0 pt-4 space-y-2 border-t mt-4" style="border-color:var(--rail)">
-          <button type="button" class="btn btn-primary w-full gap-2" data-action="share-progress" data-scope="fitness">${icon("proof", "h-5 w-5")} Share this session</button>
+        <div class="modal-footer">
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">Close</button>
+            <button type="button" class="btn btn-primary gap-2" data-action="share-progress" data-scope="fitness">${icon("proof", "h-5 w-5")} Share this session</button>
+          </div>
           <button type="button" class="btn btn-danger w-full" data-action="delete-workout" data-session="${escapeHtml(session.id)}">Delete session</button>
         </div>
       </div>

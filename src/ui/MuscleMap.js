@@ -205,7 +205,7 @@ const HIT_CENTRES = {
     ["neck", [[639, 127]]],
   ],
 };
-const HIT_SIZE = 132;
+const HIT_SIZE = 144;
 
 function paintBodyMap(side, selectedSet, { interactive = false, multi = false, intensityMap = null, zoomGroup = "" } = {}) {
   const svg = getTemplate(side).cloneNode(true);

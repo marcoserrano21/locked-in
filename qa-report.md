@@ -154,3 +154,41 @@ errors, 74 toggle measurements, max |dx| = max |dy| = 0:
 Honest limits: headless Chromium only; real device / screen reader /
 forced-colors not done. Live reference screenshots still owed by parent.
 No push/merge/deploy until Marco approves the preview.
+
+## Modal footers + muscle picker — fixed 2026-12-31 01:42 AM EST
+
+Base: `30da027`. Builder: Antigravity local (named exception: remote does not
+mount local folders, no --print), model `gemini-pro-orchestrator` verified via
+`agy models`; quota at dispatch Gemini weekly 87% / 5-hour 56% remaining.
+Iggy rendered QA + repairs. No push, merge, deploy, deletions, or new deps.
+
+### Defects
+Whole-sheet scroll put footer buttons below the fold; direction backdrop
+56px top padding + 88dvh sheet pushed footers off-screen; Cancel/Close were
+header-only in AddExercise/WorkoutDetail/FitnessPrefs/WorkoutBuilder/Privacy,
+Tips had no Close; Escape/focus-trap ignored celebrate, workout completion,
+exercise menu, welcome, commit; muscle presets were split-dependent with no
+search, Clear all, or count+names summary; map hit rects ~37px on short screens.
+
+### Fix
+One frame for every dialog/sheet/menu/celebrate/date-picker: modal-head /
+modal-body (sole scroll surface) / pinned modal-footer with outcome labels
+(Cancel/Back/Close/Done/Continue/Save · N), safe-area backdrop padding, sheet
+max-height 100% of backdrop, aria-labelledby titles, focus trap + opener
+return + Escape for all surfaces (welcome/commit Escape = Back). DatePicker
+is a bottom sheet with Close|Today, day cells >=44px at 320+.
+Muscle picker: unified Push/Pull/Legs/Upper/Full presets (exact-set
+aria-pressed), search/filter, Clear all, reserved-height "N selected: names"
+summary, Front/Back, map+list+chips+summary+Save synced both ways, map hit
+61px rendered at 320 (HIT_SIZE 144, width-driven map), sticky toolbar only
+on tall viewports so short screens give the map the full body height.
+
+### Proof
+- `npm test` 105/105 (new tests/modal-muscle-fix.test.js), `npm run build` clean.
+- Rendered QA (Playwright, production build): 840/840 + 52/52 checks, 0 page
+  errors — every modal footer inside viewport with >=44px labelled buttons at
+  320x568 / 390x844 / 768x1024 / 1440x900; muscle preset/search/clear/map-tap/
+  cell-toggle sync, focus and zero-jitter bounds/scroll measured.
+- Evidence: audits/locked-in-redesign-2026-12-30/modal-muscle-fix/
+  (107 screenshots, qa.mjs/qa-extra.mjs/tour.mjs, modal-muscle-tour-1x.mp4
+  31.6s 1x H.264 faststart).

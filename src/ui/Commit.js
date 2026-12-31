@@ -24,26 +24,32 @@ export function renderCommitModal(state) {
 
   return `
     <div class="modal-backdrop modal-enter !items-center">
-      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="Commitment" data-stop>
-        <p class="eyebrow" style="color:var(--build)">Locked-In</p>
-        <h1 class="display mt-2 text-5xl leading-none">One track. ${lockedLength} days.</h1>
-        <p class="mt-3 text-sm" style="color:var(--mute)">${identity}</p>
-        <p class="mt-2 text-sm" style="color:var(--mute)">
-          Optional blocks never seal the day. Edit blocks anytime; sealed days stay. Add to home screen for one-tap check-ins.
-        </p>
-        <p class="mt-4 help-text">Length: <strong style="color:var(--text)">${lockedLength} days</strong> · change anytime in Profile</p>
-        <ul class="mt-4 space-y-2 text-sm">
-          ${bullets
-            .map(
-              (b, i) =>
-                `<li class="flex gap-2"><span style="color:var(--build)">0${i + 1}</span> ${b}</li>`
-            )
-            .join("")}
-        </ul>
-        <button type="button" class="btn btn-primary mt-6 w-full" data-action="start-challenge">
-          Lock in for ${lockedLength} days
-        </button>
-        <button type="button" class="btn mt-2 w-full" data-action="commit-back">Back</button>
+      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-commit" data-stop>
+        <div class="modal-head">
+          <p class="eyebrow" style="color:var(--build)">Locked-In</p>
+          <h1 id="modal-title-commit" class="display mt-2 text-5xl leading-none">One track. ${lockedLength} days.</h1>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-3">
+          <p class="text-sm" style="color:var(--mute)">${identity}</p>
+          <p class="mt-2 text-sm" style="color:var(--mute)">
+            Optional blocks never seal the day. Edit blocks anytime; sealed days stay. Add to home screen for one-tap check-ins.
+          </p>
+          <p class="mt-4 help-text">Length: <strong style="color:var(--text)">${lockedLength} days</strong> · change anytime in Profile</p>
+          <ul class="mt-4 space-y-2 text-sm">
+            ${bullets
+              .map(
+                (b, i) =>
+                  `<li class="flex gap-2"><span style="color:var(--build)">0${i + 1}</span> ${b}</li>`
+              )
+              .join("")}
+          </ul>
+        </div>
+        <div class="modal-footer">
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="commit-back">Back</button>
+            <button type="button" class="btn btn-primary" data-action="start-challenge">Lock in for ${lockedLength} days</button>
+          </div>
+        </div>
       </div>
     </div>
   `;

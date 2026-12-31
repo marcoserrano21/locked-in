@@ -91,14 +91,17 @@ export function renderDateCal({ selected = "", viewYear, viewMonth } = {}) {
         <p class="date-cal-title" aria-live="polite">${escapeHtml(monthTitle(year, month))}</p>
         <button type="button" class="icon-btn date-cal-nav" data-action="date-cal-next" aria-label="Next month">${icon("right", "h-4 w-4")}</button>
       </div>
-      <div class="date-cal-dows" aria-hidden="true">
-        ${WEEKDAYS.map((d) => `<span class="date-cal-dow">${d}</span>`).join("")}
-      </div>
-      <div class="date-cal-grid" role="grid" aria-label="${escapeHtml(monthTitle(year, month))}">
-        ${cells.join("")}
+      <div class="date-cal-body">
+        <div class="date-cal-dows" aria-hidden="true">
+          ${WEEKDAYS.map((d) => `<span class="date-cal-dow">${d}</span>`).join("")}
+        </div>
+        <div class="date-cal-grid" role="grid" aria-label="${escapeHtml(monthTitle(year, month))}">
+          ${cells.join("")}
+        </div>
       </div>
       <div class="date-cal-foot">
-        <button type="button" class="chip chip-build date-cal-today" data-action="date-cal-today">Today</button>
+        <button type="button" class="btn flex-1" data-action="date-cal-close">Close</button>
+        <button type="button" class="btn btn-primary flex-1 date-cal-today" data-action="date-cal-today">Today</button>
       </div>
     </div>`;
 }
@@ -155,10 +158,13 @@ export function renderDateField({
         id="${escapeHtml(popoverId)}"
         role="dialog"
         aria-modal="false"
-        aria-label="Choose date"
+        aria-labelledby="${escapeHtml(popoverId)}-title"
         hidden
       >
-        ${renderDateCal({ selected: v, viewYear: d.getFullYear(), viewMonth: d.getMonth() })}
+        <h2 id="${escapeHtml(popoverId)}-title" class="sr-only">Choose date</h2>
+        <div class="date-cal-host" data-date-cal-host>
+          ${renderDateCal({ selected: v, viewYear: d.getFullYear(), viewMonth: d.getMonth() })}
+        </div>
       </div>
     </div>`;
 }

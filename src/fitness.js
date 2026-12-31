@@ -946,6 +946,14 @@ export function canCompleteWorkout(session) {
   return { ok: true };
 }
 
+export const MUSCLE_PRESETS = {
+  push: ["chest", "shoulders", "triceps", "abs"],
+  pull: ["back", "biceps", "traps", "forearms"],
+  legs: ["quads", "hamstrings", "glutes", "calves", "lower_back"],
+  upper: ["chest", "back", "shoulders", "biceps", "triceps"],
+  full: MAIN_MUSCLE_GROUPS.map((g) => g.id),
+};
+
 export const PPL_PRESETS = {
   push: ["chest", "shoulders", "triceps", "abs"],
   pull: ["back", "biceps", "traps", "forearms"],

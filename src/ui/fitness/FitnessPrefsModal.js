@@ -57,15 +57,14 @@ export function renderFitnessPrefsModal(ui, state) {
 
   return `
     <div class="modal-backdrop modal-enter">
-      <div class="modal-sheet modal-scroll-body sheet-enter" role="dialog" aria-modal="true" aria-label="Workout setup" data-stop>
-        <div class="flex items-center justify-between gap-3 shrink-0">
+      <div class="modal-sheet modal-scroll-body sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-fitness-prefs" data-stop>
+        <div class="modal-head">
           <p class="eyebrow mb-0">${copy.fitness.setupEyebrow}</p>
-          <button type="button" class="btn !min-h-11 !px-4" data-action="close-modal">Cancel</button>
+          <h2 id="modal-title-fitness-prefs" class="display text-[1.75rem] leading-tight mt-2">${copy.fitness.setupTitle}</h2>
+          <p class="mt-1 help-text">${copy.fitness.setupSubtitle}</p>
         </div>
-        <h2 class="display text-[1.75rem] leading-tight mt-4 shrink-0">${copy.fitness.setupTitle}</h2>
-        <p class="mt-2 help-text shrink-0">${copy.fitness.setupSubtitle}</p>
 
-        <div class="modal-scroll-inner scroll-touch mt-5 space-y-6">
+        <div class="modal-scroll-inner scroll-touch modal-body mt-3 space-y-6">
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Body weight (optional)</p>
             <div class="flex items-center gap-2 pr-2">
@@ -163,11 +162,14 @@ export function renderFitnessPrefsModal(ui, state) {
           </div>
         </div>
 
-        <div class="shrink-0 pt-4 pb-1 border-t mt-4 space-y-2" style="border-color:var(--rail)">
-          <button type="button" class="btn btn-primary w-full !min-h-11" data-action="workout-setup-continue" ${canContinue ? "" : "disabled"}>
-            ${mode === "edit" ? "Save setup" : ui.workoutSetupPreserveSelection ? "Save gear & continue" : "Continue"}
-          </button>
-          ${!canContinue ? `<p class="form-missing-hint text-center">Select ${escapeHtml(missing.join(", "))} to continue.</p>` : ""}
+        <div class="modal-footer">
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">Cancel</button>
+            <button type="button" class="btn btn-primary" data-action="workout-setup-continue" ${canContinue ? "" : "disabled"}>
+              ${mode === "edit" ? "Save setup" : ui.workoutSetupPreserveSelection ? "Save gear & continue" : "Continue"}
+            </button>
+          </div>
+          <p class="form-missing-hint text-center modal-hint-slot">${!canContinue ? `Select ${escapeHtml(missing.join(", "))} to continue.` : ""}</p>
         </div>
       </div>
     </div>

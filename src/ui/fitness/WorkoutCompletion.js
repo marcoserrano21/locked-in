@@ -130,20 +130,24 @@ export function renderWorkoutCompletion(payload = {}, ui = {}) {
     : "";
 
   return `
-    <div class="celebrate workout-completion ${tierClass}" role="dialog" aria-modal="true" aria-label="${ended ? "Session ended" : "Workout complete"}" style="--wc-accent:${accentVar}">
+    <div class="celebrate workout-completion ${tierClass}" role="dialog" aria-modal="true" aria-labelledby="modal-title-workout-completion" style="--wc-accent:${accentVar}">
       <div class="wc-glow" data-anim="glow" aria-hidden="true"></div>
       <div class="wc-stage">
-        <div class="wc-badge-wrap" data-anim="badge">
-          ${sparkles}
-          <div class="wc-badge" aria-hidden="true">
-            ${icon(ended ? "spark" : "check", "h-12 w-12")}
+        <div class="modal-head">
+          <div class="wc-badge-wrap" data-anim="badge">
+            ${sparkles}
+            <div class="wc-badge" aria-hidden="true">
+              ${icon(ended ? "spark" : "check", "h-12 w-12")}
+            </div>
           </div>
+          <h2 id="modal-title-workout-completion" class="wc-headline display" data-anim="copy">${escapeHtml(headlineFor(payload))}</h2>
         </div>
-        <h2 class="wc-headline display" data-anim="copy">${escapeHtml(headlineFor(payload))}</h2>
-        <p class="wc-subtext" data-anim="copy">${subtextFor(payload)}</p>
-        ${milestoneStat(payload)}
-        ${cooldownStrip(payload, ui)}
-        <div class="wc-actions" data-anim="actions">
+        <div class="modal-body modal-scroll-inner scroll-touch mt-3">
+          <p class="wc-subtext" data-anim="copy">${subtextFor(payload)}</p>
+          ${milestoneStat(payload)}
+          ${cooldownStrip(payload, ui)}
+        </div>
+        <div class="modal-footer wc-actions" data-anim="actions">
           ${primaryCta(payload)}
           <button type="button" class="wc-link" data-action="view-fitness-session" data-session="${escapeHtml(sessionId)}">View full session</button>
           ${

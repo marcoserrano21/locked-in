@@ -24,8 +24,12 @@ html[data-direction="c"] #app {
   color: var(--text);
 }
 
-html[data-direction="c"] .modal-backdrop {
-  padding: 1rem;
+html[data-direction="c"] .modal-backdrop:not(.privacy-modal-backdrop) {
+  padding:
+    calc(0.75rem + env(safe-area-inset-top, 0px))
+    calc(0.75rem + env(safe-area-inset-right, 0px))
+    calc(0.75rem + env(safe-area-inset-bottom, 0px))
+    calc(0.75rem + env(safe-area-inset-left, 0px));
   background: var(--backdrop);
 }
 
@@ -618,8 +622,8 @@ html[data-direction="c"] .date-field-value {
 
 html[data-direction="c"] .date-popover {
   border-radius: 2px;
-  border: 1px solid var(--border);
   background: var(--modal-bg);
+  color: var(--modal-text);
   box-shadow: none;
 }
 
@@ -631,6 +635,7 @@ html[data-direction="c"] .date-cal-title {
 
 html[data-direction="c"] .date-cal-day {
   border-radius: 2px;
+  min-width: 44px;
   min-height: 44px;
   border: 1px solid transparent;
   background: transparent;
@@ -1186,8 +1191,8 @@ html[data-direction="c"] .segment-btn:not(.is-active):hover { background: var(--
 html[data-direction="c"] .modal-sheet.modal-scroll-body { overflow: hidden; }
 html[data-direction="c"] .modal-scroll-inner { overflow-y: auto; overflow-x: clip; scrollbar-width: none; padding-inline: .35rem; }
 html[data-direction="c"] .modal-scroll-inner::-webkit-scrollbar, html[data-direction="c"] .modal-sheet::-webkit-scrollbar { display: none; width: 0; height: 0; }
-html[data-direction="c"] .muscle-body-stage { overflow: visible; padding-inline: .75rem; }
-html[data-direction="c"] .muscle-map-interactive { width: min(15rem, 100%); height: auto; max-height: none; }
+html[data-direction="c"] .muscle-body-stage { overflow: visible; padding: .35rem .5rem; }
+html[data-direction="c"] .muscle-map-interactive { width: min(10.5rem, 58vw); height: auto; max-height: none; }
 html[data-direction="c"] .toast-lane { bottom: calc(7.25rem + env(safe-area-inset-bottom, 0px)); z-index: 45; }
 @media (min-width: 1024px) { html[data-direction="c"] .toast-lane { bottom: 1.5rem; } }
 html[data-direction="c"] .dir-c-proof-dots { display: grid; grid-template-columns: repeat(14, minmax(0,1fr)); gap: .45rem; padding: .8rem 0 .55rem; }
@@ -1198,14 +1203,5 @@ html[data-direction="c"] .dir-c-proof-dot.is-carried { background: var(--signal)
 html[data-direction="c"] .dir-c-proof-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: 0 0 .8rem; color: var(--text-soft); font-size: .875rem; font-weight: 600; }
 html[data-direction="c"] .dir-c-proof-legend span { display: inline-flex; align-items: center; gap: .4rem; }
 html[data-direction="c"] .dir-c-summary-note { color: var(--text-soft); font-weight: 600; }
-html[data-direction="c"] .workout-builder-modal { max-height: min(94dvh, 760px); }
 html[data-direction="c"] .muscle-body-panel { padding: .65rem; }
-html[data-direction="c"] .muscle-body-stage { padding: .35rem .5rem; }
-html[data-direction="c"] .muscle-map-interactive { width: min(10.5rem, 72vw); }
-html[data-direction="c"] .workout-builder-modal { height: min(94dvh, 760px); }
-html[data-direction="c"] .workout-builder-modal h2 { font-size: 1.45rem; margin-top: .65rem; }
-html[data-direction="c"] .muscle-map-interactive { width: min(8.25rem, 58vw); }
-html[data-direction="c"] .workout-builder-modal { overflow-y: auto; scrollbar-width: none; }
-html[data-direction="c"] .workout-builder-modal::-webkit-scrollbar { display: none; }
-html[data-direction="c"] .workout-builder-modal .modal-scroll-inner { flex: none; overflow: visible; }
-html[data-direction="c"] .muscle-map-interactive { width: min(10rem, 64vw); }
+html[data-direction="c"] .workout-builder-modal h2 { font-size: 1.45rem; }

@@ -106,5 +106,5 @@ test("Lane6: segment targets and muscle hit rects", () => {
   assert.match(read("src/directions/daylight.css"), /\.segment-btn \{ min-width: 44px; \}/);
   const muscle = read("src/ui/MuscleMap.js");
   assert.match(muscle, /muscle-hit/);
-  assert.match(muscle, /HIT_SIZE = 132/);
+  assert.match(muscle, /HIT_SIZE = 144/);
 });

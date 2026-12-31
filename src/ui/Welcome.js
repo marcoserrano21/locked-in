@@ -120,43 +120,45 @@ export function renderWelcomeModal(ui, state) {
     const focusOk = Boolean(focus);
     return `
       <div class="modal-backdrop modal-enter" data-stop>
-        <div class="modal-sheet sheet-enter space-y-4" role="dialog" aria-modal="true" aria-label="Onboarding step 1 of 3">
-          ${renderOnboardingHeader(1, {
-            backAction: "welcome-back-entry",
-            skipAction: "welcome-skip-step",
-            skipStep: "2",
-            skipLabel: "Skip · use Both",
-            skipTitle: "Continue using Both focus",
-          })}
-          <div>
-            <h2 class="display text-4xl">What are you locking in?</h2>
+        <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-welcome-1">
+          <div class="modal-head">
+            ${renderOnboardingHeader(1, {
+              backAction: "welcome-back-entry",
+              skipAction: "welcome-skip-step",
+              skipStep: "2",
+              skipLabel: "Skip · use Both",
+              skipTitle: "Continue using Both focus",
+            })}
+            <h2 id="modal-title-welcome-1" class="display text-4xl mt-3">What are you locking in?</h2>
           </div>
-          <div>
-            <div class="mb-1.5 flex items-center justify-between gap-2">
-              <label class="block text-sm font-semibold" style="color:var(--text-soft)" for="welcome-name">Name (optional)</label>
-              <span class="field-counter" data-counter-for="welcome-name">${name.length}/${WELCOME_NAME_MAX}</span>
+          <div class="modal-body modal-scroll-inner scroll-touch mt-3 space-y-4">
+            <div>
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <label class="block text-sm font-semibold" style="color:var(--text-soft)" for="welcome-name">Name (optional)</label>
+                <span class="field-counter" data-counter-for="welcome-name">${name.length}/${WELCOME_NAME_MAX}</span>
+              </div>
+              <input class="input" id="welcome-name" name="displayName" maxlength="${WELCOME_NAME_MAX}" placeholder="e.g. Alex" value="${escapeHtml(name)}" autocomplete="nickname" data-action="welcome-name-input" />
             </div>
-            <input class="input" id="welcome-name" name="displayName" maxlength="${WELCOME_NAME_MAX}" placeholder="e.g. Alex" value="${escapeHtml(name)}" autocomplete="nickname" data-action="welcome-name-input" />
+            <div class="space-y-2" role="group" aria-label="Starting focus">
+              ${[
+                { id: "schedule", label: "Schedule", detail: "Daily blocks + streak" },
+                { id: "fitness", label: "Fitness", detail: "Workouts and sets" },
+                { id: "both", label: "Both", detail: "Blocks plus training" },
+              ]
+                .map((opt) =>
+                  renderChoiceTile({
+                    ...opt,
+                    selected: focus === opt.id,
+                    action: "welcome-focus-pick",
+                    dataAttrs: `data-focus="${escapeHtml(opt.id)}"`,
+                  })
+                )
+                .join("")}
+            </div>
           </div>
-          <div class="space-y-2" role="group" aria-label="Starting focus">
-            ${[
-              { id: "schedule", label: "Schedule", detail: "Daily blocks + streak" },
-              { id: "fitness", label: "Fitness", detail: "Workouts and sets" },
-              { id: "both", label: "Both", detail: "Blocks plus training" },
-            ]
-              .map((opt) =>
-                renderChoiceTile({
-                  ...opt,
-                  selected: focus === opt.id,
-                  action: "welcome-focus-pick",
-                  dataAttrs: `data-focus="${escapeHtml(opt.id)}"`,
-                })
-              )
-              .join("")}
-          </div>
-          <div class="space-y-2 pt-1">
+          <div class="modal-footer">
             ${primaryBtn("Continue to your week", { disabled: !focusOk, className: "w-full", attrs: 'data-action="welcome-next" data-step="2"' })}
-            ${!focusOk ? `<p class="form-missing-hint text-center">Pick one, or Skip to use Both.</p>` : ""}
+            <p class="form-missing-hint text-center modal-hint-slot">${!focusOk ? "Pick one, or Skip to use Both." : ""}</p>
           </div>
         </div>
       </div>
@@ -167,51 +169,53 @@ export function renderWelcomeModal(ui, state) {
     const buildDaysOk = buildDays.length > 0;
     return `
       <div class="modal-backdrop modal-enter" data-stop>
-        <div class="modal-sheet sheet-enter space-y-4" role="dialog" aria-modal="true" aria-label="Onboarding step 2 of 3">
-          ${renderOnboardingHeader(2, {
-            backAction: "welcome-back",
-            backStep: "1",
-            skipAction: "welcome-skip-step",
-            skipStep: "3",
-            skipLabel: "Skip · keep these days",
-            skipTitle: "Continue with the selected build days",
-          })}
-          <div>
-            <h2 class="display text-4xl">Shape your week</h2>
+        <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-welcome-2">
+          <div class="modal-head">
+            ${renderOnboardingHeader(2, {
+              backAction: "welcome-back",
+              backStep: "1",
+              skipAction: "welcome-skip-step",
+              skipStep: "3",
+              skipLabel: "Skip · keep these days",
+              skipTitle: "Continue with the selected build days",
+            })}
+            <h2 id="modal-title-welcome-2" class="display text-4xl mt-3">Shape your week</h2>
           </div>
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Build days</p>
-            <div class="flex flex-wrap gap-2" role="group" aria-label="Build days">
-              ${DAY_NAMES.map((dayName, idx) => {
-                const on = buildDays.includes(idx);
-                return `<button type="button" class="chip ${on ? "chip-build" : ""}" data-action="welcome-toggle-build-day" data-day="${idx}" aria-pressed="${on}">${escapeHtml(dayName)}</button>`;
-              }).join("")}
+          <div class="modal-body modal-scroll-inner scroll-touch mt-3 space-y-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Build days</p>
+              <div class="flex flex-wrap gap-2" role="group" aria-label="Build days">
+                ${DAY_NAMES.map((dayName, idx) => {
+                  const on = buildDays.includes(idx);
+                  return `<button type="button" class="chip ${on ? "chip-build" : ""}" data-action="welcome-toggle-build-day" data-day="${idx}" aria-pressed="${on}">${escapeHtml(dayName)}</button>`;
+                }).join("")}
+              </div>
+              <p class="mt-2 help-text">Build days: heavier push. Rest days: lighter, still seal.</p>
             </div>
-            <p class="mt-2 help-text">Build days: heavier push. Rest days: lighter, still seal.</p>
-          </div>
-          <div class="space-y-2" role="group" aria-label="Starter day template">
-            <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Starter day</p>
-            <div class="welcome-preset-grid">
-              ${[
-                { id: "morning", label: "Morning focus", detail: "Wake, deep work, admin, wind down" },
-                { id: "afternoon", label: "Afternoon grind", detail: "Plan, main work, outreach, recovery" },
-                { id: "evening", label: "Evening builder", detail: "Day job, side project, workout, shutdown" },
-                { id: "student", label: "Classes + study", detail: "Classes, study session, assignments, prep" },
-              ]
-                .map((p) =>
-                  renderChoiceTile({
-                    ...p,
-                    selected: blockPreset === p.id,
-                    action: "welcome-block-preset-tile",
-                    dataAttrs: `data-preset="${escapeHtml(p.id)}"`,
-                  })
-                )
-                .join("")}
+            <div class="space-y-2" role="group" aria-label="Starter day template">
+              <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Starter day</p>
+              <div class="welcome-preset-grid">
+                ${[
+                  { id: "morning", label: "Morning focus", detail: "Wake, deep work, admin, wind down" },
+                  { id: "afternoon", label: "Afternoon grind", detail: "Plan, main work, outreach, recovery" },
+                  { id: "evening", label: "Evening builder", detail: "Day job, side project, workout, shutdown" },
+                  { id: "student", label: "Classes + study", detail: "Classes, study session, assignments, prep" },
+                ]
+                  .map((p) =>
+                    renderChoiceTile({
+                      ...p,
+                      selected: blockPreset === p.id,
+                      action: "welcome-block-preset-tile",
+                      dataAttrs: `data-preset="${escapeHtml(p.id)}"`,
+                    })
+                  )
+                  .join("")}
+              </div>
             </div>
           </div>
-          <div class="space-y-2 pt-1">
+          <div class="modal-footer">
             ${primaryBtn(focus === "schedule" ? "Continue to length" : "Continue to gear + length", { disabled: !buildDaysOk, className: "w-full", attrs: 'data-action="welcome-next" data-step="3"' })}
-            ${!buildDaysOk ? `<p class="form-missing-hint text-center">Pick at least one build day.</p>` : ""}
+            <p class="form-missing-hint text-center modal-hint-slot">${!buildDaysOk ? "Pick at least one build day." : ""}</p>
           </div>
         </div>
       </div>
@@ -223,17 +227,19 @@ export function renderWelcomeModal(ui, state) {
   const level = normalizeExperienceLevel(ui.welcomeFitnessLevel || state?.fitnessSettings?.experienceLevel || "beginner");
   return `
     <div class="modal-backdrop modal-enter" data-stop>
-      <div class="modal-sheet modal-scroll-body sheet-enter" role="dialog" aria-modal="true" aria-label="Onboarding step 3 of 3">
-        ${renderOnboardingHeader(3, {
-          backAction: "welcome-back",
-          backStep: "2",
-          skipAction: "welcome-skip-step",
-          skipStep: "finish",
-          skipLabel: "Skip setup",
-          skipTitle: "Finish setup with default settings",
-        })}
-        <h2 class="display text-4xl mt-3 shrink-0">${isScheduleOnly ? "Track length" : "Gear and length"}</h2>
-        <div class="modal-scroll-inner scroll-touch mt-4 space-y-4">
+      <div class="modal-sheet modal-scroll-body sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-welcome-3">
+        <div class="modal-head">
+          ${renderOnboardingHeader(3, {
+            backAction: "welcome-back",
+            backStep: "2",
+            skipAction: "welcome-skip-step",
+            skipStep: "finish",
+            skipLabel: "Skip setup",
+            skipTitle: "Finish setup with default settings",
+          })}
+          <h2 id="modal-title-welcome-3" class="display text-4xl mt-3">${isScheduleOnly ? "Track length" : "Gear and length"}</h2>
+        </div>
+        <div class="modal-scroll-inner scroll-touch modal-body mt-4 space-y-4">
           ${isScheduleOnly ? "" : `
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Training level</p>
@@ -284,9 +290,9 @@ export function renderWelcomeModal(ui, state) {
             </div>
           </div>
         </div>
-        <div class="pt-4 shrink-0 border-t mt-3 space-y-2" style="border-color:var(--rail)">
+        <div class="modal-footer">
           ${primaryBtn("Start my track", { disabled: !equipmentOk, className: "w-full", attrs: 'data-action="welcome-finish"' })}
-          ${!equipmentOk ? `<p class="form-missing-hint text-center">Pick at least one equipment option.</p>` : ""}
+          <p class="form-missing-hint text-center modal-hint-slot">${!equipmentOk ? "Pick at least one equipment option." : ""}</p>
         </div>
       </div>
     </div>

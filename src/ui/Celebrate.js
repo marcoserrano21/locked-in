@@ -18,18 +18,22 @@ export function renderCelebrate(payload, state) {
   const name = state?.settings?.displayName || "You";
 
   return `
-    <div class="celebrate" role="dialog" aria-modal="true" aria-label="Day sealed">
+    <div class="celebrate" role="dialog" aria-modal="true" aria-labelledby="modal-title-celebrate">
       <div class="burst" aria-hidden="true">${bits}</div>
       <div class="celebrate-card">
-        <div class="sealed-stamp mx-auto mb-3">SEALED</div>
-        <p class="eyebrow" style="color:var(--build)">Day sealed</p>
-        <h2 class="display text-5xl mt-2">Core complete.</h2>
-        <p class="mt-3 text-sm" style="color:var(--mute)">
-          ${payload?.doneCore || 0}/${payload?.coreCount || 0} core · Day ${dayNum}/${length}<br/>
-          Streak ${streak} · ${when}
-        </p>
-        <p class="serif-accent mt-3 text-xl" style="color:var(--text-soft)">${name}, proof over vibes.</p>
-        <div class="sealed-actions">
+        <div class="modal-head">
+          <div class="sealed-stamp mx-auto mb-3">SEALED</div>
+          <p class="eyebrow" style="color:var(--build)">Day sealed</p>
+          <h2 id="modal-title-celebrate" class="display text-5xl mt-2">Core complete.</h2>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-3">
+          <p class="text-sm" style="color:var(--mute)">
+            ${payload?.doneCore || 0}/${payload?.coreCount || 0} core · Day ${dayNum}/${length}<br/>
+            Streak ${streak} · ${when}
+          </p>
+          <p class="serif-accent mt-3 text-xl" style="color:var(--text-soft)">${name}, proof over vibes.</p>
+        </div>
+        <div class="modal-footer sealed-actions">
           <button type="button" class="btn btn-primary w-full gap-2" data-action="share-progress" data-scope="sealed">${icon("proof", "h-5 w-5")} Share proof</button>
           <button type="button" class="btn w-full" data-action="dismiss-celebrate">Keep moving</button>
         </div>

@@ -932,7 +932,7 @@ html[data-direction] .screen {
 }
 
 html[data-direction] .modal-backdrop {
-  padding-top: 56px;
+  padding-top: calc(56px + env(safe-area-inset-top, 0px));
 }
 
 /* ==========================================================================
@@ -1740,9 +1740,14 @@ html[data-direction] .modal-backdrop {
 }
 
 .dir-a-celebrate-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 100%;
+  min-height: 0;
   width: 100%;
   max-width: 400px;
-  padding: 2rem 1.5rem;
+  padding: 1.5rem;
   border-radius: 8px;
   background: var(--modal-bg);
   color: var(--modal-text);
@@ -1780,10 +1785,10 @@ html[data-direction] .modal-backdrop {
 }
 
 .dir-a-celebrate-actions {
-  margin-top: 1.25rem;
+  margin-top: 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
+  gap: 0.5rem;
 }
 
 /* ==========================================================================
@@ -2541,24 +2546,29 @@ html[data-direction] .modal-backdrop {
 }
 
 .dir-b-celebrate-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 100%;
+  min-height: 0;
   width: 100%;
   max-width: 420px;
   border-radius: 6px;
   background: var(--modal-bg);
   color: var(--modal-text);
   border: 1px solid var(--border);
-  overflow: hidden;
 }
 
 .dir-b-celebrate-body {
-  padding: 1.5rem 1.25rem;
+  padding: 1.25rem;
 }
 
 .dir-b-celebrate-actions {
-  margin-top: 1.25rem;
+  margin-top: 0;
+  padding: 0.75rem 1.25rem 1.25rem;
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
+  gap: 0.5rem;
 }
 
 /* ==========================================================================
@@ -3336,9 +3346,14 @@ html[data-direction] .modal-backdrop {
 }
 
 .dir-c-celebrate-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: 100%;
+  min-height: 0;
   width: 100%;
   max-width: 400px;
-  padding: 2rem 1.5rem;
+  padding: 1.5rem;
   border-radius: 6px;
   background: var(--modal-bg);
   color: var(--modal-text);
@@ -3363,10 +3378,10 @@ html[data-direction] .modal-backdrop {
 }
 
 .dir-c-celebrate-actions {
-  margin-top: 1.25rem;
+  margin-top: 0.75rem;
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
+  gap: 0.5rem;
 }
 
 /* ==========================================================================
@@ -3600,8 +3615,8 @@ html[data-direction] .modal-backdrop {
 
 @media (max-height: 500px) {
   html[data-direction] .modal-sheet {
-    max-height: calc(100dvh - 64px);
-    overflow-y: auto;
+    max-height: 100%;
+    overflow: hidden;
   }
 }
 

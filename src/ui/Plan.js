@@ -173,44 +173,50 @@ export function renderBlockEditorModal(ui) {
 
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet block-editor-modal" role="dialog" aria-modal="true" aria-label="${isNew ? "Add block" : "Edit block"}" data-stop>
-        <h2 class="display text-3xl">${isNew ? "Add block" : "Edit block"}</h2>
-        <form class="mt-4 space-y-3" data-action="save-block">
-          <input type="hidden" name="day" value="${draft.day}" />
-          <input type="hidden" name="date" value="${draft.date}" />
-          <input type="hidden" name="mode" value="${draft.mode || "template"}" />
-          <input type="hidden" name="index" value="${draft.index ?? -1}" />
-          <div>
-            <div class="mb-1 flex items-center justify-between gap-2">
-              <label class="block help-text" for="block-label">Title <span class="field-req" aria-hidden="true">*</span></label>
-              <span class="field-counter" data-counter-for="block-label">${String(draft.label || "").length}/80</span>
+      <div class="modal-sheet block-editor-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-block-editor" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-block-editor" class="display text-3xl">${isNew ? "Add block" : "Edit block"}</h2>
+        </div>
+        <form class="modal-form" data-action="save-block">
+          <div class="modal-body modal-scroll-inner scroll-touch mt-3 space-y-3">
+            <input type="hidden" name="day" value="${draft.day}" />
+            <input type="hidden" name="date" value="${draft.date}" />
+            <input type="hidden" name="mode" value="${draft.mode || "template"}" />
+            <input type="hidden" name="index" value="${draft.index ?? -1}" />
+            <div>
+              <div class="mb-1 flex items-center justify-between gap-2">
+                <label class="block help-text" for="block-label">Title <span class="field-req" aria-hidden="true">*</span></label>
+                <span class="field-counter" data-counter-for="block-label">${String(draft.label || "").length}/80</span>
+              </div>
+              <input class="input" id="block-label" name="label" required aria-required="true" maxlength="80" placeholder="e.g. Deep work" value="${escapeHtml(draft.label || "")}" />
             </div>
-            <input class="input" id="block-label" name="label" required aria-required="true" maxlength="80" placeholder="e.g. Deep work" value="${escapeHtml(draft.label || "")}" />
-          </div>
-          <div>
-            <label class="mb-1 block help-text" for="block-hour">Time</label>
-            ${quarterHourTimeSelects(timeValue)}
-            <p class="mt-1 help-text">Quarter hours only: :00, :15, :30, :45</p>
-          </div>
-          <div>
-            <div class="mb-1 flex items-center justify-between gap-2">
-              <label class="block help-text" for="block-details">Details (optional)</label>
-              <span class="field-counter" data-counter-for="block-details">${String(draft.details || "").length}/240</span>
+            <div>
+              <label class="mb-1 block help-text" for="block-hour">Time</label>
+              ${quarterHourTimeSelects(timeValue)}
+              <p class="mt-1 help-text">Quarter hours only: :00, :15, :30, :45</p>
             </div>
-            <textarea class="input min-h-[88px] py-3" id="block-details" name="details" maxlength="240" placeholder="Anything to remember">${escapeHtml(draft.details || "")}</textarea>
+            <div>
+              <div class="mb-1 flex items-center justify-between gap-2">
+                <label class="block help-text" for="block-details">Details (optional)</label>
+                <span class="field-counter" data-counter-for="block-details">${String(draft.details || "").length}/240</span>
+              </div>
+              <textarea class="input min-h-[88px] py-3" id="block-details" name="details" maxlength="240" placeholder="Anything to remember">${escapeHtml(draft.details || "")}</textarea>
+            </div>
+            <div>
+              <label class="mb-1 block help-text" for="block-tags">Tags (comma separated)</label>
+              <input class="input" id="block-tags" name="tags" maxlength="80" value="${escapeHtml(tags)}" placeholder="workout, deep work" />
+            </div>
+            <label class="flex min-h-tap cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" name="soft" ${draft.soft ? "checked" : ""} />
+              Optional (does not seal the day)
+            </label>
           </div>
-          <div>
-            <label class="mb-1 block help-text" for="block-tags">Tags (comma separated)</label>
-            <input class="input" id="block-tags" name="tags" maxlength="80" value="${escapeHtml(tags)}" placeholder="workout, deep work" />
-          </div>
-          <label class="flex min-h-tap cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" name="soft" ${draft.soft ? "checked" : ""} />
-            Optional (does not seal the day)
-          </label>
-          <p class="form-missing-hint" data-missing-hint>${draft.label ? "Make a change to save." : "Enter a block title to save."}</p>
-          <div class="flex gap-2 pt-2">
-            <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
-            <button type="submit" class="btn btn-primary flex-1" disabled>Save block</button>
+          <div class="modal-footer">
+            <p class="form-missing-hint modal-hint-slot" data-missing-hint>${draft.label ? "Make a change to save." : "Enter a block title to save."}</p>
+            <div class="modal-footer-row">
+              <button type="button" class="btn" data-action="close-modal">Cancel</button>
+              <button type="submit" class="btn btn-primary" disabled>Save block</button>
+            </div>
           </div>
         </form>
       </div>
@@ -221,13 +227,19 @@ export function renderBlockEditorModal(ui) {
 export function renderEditConfirmModal() {
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Save this edit?" data-stop>
-        <p class="eyebrow" style="color:var(--maintain)">Edit during your track</p>
-        <h2 class="display text-3xl mt-1">Save this edit?</h2>
-        <p class="mt-2 text-sm" style="color:var(--mute)">It is noted for your end-of-track review. Sealed days do not change.</p>
-        <div class="mt-4 flex gap-2">
-          <button type="button" class="btn flex-1" data-action="close-modal">Discard edit</button>
-          <button type="button" class="btn btn-primary flex-1" data-action="confirm-plan-edit">Save edit</button>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-edit-confirm" data-stop>
+        <div class="modal-head">
+          <p class="eyebrow" style="color:var(--maintain)">Edit during your track</p>
+          <h2 id="modal-title-edit-confirm" class="display text-3xl mt-1">Save this edit?</h2>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-2">
+          <p class="text-sm" style="color:var(--mute)">It is noted for your end-of-track review. Sealed days do not change.</p>
+        </div>
+        <div class="modal-footer">
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">Discard edit</button>
+            <button type="button" class="btn btn-primary" data-action="confirm-plan-edit">Save edit</button>
+          </div>
         </div>
       </div>
     </div>

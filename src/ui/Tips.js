@@ -48,16 +48,23 @@ export function renderTipsModal(state, ui = {}) {
 
   return `
     <div class="modal-backdrop modal-enter" data-stop>
-      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="Tips" data-stop>
-        <p class="eyebrow" style="color:var(--build)">Tip ${Math.min(step + 1, tips.length)} of ${tips.length}</p>
-        <h2 class="display text-4xl mt-1">${escapeHtml(tip.title)}</h2>
-        <p class="mt-3 text-sm" style="color:var(--mute)">${escapeHtml(tip.body)}</p>
-        <div class="mt-6 flex gap-1" aria-hidden="true">
-          ${tips.map((_, i) => `<span class="tip-dot ${i === step ? "is-active" : ""}"></span>`).join("")}
+      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-tips" data-stop>
+        <div class="modal-head">
+          <p class="eyebrow" style="color:var(--build)">Tip ${Math.min(step + 1, tips.length)} of ${tips.length}</p>
+          <h2 id="modal-title-tips" class="display text-4xl mt-1">${escapeHtml(tip.title)}</h2>
         </div>
-        <button type="button" class="btn btn-primary w-full mt-5 !min-h-11" data-action="tour-next">
-          ${last ? "Done" : "Next tip"}
-        </button>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-3">
+          <p class="text-sm" style="color:var(--mute)">${escapeHtml(tip.body)}</p>
+          <div class="mt-6 flex gap-1" aria-hidden="true">
+            ${tips.map((_, i) => `<span class="tip-dot ${i === step ? "is-active" : ""}"></span>`).join("")}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">Close</button>
+            <button type="button" class="btn btn-primary" data-action="tour-next">${last ? "Done" : "Next tip"}</button>
+          </div>
+        </div>
       </div>
     </div>
   `;

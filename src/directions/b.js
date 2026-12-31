@@ -420,13 +420,13 @@ export function renderCelebrate(payload, state) {
   const tomorrow = whenKey && state ? buildTomorrowSummary(state, whenKey) : null;
 
   return `
-    <div class="celebrate dir-b-celebrate" role="dialog" aria-modal="true" aria-label="Day sealed">
+    <div class="celebrate dir-b-celebrate" role="dialog" aria-modal="true" aria-labelledby="modal-title-celebrate-b">
       <div class="dir-b-celebrate-card">
-        <div class="dir-b-plate">
-          <span class="dir-b-mono">DAY SEALED</span>
+        <div class="modal-head dir-b-plate">
+          <h2 id="modal-title-celebrate-b" class="dir-b-mono">DAY SEALED</h2>
           <span class="dir-b-mono">${escapeHtml(when)}</span>
         </div>
-        <div class="dir-b-celebrate-body">
+        <div class="modal-body modal-scroll-inner scroll-touch dir-b-celebrate-body">
           <div class="dir-b-readout-strip dir-tabular">
             <div class="dir-b-cell"><span class="dir-b-mono">CORE</span><strong class="is-signal">${payload?.doneCore || 0}/${payload?.coreCount || 0}</strong></div>
             <div class="dir-b-cell"><span class="dir-b-mono">DAY</span><strong>${dayNum}/${length}</strong></div>
@@ -439,10 +439,10 @@ export function renderCelebrate(payload, state) {
               : "PROOF SAVED"
           }</p>
           <p class="dir-check-helper">Uncheck a core block to reopen today.</p>
-          <div class="dir-b-celebrate-actions">
-            <button type="button" class="btn btn-primary w-full gap-2 dir-b-action-key" data-action="share-progress" data-scope="sealed">${icon("proof", "h-5 w-5")} SHARE TODAY'S PROOF</button>
-            <button type="button" class="btn w-full dir-b-key" data-action="dismiss-celebrate">DONE</button>
-          </div>
+        </div>
+        <div class="modal-footer dir-b-celebrate-actions">
+          <button type="button" class="btn btn-primary w-full gap-2 dir-b-action-key" data-action="share-progress" data-scope="sealed">${icon("proof", "h-5 w-5")} SHARE TODAY'S PROOF</button>
+          <button type="button" class="btn w-full dir-b-key" data-action="dismiss-celebrate">DONE</button>
         </div>
       </div>
     </div>`;

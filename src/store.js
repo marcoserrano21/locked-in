@@ -115,6 +115,7 @@ export let ui = {
   theme: "light",
   planMode: "date",
   selectedMuscleGroups: [],
+  muscleSearch: "",
   muscleMapSide: "front",
   workoutBuilderPreset: "custom",
   fitnessHistoryPage: 0,

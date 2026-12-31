@@ -34,15 +34,17 @@ export function renderPrivacyContent() {
 export function renderPrivacyModal({ fromEntry = false } = {}) {
   return `
     <div class="modal-backdrop privacy-modal-backdrop modal-enter">
-      <div class="modal-sheet modal-scroll-body privacy-modal sheet-enter" role="dialog" aria-modal="true" aria-label="Privacy and local data" data-stop>
-        <div class="flex items-center justify-end gap-3 shrink-0">
-          <button type="button" class="btn !min-h-11 !px-3 gap-1.5" data-action="close-modal">
+      <div class="modal-sheet modal-scroll-body privacy-modal sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-privacy" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-privacy" class="display text-3xl">Privacy and local data</h2>
+        </div>
+        <div class="modal-scroll-inner scroll-touch modal-body mt-4">
+          ${renderPrivacyContent()}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn w-full gap-1.5" data-action="close-modal">
             ${fromEntry ? `${icon("left", "h-4 w-4")} Back` : "Close"}
           </button>
-        </div>
-        <h2 class="display text-3xl mt-2 shrink-0">Privacy and local data</h2>
-        <div class="modal-scroll-inner scroll-touch mt-4">
-          ${renderPrivacyContent()}
         </div>
       </div>
     </div>

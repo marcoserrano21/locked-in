@@ -399,20 +399,24 @@ export function renderCelebrate(payload, state) {
   const tomorrow = whenKey && state ? buildTomorrowSummary(state, whenKey) : null;
 
   return `
-    <div class="celebrate dir-c-celebrate" role="dialog" aria-modal="true" aria-label="Day sealed">
+    <div class="celebrate dir-c-celebrate" role="dialog" aria-modal="true" aria-labelledby="modal-title-celebrate-c">
       <div class="dir-c-celebrate-card">
-        <h2 class="dir-c-stamp">SEALED</h2>
-        <p class="dir-c-celebrate-meta dir-tabular">
-          ${payload?.doneCore || 0}/${payload?.coreCount || 0} core · Day ${dayNum}/${length}<br/>
-          ${sealedTotal} sealed · Streak ${streak}
-        </p>
-        <p class="dir-c-celebrate-cue">${
-          tomorrow?.firstCue
-            ? `Tomorrow: ${escapeHtml(tomorrow.firstCue)}`
-            : "Saved to Proof. See you tomorrow."
-        }</p>
-        <p class="dir-check-helper">Uncheck a core block to reopen today.</p>
-        <div class="dir-c-celebrate-actions">
+        <div class="modal-head">
+          <h2 id="modal-title-celebrate-c" class="dir-c-stamp">SEALED</h2>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-3">
+          <p class="dir-c-celebrate-meta dir-tabular">
+            ${payload?.doneCore || 0}/${payload?.coreCount || 0} core · Day ${dayNum}/${length}<br/>
+            ${sealedTotal} sealed · Streak ${streak}
+          </p>
+          <p class="dir-c-celebrate-cue">${
+            tomorrow?.firstCue
+              ? `Tomorrow: ${escapeHtml(tomorrow.firstCue)}`
+              : "Saved to Proof. See you tomorrow."
+          }</p>
+          <p class="dir-check-helper">Uncheck a core block to reopen today.</p>
+        </div>
+        <div class="modal-footer dir-c-celebrate-actions">
           <button type="button" class="btn btn-primary w-full gap-2 dir-c-check-btn" data-action="share-progress" data-scope="sealed">${icon("proof", "h-5 w-5")} Share today's proof</button>
           <button type="button" class="btn w-full" data-action="dismiss-celebrate">Done</button>
         </div>

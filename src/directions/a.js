@@ -406,20 +406,24 @@ export function renderCelebrate(payload, state) {
   const tomorrow = whenKey && state ? buildTomorrowSummary(state, whenKey) : null;
 
   return `
-    <div class="celebrate dir-a-celebrate" role="dialog" aria-modal="true" aria-label="Day sealed">
+    <div class="celebrate dir-a-celebrate" role="dialog" aria-modal="true" aria-labelledby="modal-title-celebrate-a">
       <div class="dir-a-celebrate-card">
-        <h2 class="dir-a-seal-badge">DAY SEALED</h2>
-        <p class="dir-a-celebrate-meta dir-tabular">
-          ${payload?.doneCore || 0}/${payload?.coreCount || 0} core · Day ${dayNum}/${length}<br/>
-          ${sealedTotal} sealed · Streak ${streak}
-        </p>
-        <p class="dir-a-celebrate-cue">${
-          tomorrow?.firstCue
-            ? `Tomorrow: ${escapeHtml(tomorrow.firstCue)}`
-            : "Proof saved in Proof."
-        }</p>
-        <p class="dir-check-helper">Uncheck a core block to reopen today.</p>
-        <div class="dir-a-celebrate-actions">
+        <div class="modal-head">
+          <h2 id="modal-title-celebrate-a" class="dir-a-seal-badge">DAY SEALED</h2>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-3">
+          <p class="dir-a-celebrate-meta dir-tabular">
+            ${payload?.doneCore || 0}/${payload?.coreCount || 0} core · Day ${dayNum}/${length}<br/>
+            ${sealedTotal} sealed · Streak ${streak}
+          </p>
+          <p class="dir-a-celebrate-cue">${
+            tomorrow?.firstCue
+              ? `Tomorrow: ${escapeHtml(tomorrow.firstCue)}`
+              : "Proof saved in Proof."
+          }</p>
+          <p class="dir-check-helper">Uncheck a core block to reopen today.</p>
+        </div>
+        <div class="modal-footer dir-a-celebrate-actions">
           <button type="button" class="btn btn-primary w-full gap-2" data-action="share-progress" data-scope="sealed">${icon("proof", "h-5 w-5")} Share today's proof</button>
           <button type="button" class="btn w-full" data-action="dismiss-celebrate">Done</button>
         </div>

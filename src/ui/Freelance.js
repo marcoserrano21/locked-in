@@ -304,53 +304,55 @@ export function renderOutreachEditorModal(ui, state = {}) {
   const statuses = cfg.statuses.includes(draft.status) ? cfg.statuses : [...cfg.statuses, draft.status].filter(Boolean);
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="${isNew ? `Add ${cfg.id === "creator" ? "content piece" : "outreach"}` : `Edit ${cfg.id === "creator" ? "content piece" : "outreach"}`}" data-stop>
-        <h2 class="display text-3xl">${isNew ? cfg.addLogLabel : cfg.id === "creator" ? "Edit piece" : "Edit log"}</h2>
-        <form class="mt-4 space-y-3" data-action="save-outreach">
-          <input type="hidden" name="id" value="${escapeHtml(draft.id || "")}" />
-          <div>
-            <div class="mb-1 flex items-center justify-between gap-2">
-              <label class="block help-text" for="out-who">${escapeHtml(cfg.whoLabel)} <span class="field-req" aria-hidden="true">*</span></label>
-              <span class="field-counter" data-counter-for="out-who">${whoVal.length}/80</span>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-outreach-editor" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-outreach-editor" class="display text-3xl">${isNew ? cfg.addLogLabel : cfg.id === "creator" ? "Edit piece" : "Edit log"}</h2>
+        </div>
+        <form class="modal-form" data-action="save-outreach">
+          <div class="modal-body modal-scroll-inner scroll-touch mt-3 space-y-3">
+            <input type="hidden" name="id" value="${escapeHtml(draft.id || "")}" />
+            <div>
+              <div class="mb-1 flex items-center justify-between gap-2">
+                <label class="block help-text" for="out-who">${escapeHtml(cfg.whoLabel)} <span class="field-req" aria-hidden="true">*</span></label>
+                <span class="field-counter" data-counter-for="out-who">${whoVal.length}/80</span>
+              </div>
+              <input class="input" id="out-who" name="who" required maxlength="80" placeholder="${escapeHtml(cfg.whoPlaceholder)}" value="${escapeHtml(whoVal)}" />
             </div>
-            <input class="input" id="out-who" name="who" required maxlength="80" placeholder="${escapeHtml(cfg.whoPlaceholder)}" value="${escapeHtml(whoVal)}" />
-          </div>
-          ${renderDateField({
-            id: "out-date",
-            name: "date",
-            value: draft.date || todayKey(),
-            required: true,
-            label: "Date *",
-          })}
-          <div class="flex gap-2">
-            <div class="flex-1">
-              <label class="mb-1 block help-text" for="out-channel">${escapeHtml(cfg.channelLabel)}</label>
-              <input class="input" id="out-channel" name="channel" maxlength="40" placeholder="${escapeHtml(cfg.channelPlaceholder)}" value="${escapeHtml(draft.channel || "")}" />
+            ${renderDateField({
+              id: "out-date",
+              name: "date",
+              value: draft.date || todayKey(),
+              required: true,
+              label: "Date *",
+            })}
+            <div class="flex gap-2">
+              <div class="flex-1">
+                <label class="mb-1 block help-text" for="out-channel">${escapeHtml(cfg.channelLabel)}</label>
+                <input class="input" id="out-channel" name="channel" maxlength="40" placeholder="${escapeHtml(cfg.channelPlaceholder)}" value="${escapeHtml(draft.channel || "")}" />
+              </div>
+              <div class="flex-1">
+                <label class="mb-1 block help-text" for="out-status">${escapeHtml(cfg.statusLabel)}</label>
+                <select class="input" id="out-status" name="status" aria-label="${escapeHtml(cfg.statusLabel)}">
+                  ${statuses.map((s) => `<option value="${s}" ${draft.status === s ? "selected" : ""}>${s}</option>`).join("")}
+                </select>
+              </div>
             </div>
-            <div class="flex-1">
-              <label class="mb-1 block help-text" for="out-status">${escapeHtml(cfg.statusLabel)}</label>
-              <select class="input" id="out-status" name="status" aria-label="${escapeHtml(cfg.statusLabel)}">
-                ${statuses.map((s) => `<option value="${s}" ${draft.status === s ? "selected" : ""}>${s}</option>`).join("")}
-              </select>
+            <div>
+              <div class="mb-1 flex items-center justify-between gap-2">
+                <label class="block help-text" for="out-note">Note (optional)</label>
+                <span class="field-counter" data-counter-for="out-note">${noteVal.length}/240</span>
+              </div>
+              <input class="input" id="out-note" name="note" maxlength="240" placeholder="Next step or context" value="${escapeHtml(noteVal)}" />
             </div>
           </div>
-          <div>
-            <div class="mb-1 flex items-center justify-between gap-2">
-              <label class="block help-text" for="out-note">Note (optional)</label>
-              <span class="field-counter" data-counter-for="out-note">${noteVal.length}/240</span>
+          <div class="modal-footer">
+            <p class="form-missing-hint modal-hint-slot" data-missing-hint ${canSave ? "hidden" : ""}>${escapeHtml(cfg.whoMissing)}</p>
+            <div class="modal-footer-row">
+              <button type="button" class="btn" data-action="close-modal">Cancel</button>
+              <button type="submit" class="btn btn-primary" ${canSave ? "" : "disabled"}>Save</button>
             </div>
-            <input class="input" id="out-note" name="note" maxlength="240" placeholder="Next step or context" value="${escapeHtml(noteVal)}" />
+            ${!isNew ? `<button type="button" class="btn btn-danger w-full" data-action="delete-outreach" data-id="${escapeHtml(draft.id)}">Delete</button>` : ""}
           </div>
-          <p class="form-missing-hint" data-missing-hint ${canSave ? "hidden" : ""}>${escapeHtml(cfg.whoMissing)}</p>
-          <div class="flex gap-2 pt-2">
-            ${
-              !isNew
-                ? `<button type="button" class="btn btn-danger flex-1" data-action="delete-outreach" data-id="${escapeHtml(draft.id)}">Delete</button>`
-                : `<button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>`
-            }
-            <button type="submit" class="btn btn-primary flex-1" ${canSave ? "" : "disabled"}>Save</button>
-          </div>
-          ${!isNew ? `<button type="button" class="btn w-full" data-action="close-modal">Cancel</button>` : ""}
         </form>
       </div>
     </div>

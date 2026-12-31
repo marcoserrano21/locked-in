@@ -88,12 +88,18 @@ export function renderConfirmModal(ui) {
   const confirmCls = cfg.danger ? "btn btn-danger flex-1" : "btn btn-primary flex-1";
   return `
     <div class="modal-backdrop modal-enter">
-      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="${escapeHtml(cfg.title || "Confirm")}" data-stop>
-        <h2 class="display text-3xl">${escapeHtml(cfg.title || "Confirm")}</h2>
-        <p class="mt-2 text-sm" style="color:var(--text-soft)">${escapeHtml(cfg.message || "")}</p>
-        <div class="mt-5 flex gap-2">
-          <button type="button" class="btn flex-1" data-action="close-modal">${escapeHtml(cfg.cancelLabel || "Cancel")}</button>
-          <button type="button" class="${confirmCls}" data-action="confirm-dialog-accept">${escapeHtml(cfg.confirmLabel || "Confirm")}</button>
+      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-confirm" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-confirm" class="display text-3xl">${escapeHtml(cfg.title || "Confirm")}</h2>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-2">
+          <p class="text-sm" style="color:var(--text-soft)">${escapeHtml(cfg.message || "")}</p>
+        </div>
+        <div class="modal-footer">
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">${escapeHtml(cfg.cancelLabel || "Cancel")}</button>
+            <button type="button" class="${confirmCls}" data-action="confirm-dialog-accept">${escapeHtml(cfg.confirmLabel || "Confirm")}</button>
+          </div>
         </div>
       </div>
     </div>

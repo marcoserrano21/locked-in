@@ -397,22 +397,28 @@ export function renderProfileEditorModal(ui, profiles = []) {
   const meta = profiles.find((p) => p.id === draft.id);
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Edit profile" data-stop>
-        <h2 class="display text-3xl">Edit profile</h2>
-        <p class="mt-1 text-sm" style="color:var(--mute)">${escapeHtml(meta?.preset === "marco" ? "sample" : meta?.preset || "local")} track · on-device only</p>
-        <form class="mt-4 space-y-3" data-action="save-profile">
-          <input type="hidden" name="id" value="${escapeHtml(draft.id || "")}" />
-          <div>
-            <div class="mb-1 flex items-center justify-between gap-2">
-              <label class="block help-text" for="profile-name">Display name <span class="field-req" aria-hidden="true">*</span></label>
-              <span class="field-counter" data-counter-for="profile-name">${nameVal.length}/24</span>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-profile-editor" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-profile-editor" class="display text-3xl">Edit profile</h2>
+          <p class="mt-1 text-sm" style="color:var(--mute)">${escapeHtml(meta?.preset === "marco" ? "sample" : meta?.preset || "local")} track · on-device only</p>
+        </div>
+        <form class="modal-form" data-action="save-profile">
+          <div class="modal-body modal-scroll-inner scroll-touch mt-3 space-y-3">
+            <input type="hidden" name="id" value="${escapeHtml(draft.id || "")}" />
+            <div>
+              <div class="mb-1 flex items-center justify-between gap-2">
+                <label class="block help-text" for="profile-name">Display name <span class="field-req" aria-hidden="true">*</span></label>
+                <span class="field-counter" data-counter-for="profile-name">${nameVal.length}/24</span>
+              </div>
+              <input class="input" id="profile-name" name="displayName" required maxlength="24" placeholder="Profile name" value="${escapeHtml(nameVal)}" autocomplete="nickname" />
             </div>
-            <input class="input" id="profile-name" name="displayName" required maxlength="24" placeholder="Profile name" value="${escapeHtml(nameVal)}" autocomplete="nickname" />
           </div>
-          <p class="form-missing-hint" data-missing-hint ${canSave ? "hidden" : ""}>Enter a display name to save.</p>
-          <div class="flex gap-2 pt-2">
-            <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
-            <button type="submit" class="btn btn-primary flex-1" ${canSave ? "" : "disabled"}>Save</button>
+          <div class="modal-footer">
+            <p class="form-missing-hint modal-hint-slot" data-missing-hint ${canSave ? "hidden" : ""}>Enter a display name to save.</p>
+            <div class="modal-footer-row">
+              <button type="button" class="btn" data-action="close-modal">Cancel</button>
+              <button type="submit" class="btn btn-primary" ${canSave ? "" : "disabled"}>Save</button>
+            </div>
           </div>
         </form>
       </div>
@@ -424,14 +430,20 @@ export function renderDeleteProfileModal(ui) {
   const draft = ui.deletingProfile || { id: "", displayName: "" };
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Remove profile" data-stop>
-        <h2 class="display text-3xl">Remove profile?</h2>
-        <p class="mt-2 text-sm" style="color:var(--mute)">
-          Deletes <strong>${escapeHtml(draft.displayName || "this profile")}</strong> and its local data on this device. Undo will be available briefly after removing.
-        </p>
-        <div class="mt-4 flex gap-2">
-          <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
-          <button type="button" class="btn btn-danger flex-1" data-action="confirm-delete-profile" data-id="${escapeHtml(draft.id || "")}">Remove</button>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-delete-profile" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-delete-profile" class="display text-3xl">Remove profile?</h2>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-2">
+          <p class="text-sm" style="color:var(--mute)">
+            Deletes <strong>${escapeHtml(draft.displayName || "this profile")}</strong> and its local data on this device. Undo will be available briefly after removing.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">Cancel</button>
+            <button type="button" class="btn btn-danger" data-action="confirm-delete-profile" data-id="${escapeHtml(draft.id || "")}">Remove</button>
+          </div>
         </div>
       </div>
     </div>
@@ -445,20 +457,24 @@ export function renderImportPreviewModal(ui, profiles = []) {
   const currentNames = profiles.map((p) => p.displayName).join(", ") || "Current track";
   return `
     <div class="modal-backdrop modal-enter">
-      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="Preview backup import" data-stop>
-        <p class="eyebrow" style="color:var(--maintain)">Backup import</p>
-        <h2 class="display text-3xl mt-1">Replace current data?</h2>
-        <p class="mt-2 text-sm" style="color:var(--text-soft)">Importing replaces the tracks on this device (${escapeHtml(currentNames)}).</p>
-        <div class="mt-4 panel-quiet space-y-1.5 text-sm">
-          <p class="help-text font-semibold">Incoming backup (v${escapeHtml(imp.version)})</p>
-          <p>${escapeHtml(imp.profileCount)} track${imp.profileCount === 1 ? "" : "s"}: <strong>${escapeHtml(names)}</strong></p>
-          <p style="color:var(--text-soft)">${imp.completionDays} days with checks · ${imp.workouts} workouts · ${imp.moneyEntries} money entries · ${imp.outreachEntries} outreach logs</p>
+      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-import-preview" data-stop>
+        <div class="modal-head">
+          <p class="eyebrow" style="color:var(--maintain)">Backup import</p>
+          <h2 id="modal-title-import-preview" class="display text-3xl mt-1">Replace current data?</h2>
         </div>
-        <div class="mt-4 flex flex-col gap-2">
+        <div class="modal-body modal-scroll-inner scroll-touch mt-2">
+          <p class="text-sm" style="color:var(--text-soft)">Importing replaces the tracks on this device (${escapeHtml(currentNames)}).</p>
+          <div class="mt-4 panel-quiet space-y-1.5 text-sm">
+            <p class="help-text font-semibold">Incoming backup (v${escapeHtml(imp.version)})</p>
+            <p>${escapeHtml(imp.profileCount)} track${imp.profileCount === 1 ? "" : "s"}: <strong>${escapeHtml(names)}</strong></p>
+            <p style="color:var(--text-soft)">${imp.completionDays} days with checks · ${imp.workouts} workouts · ${imp.moneyEntries} money entries · ${imp.outreachEntries} outreach logs</p>
+          </div>
+        </div>
+        <div class="modal-footer">
           <button type="button" class="btn w-full" data-action="export-backup">Export current data first</button>
-          <div class="flex gap-2">
-            <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
-            <button type="button" class="btn btn-primary flex-1" data-action="confirm-import-backup">Replace with backup</button>
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">Cancel</button>
+            <button type="button" class="btn btn-primary" data-action="confirm-import-backup">Replace with backup</button>
           </div>
         </div>
       </div>
@@ -470,15 +486,19 @@ export function renderResetConfirmModal(state) {
   const stale = isBackupNagEligible(state);
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Confirm reset" data-stop tabindex="-1">
-        <h2 class="display text-3xl">Reset everything?</h2>
-        <p class="mt-2 text-sm" style="color:var(--mute)">This clears streak history, money logs, hustle checks, and review answers on this device. Cannot be undone unless you export a backup first.</p>
-        ${stale ? `<p class="mt-2 text-sm banner banner-warn">No recent export on file. Export JSON first if you want a way back.</p>` : ""}
-        <div class="mt-4 flex flex-col gap-2">
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-reset-confirm" data-stop tabindex="-1">
+        <div class="modal-head">
+          <h2 id="modal-title-reset-confirm" class="display text-3xl">Reset everything?</h2>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-2">
+          <p class="text-sm" style="color:var(--mute)">This clears streak history, money logs, hustle checks, and review answers on this device. Cannot be undone unless you export a backup first.</p>
+          ${stale ? `<p class="mt-2 text-sm banner banner-warn">No recent export on file. Export JSON first if you want a way back.</p>` : ""}
+        </div>
+        <div class="modal-footer">
           <button type="button" class="btn w-full" data-action="export-backup">Export JSON first</button>
-          <div class="flex gap-2">
-            <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
-            <button type="button" class="btn btn-danger flex-1" data-action="confirm-reset">Reset app</button>
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">Cancel</button>
+            <button type="button" class="btn btn-danger" data-action="confirm-reset">Reset app</button>
           </div>
         </div>
       </div>
@@ -490,17 +510,21 @@ export function renderRestartOnboardingModal(state) {
   const stale = isBackupNagEligible(state);
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet" role="dialog" aria-modal="true" aria-label="Restart from onboarding" data-stop>
-        <h2 class="display text-3xl">Start from onboarding?</h2>
-        <p class="mt-2 text-sm" style="color:var(--mute)">
-          Wipes saved data on this device and opens setup so you can start a fresh track. Cannot be undone unless you export a backup first.
-        </p>
-        ${stale ? `<p class="mt-2 text-sm banner banner-warn">No recent export. Export JSON first if you need your streak back.</p>` : ""}
-        <div class="mt-4 flex flex-col gap-2">
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title-restart-onboarding" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-restart-onboarding" class="display text-3xl">Start from onboarding?</h2>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-2">
+          <p class="text-sm" style="color:var(--mute)">
+            Wipes saved data on this device and opens setup so you can start a fresh track. Cannot be undone unless you export a backup first.
+          </p>
+          ${stale ? `<p class="mt-2 text-sm banner banner-warn">No recent export. Export JSON first if you need your streak back.</p>` : ""}
+        </div>
+        <div class="modal-footer">
           <button type="button" class="btn w-full" data-action="export-backup">Export JSON first</button>
-          <div class="flex gap-2">
-            <button type="button" class="btn flex-1" data-action="close-modal">Cancel</button>
-            <button type="button" class="btn btn-primary flex-1" data-action="confirm-restart-onboarding">Restart</button>
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">Cancel</button>
+            <button type="button" class="btn btn-primary" data-action="confirm-restart-onboarding">Restart</button>
           </div>
         </div>
       </div>
