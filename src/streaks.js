@@ -144,6 +144,7 @@ export function weekSplit(state, refDateKey = todayKey()) {
   return {
     buildPct: buildTotal ? buildDone / buildTotal : 0,
     maintainPct: maintainTotal ? maintainDone / maintainTotal : 0,
+    buildDone, buildTotal, maintainDone, maintainTotal,
   };
 }
 

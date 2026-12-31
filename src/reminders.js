@@ -95,8 +95,8 @@ function scheduleStreakAtRisk(state) {
       if (streakAtRisk(state)) {
         streakFiredKey = key;
         showNotification(
-          "Streak at risk",
-          "Core still open. Midnight does not care about your mood.",
+          "Core blocks open",
+          "Core blocks are still open today.",
           "locked-in-streak-risk"
         );
       }
@@ -106,8 +106,8 @@ function scheduleStreakAtRisk(state) {
   if (streakAtRisk(state)) {
     streakFiredKey = key;
     showNotification(
-      "Streak at risk",
-      "Core still open. Midnight does not care about your mood.",
+      "Core blocks open",
+      "Core blocks are still open today.",
       "locked-in-streak-risk"
     );
   }
@@ -130,8 +130,8 @@ function scheduleMondayFlow(state) {
   const fire = () => {
     mondayFiredKey = key;
     showNotification(
-      "Monday money block",
-      "Weekly Flow is still open. Research, post, send.",
+      "Weekly flow",
+      "Weekly flow still open: research, post, send.",
       "locked-in-monday-flow"
     );
   };
@@ -162,7 +162,6 @@ export function scheduleNextBlockReminder(state, dateKey) {
   if (Notification.permission !== "granted") return;
 
   scheduleStreakAtRisk(state);
-  scheduleMondayFlow(state);
 
   const blocks = resolveBlocksForDate(state, dateKey) || [];
   const done = state.completions?.[dateKey] || {};

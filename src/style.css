@@ -83,6 +83,7 @@
   --muscle-stroke: #141822;
   --muscle-selected-mid: #53b794;
   --muscle-selected-low: #689f99;
+  --muscle-preview: #7f9489;
 }
 
 [data-theme="light"] {
@@ -146,6 +147,7 @@
   --muscle-stroke: #f7f5f0;
   --muscle-selected-mid: #3a7f71;
   --muscle-selected-low: #5c8285;
+  --muscle-preview: #687870;
 }
 
 [data-theme="high"] {
@@ -209,6 +211,7 @@
   --muscle-stroke: #000000;
   --muscle-selected-mid: #6fdc57;
   --muscle-selected-low: #8dc68b;
+  --muscle-preview: #9e9e9e;
 }
 
 * {
@@ -685,7 +688,7 @@ body {
 
   .date-field.is-open .date-field-trigger,
   .date-field-trigger:hover {
-    border-color: color-mix(in srgb, var(--build) 42%, var(--rail));
+    border-color: var(--rail);
     background: color-mix(in srgb, var(--build) 8%, var(--bg-elev));
   }
 
@@ -713,25 +716,61 @@ body {
   }
 
   .date-popover {
-    margin-top: 0.5rem;
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    width: min(400px, calc(100vw - 1.5rem));
+    max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-sizing: border-box;
+    margin-top: 0;
     padding: 0.75rem;
-    border-radius: 1rem;
-    background: var(--surface-2);
-    border: 1px solid color-mix(in srgb, var(--mute) 14%, transparent);
-    box-shadow: 0 8px 28px color-mix(in srgb, #000 35%, transparent);
-    z-index: 20;
+    border-radius: 1.25rem;
+    background: var(--modal-bg);
+    color: var(--modal-text);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
   }
 
   .date-popover[hidden] {
     display: none !important;
   }
 
+  .date-cal-host {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .date-cal {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
   .date-cal-head {
+    flex: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
     margin-bottom: 0.5rem;
+  }
+
+  .date-cal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
 
   .date-cal-title {
@@ -779,7 +818,9 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
+    min-width: 44px;
     min-height: 44px;
+    padding: 0;
     border-radius: 0.65rem;
     background: transparent;
     color: var(--text);
@@ -787,7 +828,7 @@ body {
     font-weight: 600;
     font-size: 0.95rem;
     cursor: pointer;
-    border: none;
+    border: 1px solid transparent;
     transition: background 0.12s ease, color 0.12s ease;
   }
 
@@ -826,21 +867,47 @@ body {
   }
 
   .date-cal-foot {
+    flex: 0 0 auto;
     display: flex;
-    justify-content: flex-end;
+    flex-direction: row;
+    gap: 0.5rem;
     margin-top: 0.5rem;
     padding-top: 0.5rem;
-    border-top: 1px solid color-mix(in srgb, var(--mute) 12%, transparent);
+    border-top: 1px solid var(--rail);
+    background: var(--modal-bg);
+  }
+
+  .date-cal-foot > .btn {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .date-cal-today {
     cursor: pointer;
-    border: none;
   }
 
   .date-cal-today:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 2px;
+  }
+
+  @media (max-width: 380px) {
+    .date-popover {
+      width: 100vw;
+      max-width: 100vw;
+      bottom: 0;
+      padding-inline: 2px;
+      padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+      border: 0;
+      border-top: 1px solid var(--border);
+      border-radius: 1rem 1rem 0 0;
+    }
+
+    .date-cal-dows,
+    .date-cal-grid {
+      gap: 1px;
+    }
   }
 
   .scroll-touch {
@@ -877,7 +944,6 @@ body {
 
   .fitness-set-row.is-done {
     opacity: 0.55;
-    box-shadow: inset 3px 0 0 var(--build);
     text-decoration: line-through;
     text-decoration-color: color-mix(in srgb, var(--mute) 55%, transparent);
   }
@@ -946,17 +1012,17 @@ body {
     gap: 0.45rem;
     padding: 0.55rem 0.1rem 0.25rem;
     border-radius: 1.1rem;
-    border: 1px solid color-mix(in srgb, var(--build) 35%, var(--rail));
+    border: 1px solid var(--rail);
     background: color-mix(in srgb, var(--build) 7%, var(--surface));
   }
 
   .fitness-pair-group.is-circuit {
-    border-color: color-mix(in srgb, var(--soft) 40%, var(--rail));
+    border-color: var(--rail);
     background: color-mix(in srgb, var(--soft) 8%, var(--surface));
   }
 
   .fitness-pair-group.is-drop-target {
-    outline: 2px solid var(--build);
+    outline: 2px solid var(--text-soft);
     outline-offset: 2px;
   }
 
@@ -1174,7 +1240,8 @@ body {
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    max-height: min(88dvh, 720px);
+    max-height: 100%;
+    min-height: 0;
     padding: 1.25rem;
     padding-bottom: calc(1.25rem + var(--keyboard-inset, 0px));
   }
@@ -1189,14 +1256,64 @@ body {
     padding-right: 1.5rem;
   }
 
+  .modal-head {
+    flex: 0 0 auto;
+  }
+
+  .modal-form {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .modal-body,
   .modal-scroll-inner {
-    flex: 1;
+    flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
     padding-inline: 0.25rem;
     padding-bottom: 0.5rem;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in srgb, var(--mute) 55%, transparent) transparent;
+  }
+
+  .modal-footer {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    border-top: 1px solid var(--rail);
+    background: var(--modal-bg);
+    padding-top: 0.75rem;
+    margin-top: 0.75rem;
+  }
+
+  .modal-footer-row {
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .modal-footer-row > .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .modal-footer-row > .btn-primary,
+  .modal-footer-row > .btn-danger {
+    flex: 1.35 1 0;
+  }
+
+  .modal-footer > .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .modal-hint-slot {
+    min-height: 1.35em;
   }
 
   .modal-sheet,
@@ -1895,7 +2012,7 @@ body {
   .check.is-done {
     background: var(--build);
     color: var(--build-ink);
-    border-color: var(--build);
+    border-color: transparent;
     animation: check-seal 0.22s ease-out;
   }
 
@@ -2041,7 +2158,7 @@ body {
     left: calc(4rem - 0.28rem);
     right: 0;
     height: 0;
-    border-top: 1px dashed color-mix(in srgb, var(--maintain) 80%, transparent);
+    border-top: 1px dashed var(--rail);
     z-index: 2;
     pointer-events: none;
   }
@@ -2076,6 +2193,7 @@ body {
   .coach-strip-link {
     display: inline-flex;
     align-items: center;
+    min-width: 44px;
     min-height: 44px;
     background: none;
     border: 0;
@@ -2389,10 +2507,15 @@ body {
     position: fixed;
     inset: 0;
     z-index: 50;
+    box-sizing: border-box;
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    padding: 1rem;
+    padding:
+      calc(0.75rem + env(safe-area-inset-top, 0px))
+      calc(0.75rem + env(safe-area-inset-right, 0px))
+      calc(0.75rem + env(safe-area-inset-bottom, 0px))
+      calc(0.75rem + env(safe-area-inset-left, 0px));
     background: var(--backdrop);
   }
 
@@ -2451,15 +2574,19 @@ body {
   }
 
   .modal-sheet {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     width: 100%;
     max-width: 440px;
+    max-height: 100%;
+    min-height: 0;
     border-radius: 1.5rem;
     padding: 1.25rem;
+    padding-bottom: calc(1.25rem + var(--keyboard-inset, 0px));
     background: var(--modal-bg);
     color: var(--modal-text);
     box-shadow: var(--shadow);
-    max-height: min(88dvh, 720px);
-    overflow: auto;
   }
 
   .week-grid {
@@ -2569,56 +2696,385 @@ body {
   }
 
   .muscle-section-label {
-    font-size: 0.7rem;
-    font-weight: 600;
+    font-size: 0.75rem;
+    font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--mute);
-    margin-bottom: 0.75rem;
+    margin: 0 0 0.5rem;
+  }
+
+  .muscle-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
   }
 
   .muscle-pick-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.65rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  @media (min-width: 640px) {
+    .muscle-pick-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 1.5rem;
+    }
   }
 
   .muscle-pick-cell {
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.75rem;
+    width: 100%;
     min-width: 44px;
-    min-height: 44px;
-    padding: 0.75rem 0.4rem 0.65rem;
-    border-radius: 1rem;
-    background: var(--control-bg);
-    color: var(--control-text);
+    height: 56px;
+    min-height: 56px;
+    padding: 6px 4px;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
     border: none;
+    border-bottom: 1px solid var(--border);
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-    text-align: center;
+    transition: background-color 0.14s ease;
+    text-align: left;
+    font-weight: 600;
   }
 
+  .muscle-pick-cell:hover {
+    background: var(--surface-2);
+  }
+
+  /* Thumb-only green selected: zero row green fill, zero font-weight shift. */
   .muscle-pick-cell.is-selected {
-    background: var(--control-selected-bg);
-    color: var(--control-selected-text);
-    font-weight: 700;
+    background: transparent;
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .muscle-pick-meta {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .muscle-pick-state {
+    flex: 0 0 auto;
+    min-width: 4.5rem;
+    text-align: right;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--mute);
+  }
+
+  .muscle-pick-cell.is-selected .muscle-pick-state {
+    color: var(--text-soft);
+  }
+
+  /* Reserved selected-chip slot: one fixed 44px row is always held open
+     and chips scroll horizontally inside it (nowrap), so selecting or
+     deselecting any count 0-16 never shifts the cells below. No visible
+     scrollbar (app-wide rule too); swipe or tab through the chips, the
+     cut-off chip at the edge is the scroll affordance. justify-start (not
+     center) so overflow is never clipped on the left. No border/outline. */
+  .muscle-selected-row {
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    align-items: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    /* Tabbing to a half-cut chip scrolls it fully into the slot. */
+    scroll-padding-inline: 12px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .muscle-selected-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .muscle-selected-row .chip {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* Inset focus ring: an offset outline would be clipped by the slot's
+     overflow. Neutral, same bounds, no border change. */
+  .muscle-selected-row .chip:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--focus);
   }
 
   .muscle-body-panel {
-    padding: 0.85rem;
-    border-radius: 1.15rem;
-    background: var(--surface-2);
+    padding: 0.75rem 0;
+    border-radius: 0;
+    background: transparent;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
   }
 
   .muscle-body-stage {
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 0.75rem 0.5rem;
-    border-radius: 0.9rem;
-    background: var(--control-bg);
+    padding: 0.25rem;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .muscle-map-layout {
+    display: grid;
+    grid-template-columns: minmax(92px, 1fr) minmax(120px, 180px) minmax(92px, 1fr);
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 0.75rem;
+    min-height: 272px;
+  }
+
+  /* Enlarged map columns only once the sheet itself widens (440px until
+     1024px, then 520px). At tablet widths the 120+168+120 minimums overflow
+     the 440px sheet and clip the right label column. */
+  @media (min-width: 1024px) {
+    .muscle-map-layout {
+      grid-template-columns: minmax(120px, 1fr) minmax(168px, 210px) minmax(120px, 1fr);
+      gap: 0.75rem;
+    }
+  }
+
+  @media (max-width: 369px) {
+    .muscle-map-layout {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto auto;
+      min-height: 0;
+    }
+    .muscle-map-layout .muscle-body-stage {
+      grid-column: 1 / -1;
+      order: -1;
+    }
+  }
+
+  .muscle-map-col {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .muscle-map-label-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 0 0.5rem;
+    border-radius: 2px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .muscle-map-label-btn:hover {
+    background: var(--surface-2);
+  }
+
+  .muscle-map-label-btn.is-selected {
+    background: var(--control-selected-bg);
+    color: var(--control-selected-text);
+    border: 1px solid transparent;
+    font-weight: 600;
+  }
+
+  .muscle-map-helper {
+    margin-top: 0.5rem;
+  }
+
+  .muscle-side-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .muscle-side-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    height: 1.375rem;
+    padding: 0 0.35rem;
+    border-radius: 2px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1;
+    background: var(--surface-2);
+    color: var(--text-soft);
+  }
+
+  .muscle-side-btn.is-active .muscle-side-badge {
+    background: color-mix(in srgb, var(--control-selected-text) 20%, transparent);
+    color: var(--control-selected-text);
+  }
+
+  .muscle-preset-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .muscle-preset-status {
+    margin: 0;
+    height: 1.25rem;
+    min-height: 1.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    color: var(--mute);
+  }
+
+  .muscle-preset-status[data-modified="1"] {
+    color: var(--text-soft);
+  }
+
+  .muscle-selected-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .muscle-selected-bar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .muscle-search-input::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
+  .muscle-search-clear {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .muscle-picker-toolbar {
+    /* Sticky only when the viewport is tall enough that the pinned toolbar
+       still leaves a usable map/list window; on short screens it scrolls
+       away so the body map gets the full body height. */
+    position: static;
+    z-index: 5;
+    background: var(--modal-bg);
+    padding: 0.25rem 0 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--rail);
+  }
+
+  .muscle-toolbar-search-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .muscle-search-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .muscle-clear-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding-inline: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .muscle-preset-segment {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+    padding: 0.25rem;
+  }
+
+  .muscle-preset-segment .segment-btn {
+    flex: 1 1 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 0.15rem;
+  }
+
+  @media (min-height: 700px) {
+    .muscle-picker-toolbar {
+      position: sticky;
+      top: 0;
+    }
+
+    /* Sticky picker toolbar must never cover the cell it scrolls over:
+       focus/scroll-into-view land below the toolbar, not under it. */
+    .workout-builder-modal .modal-scroll-inner {
+      scroll-padding-top: 10.5rem;
+    }
+
+    .muscle-pick-cell,
+    .muscle-body-panel,
+    .muscle-section {
+      scroll-margin-top: 10.5rem;
+    }
+  }
+
+  .muscle-selected-summary {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 2.25rem;
+    height: 2.25rem;
+    display: flex;
+    align-items: center;
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
+    color: var(--text-soft);
+    margin: 0;
+  }
+
+  .muscle-selected-summary-text {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .muscle-thumb-all {
+    display: block;
+  }
+
+  .muscle-pick-cell[hidden],
+  .muscle-section[hidden],
+  .muscle-search-empty[hidden] {
+    display: none !important;
   }
 
   .fitness-drag-handle {
@@ -2649,7 +3105,7 @@ body {
   .fitness-drag-placeholder {
     border-radius: 1.1rem;
     background: color-mix(in srgb, var(--build) 12%, var(--bg-elev));
-    border: 1px dashed color-mix(in srgb, var(--build) 40%, var(--rail));
+    border: 1px dashed var(--rail);
     box-sizing: border-box;
     pointer-events: none;
   }
@@ -2659,18 +3115,20 @@ body {
   }
 
   .fitness-exercise-card.is-drop-target {
-    outline: 2px solid var(--build);
+    outline: 2px dashed var(--text-soft);
     outline-offset: 2px;
   }
 
   .fitness-exercise-card.is-drop-before,
   .fitness-pair-group.is-drop-before {
-    box-shadow: inset 0 3px 0 0 var(--build);
+    background: color-mix(in srgb, var(--rail) 35%, var(--bg-elev));
+    transform: translateY(2px);
   }
 
   .fitness-exercise-card.is-drop-after,
   .fitness-pair-group.is-drop-after {
-    box-shadow: inset 0 -3px 0 0 var(--build);
+    background: color-mix(in srgb, var(--rail) 35%, var(--bg-elev));
+    transform: translateY(-2px);
   }
 
   .fitness-dnd-badge {
@@ -2747,10 +3205,10 @@ body {
   }
 
   .muscle-map-interactive {
-    width: auto;
+    width: min(10.5rem, 58vw);
     max-width: 100%;
-    height: min(15.5rem, 34vh);
-    max-height: 20rem;
+    height: auto;
+    max-height: none;
   }
 
   .muscle-region {
@@ -2767,22 +3225,41 @@ body {
     filter: brightness(1.12);
   }
 
+  .muscle-body-stage .muscle-map-interactive {
+    width: 100%;
+    max-width: 12.5rem;
+    height: auto;
+    max-height: 17rem;
+  }
+
+  .muscle-hit {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .muscle-hit-exact:focus-visible {
+    stroke: var(--focus);
+    stroke-width: 24;
+    stroke-linejoin: round;
+  }
+
   .muscle-pick-icon {
-    width: 5.25rem;
-    height: 4.35rem;
-    border-radius: 0.85rem;
-    background: var(--surface);
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 2px;
+    background: var(--surface-2);
     overflow: hidden;
-    padding: 0.3rem 0.2rem;
+    padding: 2px;
     box-sizing: border-box;
     pointer-events: none;
   }
 
   .muscle-pick-label {
-    font-size: 0.75rem;
+    font-size: 0.9375rem;
     font-weight: 600;
-    color: currentColor;
-    line-height: 1.2;
+    color: var(--text);
+    line-height: 1.25;
   }
 
   .muscle-pick-hint {
@@ -2934,11 +3411,17 @@ body {
   }
 
   .exercise-menu-sheet {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: 100%;
+    min-height: 0;
     width: 100%;
     max-width: 440px;
     border-radius: 1.5rem 1.5rem 0 0;
     padding: 1.25rem;
-    background: var(--surface);
+    background: var(--modal-bg);
+    color: var(--modal-text);
     box-shadow: var(--shadow);
   }
 
@@ -2949,12 +3432,8 @@ body {
     }
   }
 
-  .workout-builder-modal {
-    max-height: min(92dvh, 820px);
-  }
-
   .premium-card {
-    border: 1px solid color-mix(in srgb, var(--maintain) 35%, transparent);
+    border: 1px solid var(--border);
   }
 
   .equipment-grid {
@@ -2989,19 +3468,32 @@ body {
     position: fixed;
     inset: 0;
     z-index: 60;
-    display: grid;
-    place-items: center;
-    padding: 1.5rem;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding:
+      calc(0.75rem + env(safe-area-inset-top, 0px))
+      calc(0.75rem + env(safe-area-inset-right, 0px))
+      calc(0.75rem + env(safe-area-inset-bottom, 0px))
+      calc(0.75rem + env(safe-area-inset-left, 0px));
     background: color-mix(in srgb, var(--bg) 72%, transparent);
     backdrop-filter: blur(10px);
   }
 
   .celebrate-card {
-    width: min(100%, 360px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: 100%;
+    min-height: 0;
+    width: min(100%, 380px);
     text-align: center;
-    padding: 2rem 1.4rem 1.4rem;
+    padding: 1.25rem;
     border-radius: 1.75rem;
-    background: var(--surface);
+    background: var(--modal-bg);
+    color: var(--modal-text);
     box-shadow: var(--shadow);
     animation: pop-in 0.45s cubic-bezier(0.16, 1, 0.3, 1);
   }
@@ -3012,7 +3504,6 @@ body {
     background: var(--page-bg);
     color: var(--text);
     backdrop-filter: none;
-    padding: 1.5rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
     overflow: hidden;
   }
 
@@ -3039,22 +3530,40 @@ body {
   }
 
   .celebrate.workout-completion {
-    align-items: start;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    padding-top: max(1.25rem, env(safe-area-inset-top));
-    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
   }
 
   .wc-stage {
     position: relative;
     z-index: 1;
-    width: min(100%, 380px);
+    width: min(100%, 400px);
+    max-height: 100%;
+    min-height: 0;
     margin: 0 auto;
     text-align: center;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  .wc-stage .modal-head {
+    display: flex;
+    flex-direction: column;
     align-items: center;
+  }
+
+  .wc-stage .modal-body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .workout-completion .modal-footer {
+    background: var(--page-bg);
   }
 
   .wc-badge-wrap {
@@ -3149,7 +3658,7 @@ body {
     padding: 0.75rem 1rem;
     border-radius: 1rem;
     background: color-mix(in srgb, var(--wc-accent) 10%, var(--surface));
-    border: 1px solid color-mix(in srgb, var(--wc-accent) 28%, transparent);
+    border: 1px solid var(--border);
     width: 100%;
     opacity: 0;
     transform: translateY(8px);
@@ -3210,12 +3719,12 @@ body {
   }
 
   .wc-actions {
-    margin-top: 1.75rem;
+    margin-top: 0.75rem;
     width: 100%;
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 0.65rem;
+    gap: 0.5rem;
     opacity: 0;
     transform: translateY(8px);
     animation: wc-copy-in 0.35s ease-out 0.48s forwards;
@@ -3231,9 +3740,13 @@ body {
   }
 
   .wc-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: none;
     border: none;
     padding: 0.5rem;
+    min-width: 44px;
     min-height: 44px;
     cursor: pointer;
     color: var(--text-soft);
@@ -3871,19 +4384,29 @@ body {
 
 @media (max-height: 500px) {
   .modal-backdrop {
-    padding: 0.5rem;
+    padding:
+      calc(0.5rem + env(safe-area-inset-top, 0px))
+      calc(0.5rem + env(safe-area-inset-right, 0px))
+      calc(0.5rem + env(safe-area-inset-bottom, 0px))
+      calc(0.5rem + env(safe-area-inset-left, 0px));
     align-items: center;
   }
 
   .modal-sheet,
   .modal-sheet.modal-scroll-body {
-    max-height: calc(100dvh - 1rem);
+    max-height: 100%;
     padding: 0.85rem;
+    overflow: hidden;
+  }
+
+  .modal-body,
+  .modal-sheet.modal-scroll-body .modal-scroll-inner {
     overflow-y: auto;
   }
 
-  .modal-sheet.modal-scroll-body .modal-scroll-inner {
-    overflow-y: visible;
+  .modal-footer {
+    padding-top: 0.5rem;
+    margin-top: 0.5rem;
   }
 }
 
@@ -3896,4 +4419,373 @@ body {
     grid-template-columns: 220px minmax(0, 1fr) 300px;
     gap: 1.75rem;
   }
+}
+
+/* Pick muscles entry/sticky fix (2026-12-31): header (Back + title +
+   presets) and footer (Cancel/Save) are pinned flex regions outside the
+   one scroll body, so all four are visible on entry and while scrolling.
+   Sheet takes the full backdrop height; only the body scrolls. */
+.workout-builder-modal {
+  height: 100%;
+  max-height: 100%;
+}
+.workout-builder-head,
+.workout-builder-footer {
+  position: relative;
+  z-index: 6;
+  flex: 0 0 auto;
+  background: var(--modal-bg);
+}
+.workout-builder-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--rail);
+}
+.workout-builder-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.workout-builder-back {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+.workout-builder-modal .modal-scroll-inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-padding-top: 0.5rem;
+}
+@media (min-width: 480px) {
+  .workout-builder-modal {
+    height: min(100%, 860px);
+  }
+}
+/* Footer height is identical at 0 and N selected: the Save label never
+   wraps (extra flex share + tighter inline padding so the longest label,
+   "Save · 16 muscle groups", fits one line at 390px), and the hint slot
+   keeps one font-size/line-height/margin in both its empty and filled
+   states instead of growing when selection starts. */
+.workout-builder-footer .modal-footer-row > .btn {
+  white-space: nowrap;
+}
+.workout-builder-footer .modal-footer-row > [data-action="save-workout-plan"] {
+  flex: 1.6 1 0;
+  padding-inline: 0.5rem;
+}
+.workout-builder-footer .modal-hint-slot {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  min-height: calc(0.8125rem * 1.4);
+}
+/* Last rows/chips must scroll fully clear of the pinned footer (its top
+   padding/margin otherwise visually clips them at max scroll). */
+.workout-builder-modal .modal-scroll-inner {
+  padding-bottom: 1.5rem;
+  scroll-padding-bottom: 1.5rem;
+}
+.muscle-selected-row {
+  height: 52px;
+  min-height: 52px;
+  max-height: 52px;
+  padding-block: 0.25rem;
+}
+
+/* === Profile settings index (Lane 2) === */
+.profile-screen {
+  gap: 2rem;
+}
+
+@media (min-width: 1024px) {
+  .profile-screen {
+    gap: 2.5rem;
+  }
+}
+
+.profile-leader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.profile-status {
+  margin: 0.15rem 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--header-soft);
+}
+
+.profile-bio {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--header-soft);
+  line-height: 1.45;
+}
+
+.profile-section {
+  border-top: 1px solid var(--rail);
+  padding-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.profile-section-first {
+  border-top: none;
+  padding-top: 0;
+}
+
+.profile-section-danger {
+  margin-top: 0.5rem;
+}
+
+.profile-section-title {
+  margin: 0;
+  font-size: var(--fs-eyebrow);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--mute);
+}
+
+.profile-section-title-danger {
+  color: var(--danger);
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.profile-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.profile-field-label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+html[data-direction="c"] .profile-screen .help-text {
+  margin-top: 0;
+}
+
+.profile-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 56px;
+}
+
+.profile-summary-value {
+  margin: 0.15rem 0 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.profile-toggle-row,
+html[data-direction="c"] .profile-screen label.profile-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 56px;
+  padding: 0.25rem 0;
+  cursor: pointer;
+}
+
+.profile-toggle-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.profile-toggle-title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.profile-toggle-subtle .profile-toggle-title {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-soft);
+}
+
+.profile-checkbox {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--build);
+  cursor: pointer;
+}
+
+.profile-checkbox:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.profile-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.profile-days .profile-day-chip {
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.4rem 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.profile-days .profile-day-chip.chip-build,
+.profile-days .profile-day-chip[aria-pressed="true"] {
+  background: var(--control-selected-bg);
+  color: var(--control-selected-text);
+  border: 1px solid transparent;
+  font-weight: 700;
+}
+
+.profile-days .profile-day-chip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.profile-days .profile-day-chip:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+@media (max-width: 360px) {
+  .profile-days {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .profile-days .profile-day-chip {
+    flex: 1 1 22%;
+  }
+}
+
+.profile-days-summary {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.profile-hint-slot {
+  min-height: 2.8em;
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+}
+
+.profile-challenge-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.profile-challenge-meta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--text-soft);
+}
+
+.profile-subrule {
+  border-top: 1px solid var(--rail);
+  padding-top: 0.75rem;
+}
+
+.profile-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+}
+
+.profile-section-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.profile-track-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.profile-track-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rail);
+}
+
+.profile-track-row:last-child {
+  border-bottom: none;
+}
+
+.profile-track-switch {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  border: 1px solid var(--border);
+  text-align: left;
+}
+
+.profile-track-switch.is-active {
+  border: 1px solid transparent;
+}
+
+.profile-track-meta {
+  font-weight: 500;
+  opacity: 0.8;
+  flex-shrink: 0;
+}
+
+.profile-track-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.profile-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.profile-danger-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
 }

@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+const read=(f)=>fs.readFileSync(new URL("../"+f,import.meta.url),"utf8");
+test("live C defects",()=>{
+ assert.match(read("src/theme.js"),/\|\| "light"/);
+ assert.match(read("src/main.js"),/getExplicitStoredTheme\(\) \|\| state\?\.settings\?\.theme/);
+ assert.match(read("src/directions/c.js"),/Build core checked, last 7 days/);
+ assert.match(read("src/directions/c.js"),/dir-c-proof-legend/);
+ assert.match(read("src/router.js"),/key === "hustle"/);
+ assert.match(read("src/ui/Freelance.js"),/<h1 class="display">Train<\/h1>/);
+ const prefs=read("src/ui/fitness/FitnessPrefsModal.js");
+ for(const a of ["set-session-minutes","set-split-type","set-gym-days","fitness-equipment-preset"]) assert.match(prefs,new RegExp(a+"[^>]*aria-pressed"));
+ assert.match(read("src/ui/fitness/MuscleGroupPicker.js"),/muscle-preset[^>]*aria-pressed/);
+ assert.match(read("src/ui/fitness/MuscleGroupPicker.js"),/muscle-map-side[^>]*aria-pressed/);
+ assert.match(read("src/ui/Fitness.js"),/muscle-map-side[^>]*aria-pressed/);
+ const css=read("src/directions/daylight.css");
+ assert.match(css,/segment-btn \{ background: var\(--surface\)/);
+ assert.match(css,/modal-sheet\.modal-scroll-body \{ overflow: hidden/);
+ assert.match(css,/muscle-map-interactive \{ width: min/);
+ assert.match(css,/toast-lane \{ bottom: calc\(7\.25rem/);
+ assert.match(css,/font-size: 1\.0625rem/);
+});

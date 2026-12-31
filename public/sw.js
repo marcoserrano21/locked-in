@@ -1,4 +1,4 @@
-const CACHE = "locked-in-v13";
+const CACHE = "locked-in-v15";
 
 const PRECACHE = ["./", "./index.html", "./manifest.webmanifest", "./favicon.ico", "./icons/icon.svg", "./icons/app-icon-16.png", "./icons/app-icon-32.png", "./icons/app-icon-180.png"];
 

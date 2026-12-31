@@ -3,33 +3,24 @@ import { surfaceModules } from "../modules.js";
 
 const TABS = [
   { id: "today", label: "Today", icon: "today" },
-  { id: "freelance", label: "Hustle", icon: "freelance" },
-  { id: "miles", label: "Miles", icon: "miles" },
+  { id: "freelance", label: "Train", icon: "freelance" },
   { id: "proof", label: "Proof", icon: "proof" },
   { id: "profile", label: "Profile", icon: "profile" },
 ];
 
 export function visibleTabs(state) {
-  const s = state?.settings || {};
-  const isFull = s.appMode === "full";
-  const isMarco = state?.preset === "marco";
-  const moneyLabel = isMarco ? "Miles" : "Money";
   const surfaces = surfaceModules(state);
   return TABS.filter((t) => {
-    if (t.id === "miles") return isFull;
-    if (t.id === "freelance") return surfaces.fitness || surfaces.hustle;
+    if (t.id === "freelance") return surfaces.fitness;
     return t.id === "today" || t.id === "proof" || t.id === "profile";
   }).map((t) => {
-    if (t.id === "miles") return { ...t, label: moneyLabel };
-    if (t.id === "freelance") return { ...t, label: surfaces.fitness ? "Train" : "Hustle" };
+    if (t.id === "freelance") return { ...t, label: "Train" };
     return t;
   });
 }
 
-export function tabLabelFor(tabId, state) {
-  const isMarco = state?.preset === "marco";
-  if (tabId === "freelance") return surfaceModules(state).fitness ? "Train" : "Hustle";
-  if (tabId === "miles") return isMarco ? "Miles" : "Money";
+export function tabLabelFor(tabId, _state) {
+  if (tabId === "freelance") return "Train";
   if (tabId === "proof") return "Proof";
   if (tabId === "profile") return "Profile";
   return "Today";

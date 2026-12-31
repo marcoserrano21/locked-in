@@ -24,7 +24,7 @@
       { "id": "m-wake", "time": "8:30 - 9:30 AM", "label": "Morning routine" },
       { "id": "m-workout", "time": "9:30 - 11:00 AM", "label": "Workout" },
       { "id": "m-reset", "time": "11:00 AM - 1:00 PM", "label": "Laundry + home reset" },
-      { "id": "m-outreach", "time": "1:00 - 3:00 PM", "label": "Client outreach practice: pipeline + follow-ups" },
+      { "id": "m-outreach", "time": "1:00 - 3:00 PM", "label": "Project work: build + follow-ups" },
       { "id": "m-deepwork", "time": "3:00 - 4:30 PM", "label": "Deep work block: side project" },
       { "id": "m-walk", "time": "4:30 - 5:30 PM", "label": "Afternoon walk" },
       { "id": "m-dinner", "time": "5:30 - 7:30 PM", "label": "Dinner" },
@@ -47,7 +47,7 @@
       { "id": "w3-shift", "time": "10:00 AM - 7:30 PM", "label": "Day shift" },
       { "id": "w3-walk", "time": "7:30 - 8:30 PM", "label": "Evening walk, decompress" },
       { "id": "w3-dinner", "time": "8:30 - 9:30 PM", "label": "Dinner" },
-      { "id": "w3-side", "time": "9:30 - 11:30 PM", "label": "Evening side block (pick 2 nights/week)", "soft": true },
+      { "id": "w3-side", "time": "9:30 - 11:30 PM", "label": "Evening focus block (optional)", "soft": true },
       { "id": "w3-wind", "time": "11:30 PM - 1:00 AM", "label": "Wind down / free time", "soft": true }
     ],
     "4": [
@@ -56,7 +56,7 @@
       { "id": "w4-shift", "time": "10:00 AM - 7:30 PM", "label": "Day shift" },
       { "id": "w4-walk", "time": "7:30 - 8:30 PM", "label": "Evening walk, decompress" },
       { "id": "w4-dinner", "time": "8:30 - 9:30 PM", "label": "Dinner" },
-      { "id": "w4-side", "time": "9:30 - 11:30 PM", "label": "Evening side block (pick 2 nights/week)", "soft": true },
+      { "id": "w4-side", "time": "9:30 - 11:30 PM", "label": "Evening focus block (optional)", "soft": true },
       { "id": "w4-wind", "time": "11:30 PM - 1:00 AM", "label": "Wind down / free time", "soft": true }
     ],
     "5": [
@@ -65,7 +65,7 @@
       { "id": "w5-shift", "time": "10:00 AM - 7:30 PM", "label": "Day shift" },
       { "id": "w5-walk", "time": "7:30 - 8:30 PM", "label": "Evening walk, decompress" },
       { "id": "w5-dinner", "time": "8:30 - 9:30 PM", "label": "Dinner" },
-      { "id": "w5-side", "time": "9:30 - 11:30 PM", "label": "Evening side block (pick 2 nights/week)", "soft": true },
+      { "id": "w5-side", "time": "9:30 - 11:30 PM", "label": "Evening focus block (optional)", "soft": true },
       { "id": "w5-wind", "time": "11:30 PM - 1:00 AM", "label": "Wind down / free time", "soft": true }
     ],
     "6": [
@@ -74,7 +74,7 @@
       { "id": "w6-shift", "time": "10:00 AM - 7:30 PM", "label": "Day shift" },
       { "id": "w6-walk", "time": "7:30 - 8:30 PM", "label": "Evening walk, decompress" },
       { "id": "w6-dinner", "time": "8:30 - 9:30 PM", "label": "Dinner" },
-      { "id": "w6-side", "time": "9:30 - 11:30 PM", "label": "Evening side block (pick 2 nights/week)", "soft": true },
+      { "id": "w6-side", "time": "9:30 - 11:30 PM", "label": "Evening focus block (optional)", "soft": true },
       { "id": "w6-wind", "time": "11:30 PM - 1:00 AM", "label": "Wind down / free time", "soft": true }
     ]
   }

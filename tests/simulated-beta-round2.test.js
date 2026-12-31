@@ -59,7 +59,7 @@ test("pre-start day cannot seal or count toward streak/proof", () => {
   assert.equal(completionForDate(s, yesterday).complete, false);
   assert.equal(countSealedDays(s), 0);
   assert.equal(computeStreak(s), 0);
-  assert.match(mainJs, /Before your track — starts/);
+  assert.match(mainJs, /Not started · starts/);
 });
 
 test("yesterday catch-up inside track requires attestation", () => {
@@ -69,22 +69,22 @@ test("yesterday catch-up inside track requires attestation", () => {
   assert.equal(late.late, true);
 });
 
-test("focus gating: schedule no Train/Hustle, fitness no Hustle, both both", () => {
+test("focus gating: schedule no Train, fitness Train only, both Train only (Hustle always off)", () => {
   assert.deepEqual(modulesForFocus("schedule"), { fitness: false, hustle: false });
   assert.deepEqual(modulesForFocus("fitness"), { fitness: true, hustle: false });
-  assert.deepEqual(modulesForFocus("both"), { fitness: true, hustle: true });
+  assert.deepEqual(modulesForFocus("both"), { fitness: true, hustle: false });
   const sched = state({ focus: "schedule", modules: { fitness: false, hustle: false } });
   assert.ok(!visibleTabs(sched).some((t) => t.id === "freelance"));
   const fit = state({ focus: "fitness", modules: { fitness: true, hustle: false } });
   assert.equal(visibleTabs(fit).find((t) => t.id === "freelance")?.label, "Train");
-  // explicit Profile enable wins
-  assert.equal(surfaceModules(state({ focus: "fitness", modules: { fitness: true, hustle: true } })).hustle, true);
+  // Hustle remains gated off even if legacy profile flags have hustle: true
+  assert.equal(surfaceModules(state({ focus: "fitness", modules: { fitness: true, hustle: true } })).hustle, false);
 });
 
 test("schedule onboarding step 3 has no gear/level; fitness does", () => {
   const base = { welcomeStep: 3, welcomeName: "Theo", setupBuildDays: [1,2,3] };
   const sched = renderWelcomeModal({ ...base, welcomeFocus: "schedule" }, state({ focus: "schedule" }));
-  assert.match(sched, /Run length/);
+  assert.match(sched, /Track length/);
   assert.doesNotMatch(sched, /Training level|Equipment|Bodyweight only/);
   const fit = renderWelcomeModal({ ...base, welcomeFocus: "fitness" }, state({ focus: "fitness" }));
   assert.match(fit, /Training level/);

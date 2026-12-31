@@ -29,6 +29,10 @@ module.registerHooks({
         format: "module",
         shortCircuit: true,
         source: `
+          export const FRONT_MAP_GROUPS = { left: ["neck", "chest", "biceps", "abs", "adductors"], right: ["shoulders", "forearms", "abductors", "quads"] };
+          export const BACK_MAP_GROUPS = { left: ["neck", "traps", "back", "glutes", "calves"], right: ["shoulders", "triceps", "forearms", "lower_back", "hamstrings"] };
+          export const FRONT_GROUP_IDS = [...FRONT_MAP_GROUPS.left, ...FRONT_MAP_GROUPS.right];
+          export const BACK_GROUP_IDS = [...BACK_MAP_GROUPS.left, ...BACK_MAP_GROUPS.right];
           export function renderMuscleMap() { return "<svg data-mock-map></svg>"; }
           export function renderMuscleThumb() { return ""; }
           export function renderMuscleGridIcon() { return ""; }
@@ -186,7 +190,7 @@ test("Defect 1: arbitrary ?guest=<id> truly isolates storage and theme keys and 
   memStorage.set("marco-theme:guest:alice", "high");
   assert.equal(theme.getStoredTheme(null), "light");
   assert.equal(theme.getStoredTheme("alice"), "high");
-  assert.equal(theme.getStoredTheme("bob"), "dark");
+  assert.equal(theme.getStoredTheme("bob"), "light"); // fresh guest defaults Daylight
 
   // index.html early theme bootstrap supports arbitrary safe guest ids
   assert.match(indexHtml, /\[a-z0-9\]\[a-z0-9_-\]\{0,31\}/);
@@ -339,8 +343,8 @@ test("Defect 4: onboarding explains Build vs Maintain, offers student/class bloc
     { welcomeStep: 2, setupBuildDays: [0, 1, 2], setupBlockPreset: "student" },
     baseState
   );
-  assert.match(step2Html, /Build days = heavier push/i);
-  assert.match(step2Html, /Other days = Maintain/i);
+  assert.match(step2Html, /Build days: heavier push/i);
+  assert.match(step2Html, /Rest days: lighter, still seal/i);
   assert.match(step2Html, /Classes \+ study/);
   assert.doesNotMatch(step2Html, /choice-tile-check/);
 
@@ -413,55 +417,20 @@ test("Defect 6: retroactive late check requires attestation while on-time check 
 
   // main.js wires attestation confirm modal before committing late checks
   assert.match(mainJs, /isLateRetroactiveCheck\(/);
-  assert.match(mainJs, /Confirm late check\?/);
-  assert.match(mainJs, /Yes, I finished it/);
-  assert.match(mainJs, /Leave missed/);
+  assert.match(mainJs, /Check \$\{block\?\.label \|\| "block"\}\?/);
+  assert.match(mainJs, /Yes, finished/);
+  assert.match(mainJs, /Leave carried/);
 });
 
-test("Defect 7: Hustle mode toggle switches between honest Outreach and Creator pipeline labels", () => {
-  const blankOutreach = makeDayState();
-  const outreachHtml = renderFreelance(blankOutreach, { hustleView: "hustle" });
-  assert.match(outreachHtml, /data-action="set-hustle-mode" data-mode="outreach"/);
-  assert.match(outreachHtml, /data-action="set-hustle-mode" data-mode="creator"/);
-  assert.match(outreachHtml, /local-service and freelance client outreach/i);
-  assert.match(outreachHtml, /Load outreach starter/);
-
-  const creatorBlank = makeDayState();
-  creatorBlank.settings.hustleMode = "creator";
-  const creatorEmptyHtml = renderFreelance(creatorBlank, { hustleView: "hustle" });
-  assert.match(creatorEmptyHtml, /Creator pipeline/);
-  assert.match(creatorEmptyHtml, /Set your creator lane to start/);
-  assert.match(creatorEmptyHtml, /Load creator starter/);
-
-  const creatorActive = makeDayState();
-  creatorActive.settings.hustleMode = "creator";
-  creatorActive.settings.hustlePlaybook = {
-    niche: "Short-form video essays",
-    positioning: "One video per week",
-    moneyBlock: "Mon/Wed edit block",
-    weeklyFlow: [{ id: "f1", label: "Draft script", detail: "Hook first" }],
-    ramp: [{ id: "r1", label: "Week 1", items: ["Publish 1"] }],
-    scripts: { warmDm: "Collab?", contraHeadline: "", socialPost: "", discoveryOpener: "" },
-  };
-  creatorActive.outreachLog = [
-    { id: "c1", date: todayKey(), who: "Episode 1", channel: "YouTube", status: "published", note: "" },
-  ];
-  const creatorLogHtml = renderFreelance(creatorActive, { hustleView: "hustle", hustleTab: "log" });
-  assert.match(creatorLogHtml, /Content pipeline/);
-  assert.match(creatorLogHtml, /published/);
-  assert.match(creatorLogHtml, /in progress\+/);
-  for (const stage of hustleModeConfig("creator").statuses) {
-    assert.match(creatorLogHtml, new RegExp(`data-status="${stage}"`));
-  }
-
-  const creatorModalHtml = renderOutreachEditorModal({}, creatorActive);
-  assert.match(creatorModalHtml, /Title \/ topic/);
-  assert.match(creatorModalHtml, /Platform/);
-  assert.match(creatorModalHtml, /Stage/);
-
-  const creatorEditorHtml = renderHustleEditorModal(creatorActive, { hustleEditorTab: "scripts" });
-  assert.match(creatorEditorHtml, /Collab pitch/);
-  assert.match(creatorEditorHtml, /Channel hook/);
+test("Defect 7: Hustle is gated out of renderFreelance while legacy modules remain on disk", () => {
+  const blank = makeDayState();
+  const trainHtml = renderFreelance(blank, { hustleView: "hustle" });
+  assert.match(trainHtml, /<h1 class="display">Train<\/h1>/);
+  assert.doesNotMatch(trainHtml, /Hustle|set-hustle-mode|hustle-view|outreach/i);
+  assert.ok(fs.existsSync(new URL("../src/hustle-packs.js", import.meta.url)));
+  assert.ok(fs.existsSync(new URL("../src/hustle-playbook.js", import.meta.url)));
+  assert.ok(fs.existsSync(new URL("../src/ui/Miles.js", import.meta.url)));
+  assert.ok(fs.existsSync(new URL("../src/ui/HustleEditor.js", import.meta.url)));
 });
 
 test("Defect 8: disabled Remove sole profile shows accessible reason text", () => {
@@ -506,7 +475,6 @@ test("Selection checkmark removal: fill + bold only for selections while complet
     /\.prefs-tile\.is-selected\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
     /\.profile-track-chip\.is-active\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
     /\.date-cal-day\.is-selected\s*\{[^}]*background:\s*var\(--build\);[^}]*font-weight:\s*700;/,
-    /\.muscle-pick-cell\.is-selected\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
     /\.chip-data\.is-active,\s*\.chip\.chip-data\[aria-pressed="true"\]\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
     /\.muscle-rail-cell\.is-selected\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,
     /\.choice-tile\.is-selected\s*\{[^}]*background:\s*var\(--control-selected-bg\);[^}]*font-weight:\s*700;/,

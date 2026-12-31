@@ -96,8 +96,8 @@ test("early theme bootstrap paints canvas before bundle load", () => {
   assert.match(html, /marco-theme:guest:/);
   assert.match(html, /root\.setAttribute\("data-theme", theme\)/);
   assert.match(html, /root\.style\.backgroundColor = bg/);
-  assert.match(html, /html\[data-theme="light"\][^{]*\{ background-color: #f3f1eb; \}/);
-  assert.match(html, /html\[data-theme="light"\] #app-splash \{ background: #f3f1eb;/);
+  assert.match(html, /html\[data-theme="light"\][^{]*\{ background-color: #f2ece1;/);
+  assert.match(html, /html\[data-theme="light"\] #app-splash \{ background: #f2ece1;/);
   assert.doesNotMatch(html, /bg-ink|text-mist/);
 });
 

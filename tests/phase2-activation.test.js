@@ -29,6 +29,10 @@ module.registerHooks({
         format: "module",
         shortCircuit: true,
         source: `
+          export const FRONT_MAP_GROUPS = { left: ["neck", "chest", "biceps", "abs", "adductors"], right: ["shoulders", "forearms", "abductors", "quads"] };
+          export const BACK_MAP_GROUPS = { left: ["neck", "traps", "back", "glutes", "calves"], right: ["shoulders", "triceps", "forearms", "lower_back", "hamstrings"] };
+          export const FRONT_GROUP_IDS = [...FRONT_MAP_GROUPS.left, ...FRONT_MAP_GROUPS.right];
+          export const BACK_GROUP_IDS = [...BACK_MAP_GROUPS.left, ...BACK_MAP_GROUPS.right];
           export function renderMuscleMap() { return "<svg data-mock-map></svg>"; }
           export function renderMuscleThumb() { return ""; }
           export function renderMuscleGridIcon() { return ""; }
@@ -125,26 +129,26 @@ test("3-step onboarding uses Step N of 3, one progress bar, Back arrow, optional
   assert.match(step1Empty, /data-action="welcome-skip-step" data-step="2"/);
   assert.match(step1Empty, /id="welcome-name"[^>]*>/);
   assert.doesNotMatch(step1Empty, /id="welcome-name"[^>]*required/);
-  assert.match(step1Empty, /Pick a focus to continue, or tap Skip\./);
+  assert.match(step1Empty, /Pick one, or Skip to use Both\./);
   assert.match(step1Empty, /data-action="welcome-next" data-step="2"[^>]*disabled|disabled[^>]*data-action="welcome-next" data-step="2"/);
 
   // Picking focus with empty name enables Continue immediately.
   const step1Ready = renderWelcomeModal({ welcomeStep: 1, welcomeName: "", welcomeFocus: "both" }, baseState);
-  assert.doesNotMatch(step1Ready, /Pick a focus to continue/);
+  assert.doesNotMatch(step1Ready, /Pick one, or Skip to use Both/);
   assert.match(step1Ready, /aria-pressed="true"/);
 
   const step2NoDays = renderWelcomeModal({ welcomeStep: 2, setupBuildDays: [], setupBlockPreset: "morning" }, baseState);
   assert.match(step2NoDays, /Step 2 of 3/);
   assert.doesNotMatch(step2NoDays, /Setup · Step/);
   assert.equal((step2NoDays.match(/role="progressbar"/g) || []).length, 1);
-  assert.match(step2NoDays, /Pick at least one build day to continue\./);
+  assert.match(step2NoDays, /Pick at least one build day\./);
   assert.match(step2NoDays, /data-action="welcome-skip-step" data-step="3"/);
 
   const step3NoGear = renderWelcomeModal({ welcomeStep: 3, welcomeEquipment: [] }, baseState);
   assert.match(step3NoGear, /Step 3 of 3/);
   assert.doesNotMatch(step3NoGear, /Setup · Step/);
   assert.equal((step3NoGear.match(/role="progressbar"/g) || []).length, 1);
-  assert.match(step3NoGear, /Pick at least one equipment option to continue\./);
+  assert.match(step3NoGear, /Pick at least one equipment option\./);
   assert.match(step3NoGear, /data-action="welcome-skip-step" data-step="finish"/);
 });
 
@@ -192,8 +196,8 @@ test("hash router maps tabs, handles Money/Miles visibility, deep links, invalid
   assert.equal(hashForTab("proof", simpleBlank), "#proof");
   assert.equal(hashForTab("profile", simpleBlank), "#profile");
   assert.equal(hashForTab("miles", simpleBlank), "#today");
-  assert.equal(hashForTab("miles", fullBlank), "#money");
-  assert.equal(hashForTab("miles", fullSample), "#miles");
+  assert.equal(hashForTab("miles", fullBlank), "#today");
+  assert.equal(hashForTab("miles", fullSample), "#today");
 
   assert.deepEqual(resolveHashRoute("#proof", simpleBlank).tab, "proof");
   assert.deepEqual(resolveHashRoute("#profile", simpleBlank).tab, "profile");
@@ -201,8 +205,13 @@ test("hash router maps tabs, handles Money/Miles visibility, deep links, invalid
   assert.equal(resolveHashRoute("#privacy", simpleBlank).openPrivacy, true);
   assert.equal(resolveHashRoute("#fitness", simpleBlank).launchFitnessShortcut, true);
 
-  assert.equal(resolveHashRoute("#money", fullBlank).tab, "miles");
-  assert.equal(resolveHashRoute("#money", simpleBlank).valid, false);
+  assert.equal(resolveHashRoute("#money", fullBlank).tab, "today");
+  assert.equal(resolveHashRoute("#money", fullBlank).redirected, true);
+  assert.equal(resolveHashRoute("#miles", fullSample).tab, "today");
+  assert.equal(resolveHashRoute("#miles", fullSample).redirected, true);
+  assert.equal(resolveHashRoute("#hustle", fullBlank).tab, "freelance");
+  assert.equal(resolveHashRoute("#hustle", fullBlank).canonicalHash, "#train");
+  assert.equal(resolveHashRoute("#hustle", fullBlank).redirected, true);
   assert.equal(resolveHashRoute("#money", simpleBlank).canonicalHash, "#today");
   assert.equal(resolveHashRoute("#does-not-exist", fullBlank).valid, false);
   assert.equal(resolveHashRoute("#does-not-exist", fullBlank).canonicalHash, "#today");
@@ -225,7 +234,8 @@ test("Privacy content matches main.js analytics, is linked from Entry + Profile,
   assert.match(privacyHtml, /Export JSON backup/);
   assert.match(privacyHtml, /Import JSON backup/);
   assert.match(privacyHtml, /Reset app/);
-  assert.match(privacyHtml, /Sample/);
+  assert.match(privacyHtml, /Example data/);
+  assert.doesNotMatch(privacyHtml, /\bSample\b/); // modal adds zero Sample mentions
   assert.doesNotMatch(privacyHtml, /@[a-z0-9.-]+\.[a-z]{2,}/i);
 
   const privacyModalHtml = renderPrivacyModal();

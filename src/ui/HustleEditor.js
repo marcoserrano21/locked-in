@@ -134,21 +134,22 @@ export function renderHustleEditorModal(state, ui) {
 
   return `
     <div class="modal-backdrop">
-      <div class="modal-sheet modal-scroll-body hustle-editor-modal" role="dialog" aria-modal="true" aria-label="Edit command center" data-stop>
-        <div class="flex items-center justify-between gap-2 shrink-0">
-          <h2 class="display text-3xl">Edit command center</h2>
-          <button type="button" class="btn !min-h-11 !px-3" data-action="close-modal">Close</button>
+      <div class="modal-sheet modal-scroll-body hustle-editor-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-hustle-editor" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-hustle-editor" class="display text-3xl">Edit command center</h2>
+          <div class="segment mt-3" role="tablist">
+            ${tabs
+              .map(
+                (t) =>
+                  `<button type="button" class="segment-btn ${tab === t.id ? "is-active accent" : ""}" data-action="hustle-editor-tab" data-tab="${t.id}" role="tab" aria-selected="${tab === t.id}">${t.label}</button>`
+              )
+              .join("")}
+          </div>
         </div>
-        <div class="segment mt-4 shrink-0" role="tablist">
-          ${tabs
-            .map(
-              (t) =>
-                `<button type="button" class="segment-btn ${tab === t.id ? "is-active accent" : ""}" data-action="hustle-editor-tab" data-tab="${t.id}">${t.label}</button>`
-            )
-            .join("")}
+        <div class="modal-scroll-inner scroll-touch modal-body mt-3 space-y-3">${body}</div>
+        <div class="modal-footer">
+          <button type="button" class="btn w-full" data-action="close-modal">Done</button>
         </div>
-        <div class="modal-scroll-inner scroll-touch mt-4 space-y-3">${body}</div>
-        <button type="button" class="btn w-full mt-3 shrink-0" data-action="close-modal">Done</button>
       </div>
     </div>
   `;

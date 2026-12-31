@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-direction="c">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#0B0E14" />
+    <meta name="theme-color" content="#F2ECE1" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Locked-In" />
     <meta
       name="description"
-      content="One next block. Check it. Seal the day. Local-first daily schedule and workout tracker. Proof, not vibes. No account required."
+      content="One next block. Check it. Seal the day. Local-first daily schedule and workout tracker. No account required."
     />
     <link rel="canonical" href="https://locked-in-marco.vercel.app/" />
     <meta property="og:type" content="website" />
@@ -20,7 +20,7 @@
     <meta property="og:title" content="Locked-In · One next block. Seal the day." />
     <meta
       property="og:description"
-      content="One next block. Check it. Seal the day. Local-first daily schedule and workout tracker. Proof, not vibes. No account required."
+      content="One next block. Check it. Seal the day. Local-first daily schedule and workout tracker. No account required."
     />
     <meta property="og:url" content="https://locked-in-marco.vercel.app/" />
     <meta property="og:image" content="https://locked-in-marco.vercel.app/icons/app-icon-512.png" />
@@ -31,7 +31,7 @@
     <meta name="twitter:title" content="Locked-In · One next block. Seal the day." />
     <meta
       name="twitter:description"
-      content="One next block. Check it. Seal the day. Local-first daily schedule and workout tracker. Proof, not vibes. No account required."
+      content="One next block. Check it. Seal the day. Local-first daily schedule and workout tracker. No account required."
     />
     <meta name="twitter:image" content="https://locked-in-marco.vercel.app/icons/app-icon-512.png" />
     <title>Locked-In</title>
@@ -41,18 +41,13 @@
     <link rel="icon" href="/icons/app-icon-32.png" type="image/png" sizes="32x32" />
     <link rel="icon" href="/icons/app-icon-16.png" type="image/png" sizes="16x16" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/app-icon-180.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Fonts are embedded (src/directions/fonts.css); no external font link. -->
     <script>
-      // Early theme bootstrap: paint the page canvas in the stored theme
-      // before the bundle/CSS load, so light theme never flashes or sticks
-      // on a fixed dark background.
+      // Early theme bootstrap: Daylight Camp warm bone is default first paint;
+      // honor explicit stored dark (Forest Night) or high-contrast choices.
       (function () {
-        var theme = "dark";
+        var theme = "light";
+        var explicit = false;
         try {
           var rawGuest = new URLSearchParams(location.search).get("guest");
           var guest = String(rawGuest || "").trim().toLowerCase();
@@ -60,11 +55,22 @@
             ? "marco-theme:guest:" + guest
             : "marco-theme";
           var stored = localStorage.getItem(key);
-          if (stored === "light" || stored === "dark" || stored === "high") theme = stored;
+          if (stored === "dark" || stored === "high") {
+            theme = stored;
+            explicit = true;
+          } else if (stored === "light") {
+            theme = "light";
+          }
         } catch (e) {}
-        var bg = theme === "light" ? "#F3F1EB" : theme === "high" ? "#000000" : "#0B0E14";
+        var bg = theme === "high" ? "#000000" : theme === "dark" ? "#0C1712" : "#F2ECE1";
         var root = document.documentElement;
+        root.setAttribute("data-direction", "c");
         root.setAttribute("data-theme", theme);
+        if (explicit) {
+          root.setAttribute("data-theme-explicit", theme);
+        } else {
+          root.setAttribute("data-direction-surface", "daylight");
+        }
         root.style.backgroundColor = bg;
         root.style.colorScheme = theme === "light" ? "light" : "dark";
         var meta = document.querySelector('meta[name="theme-color"]');
@@ -72,66 +78,151 @@
       })();
     </script>
     <style>
-      html, body, #app { background-color: #0b0e14; }
-      html[data-theme="light"], html[data-theme="light"] body, html[data-theme="light"] #app { background-color: #f3f1eb; }
-      html[data-theme="high"], html[data-theme="high"] body, html[data-theme="high"] #app { background-color: #000000; }
+      html, body, #app { background-color: #f2ece1; color: #13261e; }
+      html[data-theme="light"], html[data-theme="light"] body, html[data-theme="light"] #app { background-color: #f2ece1; color: #13261e; }
+      html[data-theme="dark"], html[data-theme="dark"] body, html[data-theme="dark"] #app { background-color: #0c1712; color: #f1ece1; }
+      html[data-theme="high"], html[data-theme="high"] body, html[data-theme="high"] #app { background-color: #000000; color: #ffffff; }
       #app-splash {
         position: fixed;
         inset: 0;
         z-index: 9999;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 1rem;
-        background: #0b0e14;
-        color: #edeff4;
+        overflow: hidden;
+        background: #f2ece1;
+        color: #13261e;
         pointer-events: none;
         opacity: 1;
-        transition: opacity 0.35s ease;
+        transition: opacity 0.28s ease;
       }
-      html[data-theme="light"] #app-splash { background: #f3f1eb; color: #12151c; }
+      /* Today-mirroring skeleton: masthead, day numeral + title, next-block
+         stage, ruled block rows. Shown only while the app loads; replaced
+         on first render, with a no-JS / stalled-load fallback below. */
+      .splash-skeleton { max-width: 620px; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
+      .splash-masthead { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 0.875rem; border-bottom: 1px solid #cfc4ae; }
+      html[data-theme="dark"] .splash-masthead { border-bottom-color: #284136; }
+      html[data-theme="high"] .splash-masthead { border-bottom-color: #333333; }
+      .splash-head { display: flex; align-items: flex-end; gap: 1rem; padding: 1.25rem 0 1rem; border-bottom: 1px solid #cfc4ae; }
+      html[data-theme="dark"] .splash-head { border-bottom-color: #284136; }
+      html[data-theme="high"] .splash-head { border-bottom-color: #333333; }
+      .splash-num { width: 92px; height: 76px; flex-shrink: 0; border-radius: 2px; background: #e7dfcf; }
+      html[data-theme="dark"] .splash-num { background: #1b3026; }
+      html[data-theme="high"] .splash-num { background: #141414; }
+      .splash-lines { flex: 1; display: flex; flex-direction: column; gap: 0.6rem; padding-bottom: 0.35rem; }
+      .splash-bar { height: 12px; border-radius: 2px; background: #e7dfcf; animation: splash-wait 0.9s ease 0.8s infinite alternate; }
+      html[data-theme="dark"] .splash-bar { background: #1b3026; }
+      html[data-theme="high"] .splash-bar { background: #141414; }
+      .splash-bar.is-wide { width: 100%; } .splash-bar.is-mid { width: 72%; } .splash-bar.is-short { width: 44%; }
+      .splash-stage { margin-top: 1.25rem; padding: 1.125rem; border: 1px solid #cfc4ae; border-radius: 2px; display: flex; flex-direction: column; gap: 0.7rem; }
+      html[data-theme="dark"] .splash-stage { border-color: #284136; }
+      html[data-theme="high"] .splash-stage { border-color: #333333; }
+      .splash-check { height: 52px; border-radius: 2px; background: #e7dfcf; }
+      html[data-theme="dark"] .splash-check { background: #1b3026; }
+      html[data-theme="high"] .splash-check { background: #141414; }
+      .splash-rows { margin-top: 1.25rem; border-top: 1px solid #cfc4ae; }
+      html[data-theme="dark"] .splash-rows { border-top-color: #284136; }
+      html[data-theme="high"] .splash-rows { border-top-color: #333333; }
+      .splash-row { display: flex; align-items: center; gap: 1rem; padding: 0.95rem 0; border-bottom: 1px solid #cfc4ae; }
+      html[data-theme="dark"] .splash-row { border-bottom-color: #284136; }
+      html[data-theme="high"] .splash-row { border-bottom-color: #333333; }
+      .splash-row-num { width: 34px; height: 22px; flex-shrink: 0; border-radius: 2px; background: #e7dfcf; }
+      html[data-theme="dark"] .splash-row-num { background: #1b3026; }
+      html[data-theme="high"] .splash-row-num { background: #141414; }
+      .splash-row .splash-bar { flex: 1; }
+      .splash-status { margin: 1rem 0 0; font-family: "Source Sans 3", system-ui, sans-serif; font-size: 0.875rem; font-weight: 600; color: #475a50; }
+      html[data-theme="dark"] .splash-status { color: #9fb4a8; }
+      html[data-theme="high"] .splash-status { color: #e0e0e0; }
+      html[data-theme="light"] #app-splash { background: #f2ece1; color: #13261e; }
+      html[data-theme="dark"] #app-splash { background: #0c1712; color: #f1ece1; }
       html[data-theme="high"] #app-splash { background: #000000; color: #ffffff; }
       #app-splash.is-leaving {
         opacity: 0;
         visibility: hidden;
       }
       #app-splash .splash-mark {
-        width: 72px;
-        height: 72px;
+        width: 64px;
+        height: 64px;
       }
       #app-splash .splash-word {
-        font-family: "Barlow Condensed", sans-serif;
-        font-weight: 700;
+        margin: 0;
+        font-family: "Bricolage Grotesque", sans-serif;
+        font-weight: 800;
         font-size: 2rem;
-        letter-spacing: 0.04em;
+        letter-spacing: -0.025em;
+        line-height: 1;
+      }
+      #app-splash .splash-eyebrow {
+        margin: 0;
+        font-family: "Source Sans 3", system-ui, sans-serif;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.1em;
         text-transform: uppercase;
+        color: #475a50;
       }
+      html[data-theme="dark"] #app-splash .splash-eyebrow { color: #9fb4a8; }
+      html[data-theme="high"] #app-splash .splash-eyebrow { color: #e0e0e0; }
       #app-splash .splash-pulse {
-        width: 36px;
-        height: 3px;
-        margin-top: 1.25rem;
-        border-radius: 999px;
-        background: color-mix(in srgb, #3dffb5 55%, transparent);
+        width: 40px;
+        height: 2px;
+        margin-top: 0.75rem;
+        background: #164232;
         opacity: 0;
-        animation: splash-wait 0.9s ease 1s infinite alternate;
+        animation: splash-wait 0.9s ease 0.8s infinite alternate;
       }
+      html[data-theme="dark"] #app-splash .splash-pulse { background: #69d6a3; }
+      html[data-theme="high"] #app-splash .splash-pulse { background: #39ff14; }
       @keyframes splash-wait {
-        from { opacity: 0.25; transform: scaleX(0.7); }
+        from { opacity: 0.35; transform: scaleX(0.65); }
         to { opacity: 1; transform: scaleX(1); }
       }
       @media (prefers-reduced-motion: reduce) {
         #app-splash { transition: none; }
-        #app-splash .splash-pulse { animation: none; opacity: 0.6; }
+        #app-splash .splash-pulse { animation: none; opacity: 0.75; }
+        .splash-bar { animation: none !important; }
       }
     </style>
   </head>
   <body class="font-body antialiased">
-    <div id="app-splash" aria-hidden="true">
-      <img class="splash-mark" src="/icons/icon.svg" alt="" width="72" height="72" />
-      <p class="splash-word">Locked-In</p>
-      <div class="splash-pulse" aria-hidden="true"></div>
+    <div id="app-splash" role="status" aria-busy="true" aria-label="Loading your day" data-skeleton="today">
+      <div class="splash-skeleton" aria-hidden="true">
+        <div class="splash-masthead">
+          <span style="display:flex;align-items:center;gap:0.5rem"><img src="/icons/icon.svg" alt="" width="28" height="28" /><span class="splash-word" style="font-size:1.65rem">Locked-In</span></span>
+          <span class="splash-eyebrow">Training camp</span>
+        </div>
+        <div class="splash-head">
+          <div class="splash-num"></div>
+          <div class="splash-lines">
+            <div class="splash-bar is-short"></div>
+            <div class="splash-bar is-wide"></div>
+            <div class="splash-bar is-mid"></div>
+          </div>
+        </div>
+        <div class="splash-stage">
+          <div class="splash-bar is-short"></div>
+          <div class="splash-bar is-wide"></div>
+          <div class="splash-check"></div>
+        </div>
+        <div class="splash-rows">
+          <div class="splash-row"><span class="splash-row-num"></span><div class="splash-bar is-wide"></div></div>
+          <div class="splash-row"><span class="splash-row-num"></span><div class="splash-bar is-mid"></div></div>
+          <div class="splash-row"><span class="splash-row-num"></span><div class="splash-bar is-wide"></div></div>
+          <div class="splash-row"><span class="splash-row-num"></span><div class="splash-bar is-mid"></div></div>
+          <div class="splash-row"><span class="splash-row-num"></span><div class="splash-bar is-wide"></div></div>
+        </div>
+        <p class="splash-status">Loading your day…</p>
+      </div>
     </div>
+    <noscript><style>#app-splash{display:none}</style><p style="padding:1rem;font-family:system-ui,sans-serif">Locked-In needs JavaScript to load your day. Nothing was changed.</p></noscript>
+    <script>
+      // Skeleton never traps: if the app bundle stalls, say so with a reload path.
+      setTimeout(function () {
+        var s = document.getElementById("app-splash");
+        if (!s) return;
+        s.setAttribute("aria-busy", "false");
+        var status = s.querySelector(".splash-status");
+        if (status) status.innerHTML = 'Still loading. Check your connection, then <a href="" style="color:inherit;text-decoration:underline;pointer-events:auto">reload</a>. Your saved day is unchanged.';
+        s.style.pointerEvents = "auto";
+      }, 10000);
+    </script>
     <div id="app" class="min-h-dvh"></div>
     <script type="module" src="/src/main.js"></script>
   </body>

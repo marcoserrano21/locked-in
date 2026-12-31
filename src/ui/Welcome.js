@@ -22,14 +22,14 @@ function renderChoiceTile({ label, detail, selected, action, dataAttrs = "" }) {
     </button>`;
 }
 
-function renderOnboardingHeader(step, { backAction, backStep = "", skipAction, skipStep }) {
+function renderOnboardingHeader(step, { backAction, backStep = "", skipAction, skipStep, skipLabel = "Skip", skipTitle = "" }) {
   const pct = Math.round((step / ONBOARDING_TOTAL_STEPS) * 100);
   return `
     <div class="onboarding-top shrink-0">
       <div class="flex items-center justify-between gap-2">
         <button type="button" class="btn !min-h-11 !px-3 gap-1.5" data-action="${escapeHtml(backAction)}" ${backStep ? `data-step="${escapeHtml(backStep)}"` : ""}>${icon("left", "h-4 w-4")} Back</button>
         <span class="onboarding-step-label">Step ${step} of ${ONBOARDING_TOTAL_STEPS}</span>
-        <button type="button" class="btn btn-ghost !min-h-11 !px-3" data-action="${escapeHtml(skipAction)}" data-step="${escapeHtml(skipStep)}">Skip</button>
+        <button type="button" class="btn btn-ghost !min-h-11 !px-3" data-action="${escapeHtml(skipAction)}" data-step="${escapeHtml(skipStep)}"${skipTitle ? ` title="${escapeHtml(skipTitle)}"` : ""}>${escapeHtml(skipLabel)}</button>
       </div>
       <div class="onboarding-progress-rail mt-3" role="progressbar" aria-valuenow="${step}" aria-valuemin="1" aria-valuemax="${ONBOARDING_TOTAL_STEPS}" aria-label="Onboarding progress">
         <div class="onboarding-progress-fill" style="width:${pct}%"></div>
@@ -120,41 +120,45 @@ export function renderWelcomeModal(ui, state) {
     const focusOk = Boolean(focus);
     return `
       <div class="modal-backdrop modal-enter" data-stop>
-        <div class="modal-sheet sheet-enter space-y-4" role="dialog" aria-modal="true" aria-label="Onboarding step 1 of 3">
-          ${renderOnboardingHeader(1, {
-            backAction: "welcome-back-entry",
-            skipAction: "welcome-skip-step",
-            skipStep: "2",
-          })}
-          <div>
-            <h2 class="display text-4xl">What are you locking in?</h2>
+        <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-welcome-1">
+          <div class="modal-head">
+            ${renderOnboardingHeader(1, {
+              backAction: "welcome-back-entry",
+              skipAction: "welcome-skip-step",
+              skipStep: "2",
+              skipLabel: "Skip · use Both",
+              skipTitle: "Continue using Both focus",
+            })}
+            <h2 id="modal-title-welcome-1" class="display text-4xl mt-3">What are you locking in?</h2>
           </div>
-          <div>
-            <div class="mb-1.5 flex items-center justify-between gap-2">
-              <label class="block text-sm font-semibold" style="color:var(--text-soft)" for="welcome-name">Name (optional)</label>
-              <span class="field-counter" data-counter-for="welcome-name">${name.length}/${WELCOME_NAME_MAX}</span>
+          <div class="modal-body modal-scroll-inner scroll-touch mt-3 space-y-4">
+            <div>
+              <div class="mb-1.5 flex items-center justify-between gap-2">
+                <label class="block text-sm font-semibold" style="color:var(--text-soft)" for="welcome-name">Name (optional)</label>
+                <span class="field-counter" data-counter-for="welcome-name">${name.length}/${WELCOME_NAME_MAX}</span>
+              </div>
+              <input class="input" id="welcome-name" name="displayName" maxlength="${WELCOME_NAME_MAX}" placeholder="e.g. Alex" value="${escapeHtml(name)}" autocomplete="nickname" data-action="welcome-name-input" />
             </div>
-            <input class="input" id="welcome-name" name="displayName" maxlength="${WELCOME_NAME_MAX}" placeholder="e.g. Alex" value="${escapeHtml(name)}" autocomplete="nickname" data-action="welcome-name-input" />
+            <div class="space-y-2" role="group" aria-label="Starting focus">
+              ${[
+                { id: "schedule", label: "Schedule", detail: "Daily blocks + streak" },
+                { id: "fitness", label: "Fitness", detail: "Workouts and sets" },
+                { id: "both", label: "Both", detail: "Blocks plus training" },
+              ]
+                .map((opt) =>
+                  renderChoiceTile({
+                    ...opt,
+                    selected: focus === opt.id,
+                    action: "welcome-focus-pick",
+                    dataAttrs: `data-focus="${escapeHtml(opt.id)}"`,
+                  })
+                )
+                .join("")}
+            </div>
           </div>
-          <div class="space-y-2" role="group" aria-label="Starting focus">
-            ${[
-              { id: "schedule", label: "Schedule", detail: "Track daily blocks and streaks" },
-              { id: "fitness", label: "Fitness", detail: "Log workouts, sets, and progress" },
-              { id: "both", label: "Both", detail: "Daily blocks plus training on one track" },
-            ]
-              .map((opt) =>
-                renderChoiceTile({
-                  ...opt,
-                  selected: focus === opt.id,
-                  action: "welcome-focus-pick",
-                  dataAttrs: `data-focus="${escapeHtml(opt.id)}"`,
-                })
-              )
-              .join("")}
-          </div>
-          <div class="space-y-2 pt-1">
-            ${primaryBtn("Continue", { disabled: !focusOk, className: "w-full", attrs: 'data-action="welcome-next" data-step="2"' })}
-            ${!focusOk ? `<p class="form-missing-hint text-center">Pick a focus to continue, or tap Skip.</p>` : ""}
+          <div class="modal-footer">
+            ${primaryBtn("Continue to your week", { disabled: !focusOk, className: "w-full", attrs: 'data-action="welcome-next" data-step="2"' })}
+            <p class="form-missing-hint text-center modal-hint-slot">${!focusOk ? "Pick one, or Skip to use Both." : ""}</p>
           </div>
         </div>
       </div>
@@ -165,49 +169,53 @@ export function renderWelcomeModal(ui, state) {
     const buildDaysOk = buildDays.length > 0;
     return `
       <div class="modal-backdrop modal-enter" data-stop>
-        <div class="modal-sheet sheet-enter space-y-4" role="dialog" aria-modal="true" aria-label="Onboarding step 2 of 3">
-          ${renderOnboardingHeader(2, {
-            backAction: "welcome-back",
-            backStep: "1",
-            skipAction: "welcome-skip-step",
-            skipStep: "3",
-          })}
-          <div>
-            <h2 class="display text-4xl">Shape your week</h2>
+        <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-welcome-2">
+          <div class="modal-head">
+            ${renderOnboardingHeader(2, {
+              backAction: "welcome-back",
+              backStep: "1",
+              skipAction: "welcome-skip-step",
+              skipStep: "3",
+              skipLabel: "Skip · keep these days",
+              skipTitle: "Continue with the selected build days",
+            })}
+            <h2 id="modal-title-welcome-2" class="display text-4xl mt-3">Shape your week</h2>
           </div>
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Build days</p>
-            <div class="flex flex-wrap gap-2" role="group" aria-label="Build days">
-              ${DAY_NAMES.map((dayName, idx) => {
-                const on = buildDays.includes(idx);
-                return `<button type="button" class="chip ${on ? "chip-build" : ""}" data-action="welcome-toggle-build-day" data-day="${idx}" aria-pressed="${on}">${escapeHtml(dayName)}</button>`;
-              }).join("")}
+          <div class="modal-body modal-scroll-inner scroll-touch mt-3 space-y-4">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Build days</p>
+              <div class="flex flex-wrap gap-2" role="group" aria-label="Build days">
+                ${DAY_NAMES.map((dayName, idx) => {
+                  const on = buildDays.includes(idx);
+                  return `<button type="button" class="chip ${on ? "chip-build" : ""}" data-action="welcome-toggle-build-day" data-day="${idx}" aria-pressed="${on}">${escapeHtml(dayName)}</button>`;
+                }).join("")}
+              </div>
+              <p class="mt-2 help-text">Build days: heavier push. Rest days: lighter, still seal.</p>
             </div>
-            <p class="mt-2 help-text">Build days = heavier push (projects, training, study). Other days = Maintain (lighter routine that still seals your streak).</p>
-          </div>
-          <div class="space-y-2" role="group" aria-label="Starter day template">
-            <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Starter day</p>
-            <div class="welcome-preset-grid">
-              ${[
-                { id: "morning", label: "Morning focus", detail: "Wake, deep work, admin, wind down" },
-                { id: "afternoon", label: "Afternoon grind", detail: "Plan, main work, outreach, recovery" },
-                { id: "evening", label: "Evening builder", detail: "Day job, side project, workout, shutdown" },
-                { id: "student", label: "Classes + study", detail: "Classes, study session, assignments, prep" },
-              ]
-                .map((p) =>
-                  renderChoiceTile({
-                    ...p,
-                    selected: blockPreset === p.id,
-                    action: "welcome-block-preset-tile",
-                    dataAttrs: `data-preset="${escapeHtml(p.id)}"`,
-                  })
-                )
-                .join("")}
+            <div class="space-y-2" role="group" aria-label="Starter day template">
+              <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Starter day</p>
+              <div class="welcome-preset-grid">
+                ${[
+                  { id: "morning", label: "Morning focus", detail: "Wake, deep work, admin, wind down" },
+                  { id: "afternoon", label: "Afternoon grind", detail: "Plan, main work, admin, recovery" },
+                  { id: "evening", label: "Evening builder", detail: "Day job, side project, workout, shutdown" },
+                  { id: "student", label: "Classes + study", detail: "Classes, study session, assignments, prep" },
+                ]
+                  .map((p) =>
+                    renderChoiceTile({
+                      ...p,
+                      selected: blockPreset === p.id,
+                      action: "welcome-block-preset-tile",
+                      dataAttrs: `data-preset="${escapeHtml(p.id)}"`,
+                    })
+                  )
+                  .join("")}
+              </div>
             </div>
           </div>
-          <div class="space-y-2 pt-1">
-            ${primaryBtn("Continue", { disabled: !buildDaysOk, className: "w-full", attrs: 'data-action="welcome-next" data-step="3"' })}
-            ${!buildDaysOk ? `<p class="form-missing-hint text-center">Pick at least one build day to continue.</p>` : ""}
+          <div class="modal-footer">
+            ${primaryBtn(focus === "schedule" ? "Continue to length" : "Continue to gear + length", { disabled: !buildDaysOk, className: "w-full", attrs: 'data-action="welcome-next" data-step="3"' })}
+            <p class="form-missing-hint text-center modal-hint-slot">${!buildDaysOk ? "Pick at least one build day." : ""}</p>
           </div>
         </div>
       </div>
@@ -219,15 +227,19 @@ export function renderWelcomeModal(ui, state) {
   const level = normalizeExperienceLevel(ui.welcomeFitnessLevel || state?.fitnessSettings?.experienceLevel || "beginner");
   return `
     <div class="modal-backdrop modal-enter" data-stop>
-      <div class="modal-sheet modal-scroll-body sheet-enter" role="dialog" aria-modal="true" aria-label="Onboarding step 3 of 3">
-        ${renderOnboardingHeader(3, {
-          backAction: "welcome-back",
-          backStep: "2",
-          skipAction: "welcome-skip-step",
-          skipStep: "finish",
-        })}
-        <h2 class="display text-4xl mt-3 shrink-0">${isScheduleOnly ? "Run length" : "Gear and run length"}</h2>
-        <div class="modal-scroll-inner scroll-touch mt-4 space-y-4">
+      <div class="modal-sheet modal-scroll-body sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-welcome-3">
+        <div class="modal-head">
+          ${renderOnboardingHeader(3, {
+            backAction: "welcome-back",
+            backStep: "2",
+            skipAction: "welcome-skip-step",
+            skipStep: "finish",
+            skipLabel: "Skip setup",
+            skipTitle: "Finish setup with default settings",
+          })}
+          <h2 id="modal-title-welcome-3" class="display text-4xl mt-3">${isScheduleOnly ? "Track length" : "Gear and length"}</h2>
+        </div>
+        <div class="modal-scroll-inner scroll-touch modal-body mt-4 space-y-4">
           ${isScheduleOnly ? "" : `
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Training level</p>
@@ -247,7 +259,7 @@ export function renderWelcomeModal(ui, state) {
               <button type="button" class="btn equipment-preset-btn flex-1 !min-h-11 !text-xs ${isBwOnly ? "is-selected" : ""}" data-action="welcome-equipment-preset" data-preset="bodyweight" aria-pressed="${isBwOnly}">Bodyweight only</button>
               <button type="button" class="btn equipment-preset-btn flex-1 !min-h-11 !text-xs ${isFullGym ? "is-selected" : ""}" data-action="welcome-equipment-preset" data-preset="all" aria-pressed="${isFullGym}">Full gym</button>
             </div>
-            <div class="flex flex-wrap gap-1.5" role="group" aria-label="Available equipment">
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Available equipment">
               ${EQUIPMENT_OPTIONS.map((opt) => {
                 const on = coachEquipment.includes(opt.id);
                 return `<button type="button" class="chip ${on ? "chip-build" : ""}" data-action="welcome-fitness-equipment" data-id="${escapeHtml(opt.id)}" aria-pressed="${on}">${escapeHtml(opt.label)}</button>`;
@@ -255,32 +267,24 @@ export function renderWelcomeModal(ui, state) {
             </div>
           </div>`}
           <div>
-            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Challenge length</p>
-            <div class="segment flex-wrap" role="group" aria-label="Challenge length">
+            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Track length</p>
+            <div class="segment flex-wrap" role="group" aria-label="Track length">
               ${[7, 14, 30]
                 .map(
                   (d) =>
-                    `<button type="button" class="segment-btn ${length === d ? "is-active accent" : ""}" data-action="welcome-challenge-length" data-days="${d}" aria-pressed="${length === d}">${d} Days</button>`
+                    `<button type="button" class="segment-btn ${length === d ? "is-active accent" : ""}" data-action="welcome-challenge-length" data-days="${d}" aria-pressed="${length === d}">${d} days</button>`
                 )
                 .join("")}
               ${
                 premium
-                  ? `<button type="button" class="segment-btn ${length === 90 ? "is-active accent" : ""}" data-action="welcome-challenge-length" data-days="90" aria-pressed="${length === 90}">90 Days</button>`
-                  : `<button type="button" class="segment-btn challenge-length-locked" data-action="welcome-challenge-length" data-days="90">90 Days · Beta</button>`
+                  ? `<button type="button" class="segment-btn ${length === 90 ? "is-active accent" : ""}" data-action="welcome-challenge-length" data-days="90" aria-pressed="${length === 90}">90 days</button>`
+                  : `<button type="button" class="segment-btn challenge-length-locked" data-action="welcome-challenge-length" data-days="90">90 days · Beta</button>`
               }
             </div>
           </div>
-          <div>
-            <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">App mode</p>
-            <div class="segment" role="group" aria-label="App mode">
-              <button type="button" class="segment-btn ${appMode === "simple" ? "is-active accent" : ""}" data-action="welcome-app-mode" data-mode="simple" aria-pressed="${appMode === "simple"}">Simple · 4 tabs</button>
-              <button type="button" class="segment-btn ${appMode === "full" ? "is-active accent" : ""}" data-action="welcome-app-mode" data-mode="full" aria-pressed="${appMode === "full"}">Full · + Money</button>
-            </div>
-          </div>
-        </div>
-        <div class="pt-4 shrink-0 border-t mt-3 space-y-2" style="border-color:var(--rail)">
+        <div class="modal-footer">
           ${primaryBtn("Start my track", { disabled: !equipmentOk, className: "w-full", attrs: 'data-action="welcome-finish"' })}
-          ${!equipmentOk ? `<p class="form-missing-hint text-center">Pick at least one equipment option to continue.</p>` : ""}
+          <p class="form-missing-hint text-center modal-hint-slot">${!equipmentOk ? "Pick at least one equipment option." : ""}</p>
         </div>
       </div>
     </div>

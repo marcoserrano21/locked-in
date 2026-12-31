@@ -28,6 +28,17 @@ export function validateBackupText(text) {
   return parsed;
 }
 
+export function formatBackupImportError(error) {
+  const msg = String(error?.message || "");
+  if (/too large|max 2 MB/i.test(msg)) {
+    return "File over 2 MB, not imported. Current track unchanged.";
+  }
+  if (/unsupported backup version/i.test(msg)) {
+    return "Backup from a newer app version. Update the app, then import. Current track unchanged.";
+  }
+  return "Not a Locked-In backup file. Current track unchanged.";
+}
+
 export function isBackupStale(lastBackupAt, days = BACKUP_STALE_DAYS) {
   if (!lastBackupAt) return true;
   const t = Date.parse(lastBackupAt);

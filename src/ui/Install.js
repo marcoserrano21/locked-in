@@ -29,19 +29,19 @@ export function renderInstallTip(state, opts = {}) {
   let body = "";
   if (canInstall) {
     body = `
-      <p class="text-sm" style="color:var(--text-soft)">Install Locked-In on your home screen. Tracks the next block, not intent.</p>
+      <p class="text-sm" style="color:var(--text-soft)">Add Locked-In to your home screen for one-tap check-ins.</p>
       <div class="mt-3 flex gap-2">
         <button type="button" class="btn btn-primary flex-1" data-action="install-pwa">Install</button>
-        <button type="button" class="btn flex-1" data-action="dismiss-install">Not now</button>
+        <button type="button" class="btn flex-1" data-action="dismiss-install">Don't remind me</button>
       </div>`;
   } else if (ios) {
     body = `
-      <p class="text-sm" style="color:var(--text-soft)">On iPhone: Share → Add to Home Screen. Offline after first open.</p>
-      <button type="button" class="btn mt-3 w-full" data-action="dismiss-install">Not now</button>`;
+      <p class="text-sm" style="color:var(--text-soft)">iPhone: Share → Add to Home Screen.</p>
+      <button type="button" class="btn mt-3 w-full" data-action="dismiss-install">Don't remind me</button>`;
   } else {
     body = `
-      <p class="text-sm" style="color:var(--text-soft)">Add this app to your home screen from the browser menu for one-tap daily check-ins.</p>
-      <button type="button" class="btn mt-3 w-full" data-action="dismiss-install">Not now</button>`;
+      <p class="text-sm" style="color:var(--text-soft)">Browser menu → Add to home screen.</p>
+      <button type="button" class="btn mt-3 w-full" data-action="dismiss-install">Don't remind me</button>`;
   }
 
   return `
@@ -75,9 +75,9 @@ export function renderStorageAlertBanner(alert) {
       ${
         isCorrupt
           ? `<button type="button" class="btn !min-h-11 !px-3 !text-xs shrink-0" data-action="download-recovery">Download recovery</button>`
-          : `<button type="button" class="btn btn-primary !min-h-11 !px-3 !text-xs shrink-0" data-action="export-backup">Export JSON</button>`
+          : `<button type="button" class="btn btn-primary !min-h-11 !px-3 !text-xs shrink-0" data-action="export-backup">Download backup</button>`
       }
-      <button type="button" class="btn !min-h-11 !px-3 !text-xs shrink-0" data-action="dismiss-storage-alert">Dismiss</button>
+      <button type="button" class="btn !min-h-11 !px-3 !text-xs shrink-0" data-action="dismiss-storage-alert">Hide</button>
     </div>
   `;
 }
@@ -88,12 +88,18 @@ export function renderConfirmModal(ui) {
   const confirmCls = cfg.danger ? "btn btn-danger flex-1" : "btn btn-primary flex-1";
   return `
     <div class="modal-backdrop modal-enter">
-      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-label="${escapeHtml(cfg.title || "Confirm")}" data-stop>
-        <h2 class="display text-3xl">${escapeHtml(cfg.title || "Confirm")}</h2>
-        <p class="mt-2 text-sm" style="color:var(--text-soft)">${escapeHtml(cfg.message || "")}</p>
-        <div class="mt-5 flex gap-2">
-          <button type="button" class="btn flex-1" data-action="close-modal">${escapeHtml(cfg.cancelLabel || "Cancel")}</button>
-          <button type="button" class="${confirmCls}" data-action="confirm-dialog-accept">${escapeHtml(cfg.confirmLabel || "Confirm")}</button>
+      <div class="modal-sheet sheet-enter" role="dialog" aria-modal="true" aria-labelledby="modal-title-confirm" data-stop>
+        <div class="modal-head">
+          <h2 id="modal-title-confirm" class="display text-3xl">${escapeHtml(cfg.title || "Confirm")}</h2>
+        </div>
+        <div class="modal-body modal-scroll-inner scroll-touch mt-2">
+          <p class="text-sm" style="color:var(--text-soft)">${escapeHtml(cfg.message || "")}</p>
+        </div>
+        <div class="modal-footer">
+          <div class="modal-footer-row">
+            <button type="button" class="btn" data-action="close-modal">${escapeHtml(cfg.cancelLabel || "Cancel")}</button>
+            <button type="button" class="${confirmCls}" data-action="confirm-dialog-accept">${escapeHtml(cfg.confirmLabel || "Confirm")}</button>
+          </div>
         </div>
       </div>
     </div>

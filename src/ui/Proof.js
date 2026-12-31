@@ -31,36 +31,36 @@ const STATUSES = [
 
 const COACH_SAMPLE = {
   q0: {
-    text: "Deep work slipped. Move the priority block earlier in Edit, then protect it in Track.",
+    text: "Deep work slipped. Move it earlier in Edit.",
     action: "open-edit",
     actionLabel: "Open Edit",
   },
   q1: {
-    text: "Weekly reset drifted. Add a short tidy block on a build day so Sunday stays light.",
+    text: "Weekly reset drifted. Add a short tidy block on a build day.",
     action: "open-edit",
     actionLabel: "Open Edit",
   },
   q2: {
-    text: "Side-income math is fuzzy. Log every session and respect the soft stop before the hard cap.",
-    action: "open-miles",
-    actionLabel: "Open Miles",
+    text: "Training sessions slipped. Schedule one block or open Train.",
+    action: "open-fitness-today",
+    actionLabel: "Open Train",
   },
   q3: {
-    text: "Monday outreach missed. Clear research / post / send before the week escapes.",
-    action: "open-hustle-flow",
-    actionLabel: "Open Hustle Flow",
+    text: "Build-day blocks drifted late. Move your top block earlier in Edit.",
+    action: "open-edit",
+    actionLabel: "Open Edit",
   },
   q4: {
-    text: "Check-in call skipped. Put a soft reminder on the calendar day and treat it as a kept promise.",
+    text: "Check-in call skipped. Add it as a core block that day.",
     action: "today-mode",
-    actionLabel: "Open Today Track",
+    actionLabel: "Open Today",
     mode: "track",
   },
 };
 
 const COACH_GENERIC = {
   q0: {
-    text: "A core block slipped. Put it back on a build day in Edit, then protect it in Track.",
+    text: "A core block slipped. Move it to a build day in Edit.",
     action: "open-edit",
     actionLabel: "Open Edit",
   },
@@ -70,19 +70,19 @@ const COACH_GENERIC = {
     actionLabel: "Open Edit",
   },
   q2: {
-    text: "Money math is fuzzy. Log the session and respect the soft stop before the hard cap.",
-    action: "open-miles",
-    actionLabel: "Open Money",
+    text: "Training sessions slipped. Schedule one block or open Train.",
+    action: "open-fitness-today",
+    actionLabel: "Open Train",
   },
   q3: {
-    text: "Weekly flow is still open. Clear research / post / send before the week escapes.",
-    action: "open-hustle-flow",
-    actionLabel: "Open Hustle Flow",
+    text: "Build-day blocks drifted late. Move your top block earlier in Edit.",
+    action: "open-edit",
+    actionLabel: "Open Edit",
   },
   q4: {
-    text: "A kept-promise block was skipped. Put it on the calendar day and treat it as core.",
+    text: "A core block was skipped. Put it back on its day in Edit.",
     action: "today-mode",
-    actionLabel: "Open Today Track",
+    actionLabel: "Open Today",
     mode: "track",
   },
 };
@@ -131,9 +131,9 @@ function proofInsights(state, log, weekCount) {
   const earliestStart = coreStarts.length ? Math.min(...coreStarts) : 12 * 60;
   const hasStartedDay = nowMinutes() >= earliestStart;
   if (hasStartedDay && coreToday.coreCount > 0 && coreToday.doneCore / coreToday.coreCount < 0.5) {
-    lines.push("Core completion lagging today. Close the open blocks.");
+    lines.push("Core blocks are still open today.");
   } else if (computeStreak(state) === 0) {
-    lines.push("Day streak reset. Protect tomorrow's first block.");
+    lines.push("Streak starts on your next sealed day.");
   }
 
   const last = completedSessions(log).sort((a, b) => (b.date > a.date ? 1 : -1))[0];
@@ -246,7 +246,7 @@ export function renderProof(state, ui) {
         coach.action === "today-mode"
           ? `data-action="set-tab" data-tab="today"`
           : `data-action="${coach.action}"`;
-      const label = coach.action === "open-miles" ? `Open ${milesTabLabel}` : coach.actionLabel;
+      const label = coach.actionLabel;
       return `<li class="space-y-2">
         <p class="text-sm" style="color:var(--text-soft)"><span class="font-semibold" style="color:var(--text)">Q${i + 1}:</span> ${escapeHtml(coach.text)}</p>
         <button type="button" class="btn !min-h-11 !text-xs w-full" ${actionAttr}>${escapeHtml(label)}</button>
@@ -361,7 +361,7 @@ export function renderProof(state, ui) {
             }
             ${
               showCoach && summary.atRisk > 0
-                ? `<div class="mt-3 rounded-2xl px-3 py-3" style="background:var(--bg-elev)">
+                ? `<div class="review-adjust-notes mt-3 pt-3">
                     <p class="eyebrow mb-2">Adjust notes</p>
                     ${
                       weakNotes
@@ -403,7 +403,7 @@ export function renderProof(state, ui) {
               <div class="day-rail"><div class="day-rail-fill" style="width:${Math.round(split.buildPct * 100)}%"></div></div>
             </div>
             <div>
-              <div class="mb-1 flex justify-between text-sm"><span>Maintain</span><span style="color:var(--data)">${pctLabel(split.maintainPct)}</span></div>
+              <div class="mb-1 flex justify-between text-sm"><span>Rest</span><span style="color:var(--data)">${pctLabel(split.maintainPct)}</span></div>
               <div class="day-rail"><div class="day-rail-fill data" style="width:${Math.round(split.maintainPct * 100)}%"></div></div>
             </div>
           </div>

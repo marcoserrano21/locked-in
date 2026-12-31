@@ -10,7 +10,7 @@ export const BLOCK_PRESETS = {
   afternoon: [
     { label: "Plan the day", time: "11:00 AM", soft: true, tags: [{ label: "soft", tone: "neutral" }] },
     { label: "Main work block", time: "1:00 PM", soft: false, tags: [{ label: "core", tone: "build" }] },
-    { label: "Outreach / admin", time: "4:00 PM", soft: false, tags: [{ label: "hustle", tone: "maintain" }] },
+    { label: "Focus / admin", time: "4:00 PM", soft: false, tags: [{ label: "build", tone: "build" }] },
     { label: "Recovery", time: "8:00 PM", soft: true, tags: [{ label: "soft", tone: "neutral" }] },
   ],
   evening: [

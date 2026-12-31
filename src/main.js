@@ -1,4 +1,19 @@
+import "./directions/fonts.css";
 import "./style.css";
+import "./directions/directions.css";
+import "./directions/daylight.css";
+import {
+  activeDirection,
+  initDirection,
+  clearDirectionSurfaceOverride,
+  shouldAllowAnalyticsForLocation,
+} from "./direction.js";
+import {
+  renderDirectionEntryShell,
+  renderDirectionBody,
+  renderDirectionCelebrate,
+  renderDirectionShell,
+} from "./directions/shell.js";
 import { inject } from "@vercel/analytics";
 import { UNDO_TOAST_MS, createToastController } from "./undo-timer.js";
 import {
@@ -103,6 +118,7 @@ import {
   defaultFitnessSettings,
   EQUIPMENT_OPTIONS,
   effectiveRestSeconds,
+  toggleMusclePresetSelection,
   PPL_PRESETS,
   UL_PRESETS,
   CALISTHENICS_PRESETS,
@@ -116,9 +132,9 @@ import {
 import { generateWorkoutPlan } from "./fitness-plan.js";
 import { mergePlaybookFor } from "./hustle-playbook.js";
 import { getHustlePack, hustleModeConfig, normalizeHustleMode } from "./hustle-packs.js";
-import { backupFilename, formatBackupDate } from "./backup.js";
+import { backupFilename, formatBackupDate, formatBackupImportError } from "./backup.js";
 import { completionForDate } from "./streaks.js";
-import { applyTheme, applyTextSize, cycleTheme, getStoredTheme } from "./theme.js";
+import { applyTheme, applyTextSize, cycleTheme, getStoredTheme, getExplicitStoredTheme } from "./theme.js";
 import { enableBlockReminders, scheduleNextBlockReminder } from "./reminders.js";
 import { hapticCheck, hapticSuccess, playRestChime } from "./haptics.js";
 import { renderNav, visibleTabs, tabLabelFor } from "./ui/Nav.js";
@@ -136,6 +152,7 @@ import {
   patchSessionTimerClock,
 } from "./ui/Fitness.js";
 import { renderWorkoutBuilderModal } from "./ui/fitness/WorkoutBuilderModal.js";
+import { findExactMusclePreset, patchMusclePicker } from "./ui/fitness/MuscleGroupPicker.js";
 import { renderFitnessPrefsModal } from "./ui/fitness/FitnessPrefsModal.js";
 import { renderStrangerEntry, renderWelcomeModal } from "./ui/Welcome.js";
 import { renderTipsModal } from "./ui/Tips.js";
@@ -181,6 +198,8 @@ let preferFitnessPatch = false;
 let preferFitnessSetPatch = false;
 /** Patch add-exercise results without remounting the search field. */
 let preferAddExerciseSearchPatch = false;
+/** Patch muscle picker in place (map, flanking labels, presets, search, chips, grid, footer). */
+let preferMusclePickerPatch = false;
 /** Skip remount after body-weight commit so the caret stays put. */
 let preferBodyWeightSkip = false;
 let deferredInstallPrompt = null;
@@ -189,6 +208,32 @@ let lastTab = null;
 let splashDismissed = false;
 let modalOpener = null;
 let lastInteractionTrigger = null;
+let unknownRouteHash = null;
+
+function announceDirectionLive(text) {
+  if (!activeDirection || typeof document === "undefined") return;
+  let region = document.getElementById("direction-live");
+  if (!region) {
+    region = document.createElement("p");
+    region.id = "direction-live";
+    region.className = "sr-only";
+    region.setAttribute("aria-live", "polite");
+    region.setAttribute("aria-atomic", "true");
+    document.body.appendChild(region);
+  }
+  region.textContent = String(text || "");
+}
+
+function settleEntrySkeleton() {
+  if (!activeDirection) return;
+  requestAnimationFrame(() => {
+    const skels = app?.querySelectorAll?.("[data-dir-skeleton]") || [];
+    for (const el of skels) {
+      el.setAttribute("aria-busy", "false");
+      el.classList.add("is-ready");
+    }
+  });
+}
 
 function shouldInjectAnalytics(loc = typeof window !== "undefined" ? window.location : null) {
   if (!loc) return false;
@@ -207,6 +252,7 @@ function shouldInjectAnalytics(loc = typeof window !== "undefined" ? window.loca
   ) {
     return false;
   }
+  if (!shouldAllowAnalyticsForLocation(loc)) return false;
   return true;
 }
 
@@ -218,7 +264,10 @@ function syncThemeAndTextSize(curState = state, { force = false } = {}) {
   const textSize = curState?.settings?.textSize || "default";
   const domTheme = document.documentElement.getAttribute("data-theme");
   const storedTheme = getStoredTheme();
-  if (force || domTheme !== theme || storedTheme !== theme) {
+  const daylightOverride = document.documentElement.dataset?.directionSurface === "daylight";
+  if (daylightOverride && theme === "dark") {
+    applyTheme("light", { force: true, skipStorage: true });
+  } else if (force || domTheme !== theme || storedTheme !== theme) {
     applyTheme(theme, { force: true });
   }
   const domSize = document.documentElement.getAttribute("data-text-size") || "default";
@@ -259,6 +308,15 @@ function offerUndo(message, restoreFn) {
 
 function patchToastInPlace() {
   if (!app) return;
+  // Today plain toasts live in the reserved slot under Check: in-flow,
+  // never overlaying All Blocks rows. Action (undo) toasts keep the lane.
+  const slot = app.querySelector("[data-toast-slot]");
+  if (slot && !ui.toast?.action) {
+    slot.textContent = ui.toast?.message || slot.dataset.default || "";
+    const lane = app.querySelector('[data-region="toast-lane"]');
+    if (lane) lane.innerHTML = "";
+    return;
+  }
   const lane = app.querySelector('[data-region="toast-lane"]');
   const html = renderToast(ui.toast);
   if (lane) {
@@ -292,8 +350,9 @@ function withReplaceConfirm(sessionId, exerciseId, onProceed) {
   }
   openConfirm({
     title: "Replace exercise?",
-    message: "Its completed sets will be cleared. The rest of today's session stays unchanged.",
-    confirmLabel: "Replace",
+    message: "Its logged sets clear. Other exercises stay.",
+    confirmLabel: "Replace exercise",
+    cancelLabel: "Keep exercise",
     danger: true,
     onConfirm: onProceed,
   });
@@ -334,16 +393,39 @@ function showFlash(type, message) {
 
 function renderBootError(message) {
   dismissSplash();
+  const guestId = getActiveGuestId();
+  const scopeLabel = guestId ? `guest slot (${guestId})` : "this device's";
+  const rawKey = storeKeyForGuest();
   app.innerHTML = `
     <section class="screen p-4">
       <p class="eyebrow" style="color:var(--danger)">Startup error</p>
-      <h1 class="display text-3xl mt-1">Could not load your track</h1>
-      <p class="mt-3 text-sm" style="color:var(--mute)">${String(message || "Unknown error").replace(/[<>&]/g, "")}</p>
-      <button type="button" class="btn btn-primary mt-5 w-full" id="boot-reset">Clear saved data & reload</button>
+      <h1 class="display text-3xl mt-1">Your saved track would not load</h1>
+      <p class="mt-3 text-sm" style="color:var(--mute)">Nothing was deleted. Download recovery data first, then clear only if that fails.</p>
+      <p class="mt-2 text-xs" style="color:var(--mute)" id="boot-recovery-note"></p>
+      <div class="mt-5 flex flex-col gap-2">
+        <button type="button" class="btn btn-primary w-full" id="boot-recovery">Download recovery</button>
+        <button type="button" class="btn w-full" id="boot-reset">Clear ${escapeHtml(scopeLabel)} data and reload</button>
+      </div>
     </section>`;
+  document.getElementById("boot-recovery")?.addEventListener("click", () => {
+    const raw = getRecoveryData() || localStorage.getItem(rawKey);
+    const note = document.getElementById("boot-recovery-note");
+    if (!raw) {
+      if (note) note.textContent = "No recovery file on this device. Import a backup after reloading.";
+      return;
+    }
+    const blob = new Blob([raw], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `locked-in-recovery-${todayKey()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    if (note) note.textContent = "Recovery file downloaded.";
+  });
   document.getElementById("boot-reset")?.addEventListener("click", () => {
-    localStorage.removeItem(storeKeyForGuest());
-    if (!getActiveGuestId()) {
+    localStorage.removeItem(rawKey);
+    if (!guestId) {
       localStorage.removeItem("marco-tracker-v3");
       localStorage.removeItem("marco-tracker-v2");
       localStorage.removeItem("marco-tracker-v1");
@@ -367,7 +449,7 @@ function ensureTipsModal() {
   // Tips open only via explicit user action (open-tips).
 }
 
-function renderDesktopAside(curState, curUi) {
+function renderDesktopAside(curState, curUi, opts = {}) {
   if (!curState) return "";
   const isSample = curState.preset === "marco";
   const prog = challengeProgress(curState.challenge);
@@ -376,9 +458,9 @@ function renderDesktopAside(curState, curUi) {
   const completion = completionForDate(curState, realToday);
   const pct = completion.coreCount ? Math.round((completion.doneCore / completion.coreCount) * 100) : 0;
   const runValue = !prog.started && prog.status === "upcoming"
-    ? `Starts in ${prog.daysUntilStart}d`
+    ? `Starts in ${prog.daysUntilStart} ${prog.daysUntilStart === 1 ? "day" : "days"}`
     : prog.status === "completed"
-      ? `Done ${prog.lengthDays}/${prog.lengthDays}`
+      ? `Finished · Day ${prog.lengthDays}/${prog.lengthDays}`
       : `Day ${prog.dayNumber}/${prog.lengthDays}`;
 
   const lastBackup = formatBackupDate(curState.settings?.lastBackupAt);
@@ -392,45 +474,44 @@ function renderDesktopAside(curState, curUi) {
     const maintLabels = DAY_NAMES.filter((_, idx) => !buildDays.includes(idx));
     const tomorrow = dateKey(addDays(parseDateKey(realToday), 1));
     const tomDow = new Date(`${tomorrow}T12:00:00`).getDay();
-    const tomType = dayType(tomDow, curState) === "foundation" ? "Build day" : "Maintenance";
+    const tomType = dayType(tomDow, curState) === "foundation" ? "Build" : "Rest";
     const tomFirst = sortBlocksChronological(resolveBlocksForDate(curState, tomorrow))[0];
     const tomFirstLabel = tomFirst?.time ? `first block ${formatTimeShort(tomFirst.time)}` : "no blocks yet";
     contextCard = `
       <section class="panel-quiet space-y-2">
-        <p class="eyebrow mb-0">Week rhythm</p>
+        <p class="eyebrow mb-0">Week</p>
         <p class="text-sm" style="color:var(--text-soft)"><strong>Build:</strong> ${escapeHtml(buildLabels.length ? buildLabels.join(", ") : "none")}</p>
-        <p class="text-sm" style="color:var(--text-soft)"><strong>Maintain:</strong> ${escapeHtml(maintLabels.length ? maintLabels.join(", ") : "none")}</p>
+        <p class="text-sm" style="color:var(--text-soft)"><strong>Rest:</strong> ${escapeHtml(maintLabels.length ? maintLabels.join(", ") : "none")}</p>
         <p class="help-text pt-1">Tomorrow (${escapeHtml(DAY_NAMES[tomDow])}): ${escapeHtml(tomType)} · ${escapeHtml(tomFirstLabel)}</p>
       </section>`;
   } else {
     const blocks = resolveBlocksForDate(curState, realToday);
     const doneLookup = curState.completions?.[realToday] || {};
     const { focus, mode, missed = [] } = findNextCoreBlock(blocks, doneLookup, nowMinutes());
-    const missedSuffix = missed.length ? ` · ${missed.length} missed` : "";
+    const carriedSuffix = missed.length ? ` · ${missed.length} carried` : "";
     const pulseLine = completion.complete
-      ? "Day sealed. All core blocks done."
+      ? "Day sealed."
       : focus
         ? mode === "now"
-          ? `Now: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${missedSuffix}`
+          ? `Now: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${carriedSuffix}`
           : mode === "catchup"
-            ? `Catch-up (missed): ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}`
+            ? `Carried: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}`
             : mode === "next"
-              ? `Next: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${missedSuffix}`
-              : `Open: ${focus.label}${missedSuffix}`
+              ? `Next: ${focus.label}${focus.time ? `, ${formatTimeShort(focus.time)}` : ""}${carriedSuffix}`
+              : `Next: ${focus.label}${carriedSuffix}`
         : blocks.length
           ? `${completion.doneCore}/${completion.coreCount} core done`
           : "No blocks scheduled today.";
     contextCard = `
       <section class="panel-quiet space-y-2">
-        <p class="eyebrow mb-0">Today's pulse</p>
+        <p class="eyebrow mb-0">Today</p>
         <p class="text-sm font-semibold" style="color:var(--text)">${escapeHtml(pulseLine)}</p>
-        <p class="help-text">${completion.doneCore}/${completion.coreCount} core complete</p>
       </section>`;
   }
 
   return `
     <section class="panel space-y-3">
-      <p class="eyebrow mb-0">${isSample ? "Run status · Sample" : "Run status"}</p>
+      <p class="eyebrow mb-0">${isSample && !opts.hideSampleLabel ? "Sample track" : isSample ? "Current track" : "Your track"}</p>
       <p class="display text-3xl" style="color:var(--build)">${escapeHtml(runValue)}</p>
       <div class="desktop-rail-metrics">
         <div>
@@ -447,15 +528,15 @@ function renderDesktopAside(curState, curUi) {
     ${contextCard}
     <section class="panel-quiet space-y-1.5">
       <p class="eyebrow mb-0">On this device</p>
-      <p class="text-sm" style="color:var(--text-soft)">Local-first storage · No account</p>
-      <p class="help-text">Last export: ${escapeHtml(lastBackup)}</p>
-      <p class="help-text">Manage exports in Profile -&gt; Data.</p>
+      <p class="text-sm" style="color:var(--text-soft)">No account. Data stays here.</p>
+      <p class="help-text">Last backup: ${escapeHtml(lastBackup)}</p>
+      <p class="help-text">Backups live in Profile → Privacy & data.</p>
     </section>`;
 }
 
 function syncHashForCurrentTab({ replace = false } = {}) {
   if (typeof window === "undefined" || needsWelcome) return;
-  const nextHash = hashForTab(ui.tab, state);
+  const nextHash = hashForTab(ui.tab, state, ui);
   if (window.location.hash === nextHash) return;
   const url = buildHashUrl(window.location, nextHash);
   try {
@@ -475,6 +556,10 @@ function applyHashRoute(rawHash, { replaceInvalid = false } = {}) {
   }
   if (needsWelcome) return;
   const route = resolveHashRoute(rawHash, state);
+  if (activeDirection) {
+    const trimmed = String(rawHash || "").replace(/^#/, "").trim();
+    unknownRouteHash = !route.valid && trimmed ? rawHash : null;
+  }
   const patch = { tab: route.tab };
   if (route.todayMode) patch.todayMode = route.todayMode;
   if (route.hustleView) patch.hustleView = route.hustleView;
@@ -485,18 +570,93 @@ function applyHashRoute(rawHash, { replaceInvalid = false } = {}) {
     patch.fitnessPrefsStep = 1;
     patch.fitnessPrefsMode = "build";
     patch.selectedMuscleGroups = [];
+    patch.musclePresetBase = null;
+    patch.muscleSearch = "";
     patch.workoutBuilderPreset = "custom";
   } else if (route.openPrivacy) {
     patch.modal = "privacy";
   }
   setUi(patch);
-  if (!route.valid && replaceInvalid) {
+  if ((!route.valid && replaceInvalid) || route.redirected) {
     try {
       window.history.replaceState(null, "", buildHashUrl(window.location, route.canonicalHash));
     } catch {
       /* ignore */
     }
   }
+}
+
+
+/* --- No-jitter render commit (Marco live defect 2026-12-30) ---
+   Selection/input changes used to remount the whole app (innerHTML), replay
+   enter animations, drop button focus, and jump scroll. commitHtml patches
+   the live DOM in place when the new tree has identical structure (the
+   selection case: only classes/aria/text change), preserving nodes, focus,
+   and every scroll position. Structural changes fall back to innerHTML with
+   window + modal scroll and focus restored, animations suppressed. */
+let lastCommitKey = null;
+function syncNodeAttrs(live, next) {
+  const focused = document.activeElement === live;
+  for (const attr of [...live.attributes]) {
+    if (!next.hasAttribute(attr.name)) live.removeAttribute(attr.name);
+  }
+  for (const attr of [...next.attributes]) {
+    if (focused && attr.name === "value") continue;
+    if (live.getAttribute(attr.name) !== attr.value) live.setAttribute(attr.name, attr.value);
+  }
+  if ("value" in live && "value" in next && !focused && live.value !== next.value) {
+    live.value = next.value;
+  }
+  if ("checked" in live && "checked" in next && live.checked !== next.checked) {
+    live.checked = next.checked;
+  }
+}
+function patchTree(live, next) {
+  if (live.nodeType !== next.nodeType) return false;
+  if (live.nodeType === Node.TEXT_NODE) {
+    if (live.nodeValue !== next.nodeValue) live.nodeValue = next.nodeValue;
+    return true;
+  }
+  if (live.nodeType !== Node.ELEMENT_NODE) return true;
+  if (live.tagName !== next.tagName) return false;
+  if (live.childNodes.length !== next.childNodes.length) return false;
+  syncNodeAttrs(live, next);
+  for (let i = 0; i < live.childNodes.length; i++) {
+    if (!patchTree(live.childNodes[i], next.childNodes[i])) return false;
+  }
+  return true;
+}
+function commitHtml(html, key) {
+  const sameSurface = key === lastCommitKey && app.childNodes.length > 0;
+  if (sameSurface) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    const nextNodes = [...tpl.content.childNodes];
+    const liveNodes = [...app.childNodes];
+    if (nextNodes.length === liveNodes.length) {
+      // Trial on clones first so a structural mismatch never half-patches.
+      const clones = liveNodes.map((n) => n.cloneNode(true));
+      let ok = true;
+      for (let i = 0; i < clones.length && ok; i++) ok = patchTree(clones[i], nextNodes[i]);
+      if (ok) {
+        for (let i = 0; i < liveNodes.length; i++) patchTree(liveNodes[i], nextNodes[i]);
+        lastCommitKey = key;
+        return "patched";
+      }
+    }
+  }
+  const winY = window.scrollY;
+  const scrollers = [...app.querySelectorAll(".modal-scroll-inner, .modal-scroll-body, [data-scroll-preserve]")]
+    .map((el) => el.scrollTop);
+  app.classList.toggle("no-enter-anim", sameSurface);
+  app.innerHTML = html;
+  if (sameSurface) {
+    window.scrollTo(0, winY);
+    [...app.querySelectorAll(".modal-scroll-inner, .modal-scroll-body, [data-scroll-preserve]")]
+      .forEach((el, i) => { if (scrollers[i] != null) el.scrollTop = scrollers[i]; });
+  }
+  lastCommitKey = key;
+  return "remounted";
 }
 
 function render() {
@@ -508,7 +668,10 @@ function render() {
   try {
   syncThemeAndTextSize(state);
   const storageAlertHtml = renderStorageAlertBanner(getStorageAlert());
-  const toast = renderToast(ui.toast);
+  const toast =
+    activeDirection && ui.tab === "today" && !ui.toast?.action
+      ? ""
+      : renderToast(ui.toast);
 
   if (needsWelcome) {
     document.title = "Locked-In";
@@ -527,14 +690,24 @@ function render() {
     if (!lastTrappedModal && activeModal) {
       modalOpener = captureModalOpener();
     }
-    app.innerHTML = `
+    commitHtml(activeDirection
+      ? renderDirectionEntryShell(activeDirection, {
+          ui,
+          state,
+          storageAlertHtml,
+          entryModal,
+          toast,
+          locationLike: window.location,
+        })
+      : `
       <div class="app-entry-frame">
         ${storageAlertHtml}
         ${renderStrangerEntry(ui, state)}
       </div>
       ${entryModal}
       <div class="toast-lane" data-region="toast-lane">${toast}</div>
-    `;
+    `, `entry:${activeModal || "none"}:${ui.welcomeStage || ""}`);
+    settleEntrySkeleton();
     restoreFocus(focusSnap);
     if (modalJustClosed) {
       restoreModalOpenerFocus(modalOpener);
@@ -558,6 +731,7 @@ function render() {
     !state.settings?.onboardingCompleted;
 
   if (
+    !activeDirection &&
     preferTodayPatch &&
     !needsCommit &&
     !ui.celebrate &&
@@ -608,6 +782,12 @@ function render() {
   }
   preferAddExerciseSearchPatch = false;
 
+  if (preferMusclePickerPatch && ui.modal === "workout-builder") {
+    preferMusclePickerPatch = false;
+    if (patchMusclePicker(app, ui, state)) return;
+  }
+  preferMusclePickerPatch = false;
+
   if (preferBodyWeightSkip) {
     preferBodyWeightSkip = false;
     return;
@@ -622,14 +802,25 @@ function render() {
       /* ignore */
     }
   }
-  document.title = `${tabLabelFor(ui.tab, state)} · Locked-In`;
+  const effectiveTab =
+    ui.tab === "miles" || (ui.tab === "freelance" && !surfaceModules(state).fitness)
+      ? "today"
+      : ui.tab;
+  document.title = `${tabLabelFor(effectiveTab, state)} · Locked-In`;
 
   let body = "";
-  if (ui.tab === "proof") body = renderProof(state, ui);
-  else if (ui.tab === "miles") body = renderMiles(state, ui);
-  else if (ui.tab === "freelance") body = renderFreelance(state, ui);
-  else if (ui.tab === "profile") body = renderProfile(state, ui, listProfiles());
-  else body = renderToday(state, ui, { canInstall: canInstallPwa });
+  if (effectiveTab === "proof") body = activeDirection ? "" : renderProof(state, ui);
+  else if (effectiveTab === "freelance") body = renderFreelance(state, ui);
+  else if (effectiveTab === "profile") body = renderProfile(state, ui, listProfiles());
+  else body = activeDirection ? "" : renderToday(state, ui, { canInstall: canInstallPwa });
+
+  if (activeDirection) {
+    body = renderDirectionBody(activeDirection, effectiveTab, state, ui, {
+      canInstall: canInstallPwa,
+      unknownRouteHash,
+      fallbackBody: body,
+    });
+  }
 
   let modal = "";
   if (needsCommit) modal = renderCommitModal(state);
@@ -637,8 +828,6 @@ function render() {
   else if (ui.modal === "import-preview") modal = renderImportPreviewModal(ui, listProfiles());
   else if (ui.modal === "edit-confirm") modal = renderEditConfirmModal();
   else if (ui.modal === "block-editor") modal = renderBlockEditorModal(ui);
-  else if (ui.modal === "uber-editor") modal = renderUberEditorModal(ui, state);
-  else if (ui.modal === "outreach-editor") modal = renderOutreachEditorModal(ui, state);
   else if (ui.modal === "profile-editor") modal = renderProfileEditorModal(ui, listProfiles());
   else if (ui.modal === "delete-profile") modal = renderDeleteProfileModal(ui);
   else if (ui.modal === "reset-confirm") modal = renderResetConfirmModal(state);
@@ -651,24 +840,30 @@ function render() {
     modal = renderFitnessPrefsModal(ui, state);
   else if (ui.modal === "workout-builder") modal = renderWorkoutBuilderModal(ui, state);
   else if (ui.modal === "workout-detail") modal = renderWorkoutDetailModal(state, ui);
-
-  else if (ui.modal === "hustle-editor") modal = renderHustleEditorModal(state, ui);
   else if (ui.modal === "shift-sheet") modal = renderShiftSheet(ui, state);
 
   const celebrate = ui.celebrate
     ? ui.celebrate.type === "fitness"
       ? renderFitnessCelebrate(ui.celebrate, ui)
-      : renderCelebrate(ui.celebrate, state)
+      : activeDirection
+        ? renderDirectionCelebrate(activeDirection, ui.celebrate, state)
+        : renderCelebrate(ui.celebrate, state)
     : "";
 
-  const scrollModals = new Set(["workout-setup", "fitness-prefs", "workout-builder", "add-exercise", "privacy"]);
+  const activeModal = ui.celebrate
+    ? `celebrate:${ui.celebrate.type || "day"}`
+    : modal
+      ? ui.modal || (needsCommit ? "commit" : null)
+      : ui.openExerciseMenu
+        ? "exercise-menu"
+        : null;
+
   let savedModalScroll = null;
-  if (scrollModals.has(ui.modal)) {
+  if (lastTrappedModal && activeModal === lastTrappedModal) {
     const scroller = app.querySelector(".modal-scroll-inner");
     if (scroller) savedModalScroll = scroller.scrollTop;
   }
 
-  const activeModal = modal ? ui.modal || (needsCommit ? "commit" : null) : null;
   const focusSnap = captureFocus();
   const modalJustOpened = Boolean(activeModal) && activeModal !== lastTrappedModal;
   const modalJustClosed = Boolean(lastTrappedModal) && !activeModal;
@@ -676,7 +871,21 @@ function render() {
     modalOpener = captureModalOpener();
   }
 
-  app.innerHTML = `
+  commitHtml(activeDirection
+    ? renderDirectionShell(activeDirection, {
+        state,
+        ui,
+        body,
+        modal,
+        celebrate,
+        toast,
+        storageAlertHtml,
+        needsCommit,
+        tabChanged,
+        renderDesktopAside,
+        locationLike: window.location,
+      })
+    : `
     <div class="app-shell">
       ${needsCommit ? "" : renderNav(ui.tab, state)}
       <main class="app-main">
@@ -690,9 +899,15 @@ function render() {
     ${modal}
     ${celebrate}
     <div class="toast-lane" data-region="toast-lane">${toast}</div>
-  `;
+  `, `shell:${ui.tab}:${activeModal || "none"}:${ui.celebrate ? ui.celebrate.type : "none"}:${needsCommit ? "commit" : ""}`);
 
-  if (savedModalScroll != null && scrollModals.has(ui.modal)) {
+  if (activeDirection && ui.tab === "today") {
+    const liveEl = app.querySelector("[data-direction-live]");
+    if (liveEl) announceDirectionLive(liveEl.textContent);
+  }
+  settleEntrySkeleton();
+
+  if (savedModalScroll != null && activeModal === lastTrappedModal) {
     const nextScroller = app.querySelector(".modal-scroll-inner");
     if (nextScroller) nextScroller.scrollTop = savedModalScroll;
   }
@@ -706,6 +921,19 @@ function render() {
   trapModalFocus({
     focusFirst: modalJustOpened && Boolean(activeModal) && ui.modal !== "add-exercise",
   });
+  if (modalJustOpened && activeModal === "workout-builder") {
+    // Entry always starts at the top: header, presets, then search/map.
+    // Double rAF lands after trap-focus + sheet-enter, which could leave
+    // the body scrolled mid-content on some entry paths.
+    const resetBuilderScroll = () => {
+      const sheet = app.querySelector(".workout-builder-modal");
+      const scroller = sheet?.querySelector(".modal-scroll-inner");
+      if (sheet) sheet.scrollTop = 0;
+      if (scroller) scroller.scrollTop = 0;
+    };
+    resetBuilderScroll();
+    requestAnimationFrame(() => requestAnimationFrame(resetBuilderScroll));
+  }
   lastTrappedModal = activeModal;
 
   scheduleNextBlockReminder(state, ui.selectedDate || todayKey());
@@ -759,12 +987,12 @@ function sealFitnessSession(sessionId) {
   if (ui.celebrate?.type === "fitness") return false;
   const session = (state.fitnessLog || []).find((w) => w.id === sessionId);
   if (!session || session.completedAt) {
-    showToast("Workout already sealed");
+    showToast("Workout already sealed. History has it.");
     return false;
   }
   const gate = canCompleteWorkout(session);
   if (!gate.ok) {
-    showToast(gate.reason || "Fill weight and reps on every set");
+    showToast(gate.reason || "Not sealed yet. Fill weight and reps on every set.");
     return false;
   }
   const payload = completeWorkout(sessionId);
@@ -789,20 +1017,21 @@ function endFitnessSessionEarly(sessionId) {
   if (ui.celebrate?.type === "fitness") return false;
   const session = (state.fitnessLog || []).find((w) => w.id === sessionId);
   if (!session || session.completedAt) {
-    showToast("Workout already sealed");
+    showToast("Workout already sealed. History has it.");
     return false;
   }
   const hasWork =
     (session.exercises || []).some((ex) => (ex.sets || []).some((s) => s.done)) ||
     (session.exercises || []).length > 0;
   if (!hasWork) {
-    showToast("Nothing to seal yet");
+    showToast("Log a set first, then seal.");
     return false;
   }
   openConfirm({
-    title: "End session early?",
-    message: "Logged sets are saved. Incomplete sets stay incomplete.",
-    confirmLabel: "End session",
+    title: "End workout now?",
+    message: "Logged sets save. Unfinished sets stay open.",
+    confirmLabel: "End workout",
+    cancelLabel: "Keep training",
     onConfirm: () => {
       const payload = endWorkoutSession(sessionId);
       if (!payload) return;
@@ -831,7 +1060,7 @@ function downloadExport() {
   a.click();
   URL.revokeObjectURL(url);
   markBackupExported();
-  showToast("Backup exported");
+  showToast("Backup downloaded");
 }
 
 function closeDateField(field) {
@@ -841,6 +1070,7 @@ function closeDateField(field) {
   const popover = field.querySelector(".date-popover");
   if (trigger) trigger.setAttribute("aria-expanded", "false");
   if (popover) popover.hidden = true;
+  trapModalFocus({ focusFirst: false });
 }
 
 function closeAllDateFields(except = null) {
@@ -855,19 +1085,21 @@ function openDateField(field) {
   closeAllDateFields(field);
   const input = field.querySelector(".date-field-input");
   const popover = field.querySelector(".date-popover");
+  const host = popover?.querySelector("[data-date-cal-host]") || popover;
   const trigger = field.querySelector(".date-field-trigger");
   const selected = input?.value || todayKey();
   const [y, m] = selected.split("-").map(Number);
-  if (popover) {
-    popover.innerHTML = renderDateCal({
+  if (host) {
+    host.innerHTML = renderDateCal({
       selected,
       viewYear: y,
       viewMonth: m - 1,
     });
-    popover.hidden = false;
   }
+  if (popover) popover.hidden = false;
   field.classList.add("is-open");
   if (trigger) trigger.setAttribute("aria-expanded", "true");
+  trapModalFocus({ focusFirst: false });
   requestAnimationFrame(() => {
     const focusDay =
       popover?.querySelector(".date-cal-day.is-selected") ||
@@ -883,9 +1115,10 @@ function openDateField(field) {
 
 function refreshDateCal(field, viewYear, viewMonth) {
   const popover = field?.querySelector(".date-popover");
+  const host = popover?.querySelector("[data-date-cal-host]") || popover;
   const input = field?.querySelector(".date-field-input");
-  if (!popover) return;
-  popover.innerHTML = renderDateCal({
+  if (!host) return;
+  host.innerHTML = renderDateCal({
     selected: input?.value || todayKey(),
     viewYear,
     viewMonth,
@@ -959,6 +1192,7 @@ function clearModalState() {
 
     tipsTrack: null,
     rebuildSessionId: null,
+    muscleSearch: "",
     selectedMuscleGroups: ui.modal === "workout-builder" ? [] : ui.selectedMuscleGroups,
   });
 }
@@ -974,14 +1208,14 @@ function captureModalOpener() {
     active &&
     active !== document.body &&
     app.contains(active) &&
-    !active.closest?.('[role="dialog"]')
+    !active.closest?.('[role="dialog"], .exercise-menu-sheet')
   ) {
     el = active;
   } else if (
     lastInteractionTrigger &&
     lastInteractionTrigger.isConnected &&
     app.contains(lastInteractionTrigger) &&
-    !lastInteractionTrigger.closest?.('[role="dialog"]')
+    !lastInteractionTrigger.closest?.('[role="dialog"], .exercise-menu-sheet')
   ) {
     el = lastInteractionTrigger;
   }
@@ -1084,7 +1318,8 @@ function captureFocus() {
   const el = document.activeElement;
   if (!el || el === document.body || !app.contains(el)) return null;
   const tag = el.tagName;
-  if (!["INPUT", "TEXTAREA", "SELECT"].includes(tag) && !el.isContentEditable) return null;
+  const isField = ["INPUT", "TEXTAREA", "SELECT"].includes(tag) || el.isContentEditable;
+  if (!isField && !el.dataset?.action) return null;
   return {
     id: el.id || null,
     name: el.getAttribute("name") || null,
@@ -1094,6 +1329,7 @@ function captureFocus() {
     exercise: el.dataset?.exercise || null,
     set: el.dataset?.set || null,
     value: el.value,
+    dataset: { ...el.dataset },
     start: typeof el.selectionStart === "number" ? el.selectionStart : null,
     end: typeof el.selectionEnd === "number" ? el.selectionEnd : null,
   };
@@ -1110,6 +1346,23 @@ function restoreFocus(snap) {
   }
   if (!next && snap.name) {
     next = app.querySelector(`[name="${CSS.escape(snap.name)}"]`);
+  }
+  if (!next && snap.action && snap.dataset) {
+    const sig = Object.entries(snap.dataset)
+      .map(([k, v]) => `[data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}="${CSS.escape(String(v))}"]`)
+      .join("");
+    next = app.querySelector(sig);
+  }
+  if (!next && snap.action === "toggle-muscle-group" && snap.dataset?.group) {
+    // The exact control is gone (a deselected chip unmounts): land on the
+    // same group's labelled cell, never the first match (the SVG map rect).
+    next =
+      app.querySelector(
+        `[data-action="toggle-muscle-group"][data-group="${CSS.escape(snap.dataset.group)}"][data-pick-source="cell"]`
+      ) ||
+      app.querySelector(
+        `[data-action="toggle-muscle-group"][data-group="${CSS.escape(snap.dataset.group)}"]`
+      );
   }
   if (!next && snap.action) {
     next = app.querySelector(`[data-action="${CSS.escape(snap.action)}"]`);
@@ -1133,6 +1386,56 @@ function restoreFocus(snap) {
         }
       }
     }
+  } catch {
+    /* ignore */
+  }
+}
+
+function restoreMusclePickerScroll(modalTop, chipLeft) {
+  const apply = () => {
+    const scroller = app.querySelector(".workout-builder-modal .modal-scroll-inner");
+    if (scroller && modalTop != null) scroller.scrollTop = modalTop;
+    const chipRow = app.querySelector(".muscle-selected-row");
+    if (chipRow && chipLeft != null) {
+      chipRow.scrollLeft = Math.min(chipLeft, Math.max(0, chipRow.scrollWidth - chipRow.clientWidth));
+    }
+  };
+  apply();
+  requestAnimationFrame(apply);
+}
+
+/* Muscle picker controls share data-action + data-group across the map rect,
+   the selected chip, and the labelled cell, so focus must be restored by
+   data-pick-source too or the first DOM match (the SVG rect) steals it.
+   A deselected chip unmounts, so it falls back to the same group's cell.
+   Called explicitly after toggle because a tap does not focus a button on
+   every platform (iOS Safari), leaving captureFocus nothing to restore. */
+function focusMusclePickControl(source, group, lobe = null) {
+  if (!group) return;
+  const bySource = (s) =>
+    app.querySelector(
+      `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"][data-pick-source="${CSS.escape(s)}"]`
+    );
+  const exactLobeEl =
+    source === "map" && lobe != null
+      ? app.querySelector(
+          `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"][data-pick-source="map"][data-pick-lobe="${CSS.escape(String(lobe))}"]`
+        )
+      : null;
+  // Second lobes are aria-hidden pointer-only targets; never park focus on
+  // one (screen readers would announce nothing). Fall back to the same
+  // group's tabbable lobe 0 via bySource("map") below.
+  const exactLobe =
+    exactLobeEl && exactLobeEl.getAttribute("aria-hidden") !== "true" ? exactLobeEl : null;
+  const target =
+    exactLobe ||
+    (source && bySource(source)) ||
+    bySource("cell") ||
+    app.querySelector(
+      `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"]`
+    );
+  try {
+    target?.focus({ preventScroll: true });
   } catch {
     /* ignore */
   }
@@ -1179,21 +1482,37 @@ function placeCaretAtEnd(el) {
   }
 }
 
+function getActiveTrapContainer() {
+  return (
+    app.querySelector(".date-field.is-open .date-popover:not([hidden])") ||
+    app.querySelector('.celebrate[role="dialog"]') ||
+    app.querySelector('.modal-backdrop [role="dialog"]') ||
+    app.querySelector('.exercise-menu-sheet[role="menu"]') ||
+    app.querySelector('[role="dialog"]')
+  );
+}
+
+function getFocusableElements(container) {
+  if (!container) return [];
+  return [
+    ...container.querySelectorAll(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ),
+  ].filter((el) => !el.closest("[hidden]") && el.getAttribute("aria-hidden") !== "true");
+}
+
 function trapModalFocus({ focusFirst = false } = {}) {
   if (modalFocusHandler) {
     document.removeEventListener("keydown", modalFocusHandler);
     modalFocusHandler = null;
   }
-  const sheet = app.querySelector('[role="dialog"]');
+  const sheet = getActiveTrapContainer();
   if (!sheet) return;
-  const focusable = [...sheet.querySelectorAll(
-    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-  )];
+  const focusable = getFocusableElements(sheet);
   if (!focusable.length) return;
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
   const activeInside = sheet.contains(document.activeElement);
   if (focusFirst && !activeInside) {
+    const first = focusable[0];
     requestAnimationFrame(() => {
       try {
         first.focus({ preventScroll: true });
@@ -1204,10 +1523,17 @@ function trapModalFocus({ focusFirst = false } = {}) {
   }
   modalFocusHandler = (e) => {
     if (e.key !== "Tab") return;
-    if (e.shiftKey && document.activeElement === first) {
+    const activeContainer = getActiveTrapContainer();
+    if (!activeContainer) return;
+    const items = getFocusableElements(activeContainer);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const inside = activeContainer.contains(document.activeElement);
+    if (e.shiftKey && (!inside || document.activeElement === first)) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
+    } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
       e.preventDefault();
       first.focus();
     }
@@ -1266,6 +1592,13 @@ app.addEventListener("click", (event) => {
     return;
   }
 
+  if (action === "date-cal-close") {
+    const field = t.closest(".date-field");
+    closeDateField(field);
+    field?.querySelector(".date-field-trigger")?.focus({ preventScroll: true });
+    return;
+  }
+
   if (action === "date-pick") {
     const field = t.closest(".date-field");
     commitDateFieldValue(field, t.dataset.date);
@@ -1296,7 +1629,7 @@ app.addEventListener("click", (event) => {
     pendingUndoFn = null;
     toastController.completeUndo();
     if (fn) fn();
-    toastController.showToast("Undone");
+    toastController.showToast("Change undone");
     return;
   }
 
@@ -1308,7 +1641,7 @@ app.addEventListener("click", (event) => {
   if (action === "download-recovery") {
     const raw = getRecoveryData();
     if (!raw) {
-      showToast("No recovery data found");
+      showToast("No recovery file on this device. Import a backup instead.");
       return;
     }
     const blob = new Blob([raw], { type: "application/json" });
@@ -1333,19 +1666,19 @@ app.addEventListener("click", (event) => {
       syncThemeAndTextSize(state, { force: true });
       clearModalState();
       setUi({
-        flash: { type: "ok", message: "Backup imported. Data restored on this device." },
+        flash: { type: "ok", message: "Backup imported. This device now shows the restored track." },
         tab: "profile",
       });
-      showToast("Import complete");
     } catch (error) {
       console.warn(error);
       clearModalState();
-      showFlash("error", error?.message || "Could not import that backup file.");
+      showFlash("error", formatBackupImportError(error));
     }
     return;
   }
 
   if (action === "set-tab") {
+    unknownRouteHash = null;
     if (t.dataset.tab === "today") {
       resetToTodayUi();
       setUi({ tab: "today" });
@@ -1369,39 +1702,28 @@ app.addEventListener("click", (event) => {
     return;
   }
 
-  if (action === "hustle-tab") {
-    setUi({ hustleTab: t.dataset.tab, hustleLogPage: 0 });
-    return;
-  }
-
-  if (action === "hustle-view") {
-    setUi({ hustleView: t.dataset.view });
-    window.scrollTo?.(0, 0);
-    return;
-  }
-
-  if (action === "set-hustle-mode") {
-    const mode = normalizeHustleMode(t.dataset.mode);
-    updateSettings({ hustleMode: mode });
-    showToast(mode === "creator" ? "Creator pipeline mode" : "Client outreach mode");
-    return;
-  }
-
-  if (action === "load-hustle-starter") {
-    const pack = getHustlePack(t.dataset.pack);
-    updateHustlePlaybook({
-      niche: pack.niche,
-      positioning: pack.positioning,
-      moneyBlock: pack.moneyBlock,
-      weeklyFlow: (pack.weeklyFlow || []).map((f) => ({ ...f })),
-      ramp: (pack.ramp || []).map((w) => ({
-        ...w,
-        id: w.id || uid("ramp"),
-        items: [...(w.items || [])],
-      })),
-      scripts: { ...(pack.scripts || {}) },
-    });
-    showToast(`Loaded ${pack.label} starter`);
+  if (
+    action === "hustle-tab" ||
+    action === "hustle-view" ||
+    action === "set-hustle-mode" ||
+    action === "load-hustle-starter" ||
+    action === "open-hustle-editor" ||
+    action === "hustle-editor-tab" ||
+    action === "hustle-flow-delete" ||
+    action === "hustle-flow-move" ||
+    action === "hustle-ramp-delete" ||
+    action === "add-outreach" ||
+    action === "edit-outreach" ||
+    action === "delete-outreach" ||
+    action === "set-outreach-status" ||
+    action === "toggle-hustle" ||
+    action === "copy-script" ||
+    action === "add-uber" ||
+    action === "edit-uber" ||
+    action === "delete-uber" ||
+    action === "set-app-mode" ||
+    action === "welcome-app-mode"
+  ) {
     return;
   }
 
@@ -1429,6 +1751,8 @@ app.addEventListener("click", (event) => {
       modal: prefs ? "workout-builder" : "workout-setup",
       fitnessPrefsMode: "build",
       selectedMuscleGroups: [],
+      muscleSearch: "",
+      musclePresetBase: null,
       workoutBuilderPreset: "custom",
       workoutBuilderFromSetup: false,
       workoutSetupPreserveSelection: false,
@@ -1437,7 +1761,6 @@ app.addEventListener("click", (event) => {
       requestAnimationFrame(() => {
         const scroller = document.querySelector(".modal-scroll-inner");
         if (scroller) scroller.scrollTop = 0;
-        document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
     }
     return;
@@ -1460,6 +1783,10 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "workout-builder-back") {
+    if (!ui.workoutBuilderFromSetup) {
+      setUi({ modal: null, workoutBuilderFromSetup: false });
+      return;
+    }
     setUi({
       modal: "workout-setup",
       fitnessPrefsMode: "build",
@@ -1482,15 +1809,15 @@ app.addEventListener("click", (event) => {
     const settings = state.fitnessSettings || defaultFitnessSettings();
     const why = settings.trainWhy || [];
     if (!settings.goal) {
-      showToast("Pick an outcome");
+      showToast("Pick an outcome.");
       return;
     }
     if (!why.length) {
-      showToast("Pick at least one why");
+      showToast("Pick at least one reason.");
       return;
     }
     if (!(settings.equipmentAvailable || []).length) {
-      showToast("Pick at least one piece of equipment");
+      showToast("Pick at least one equipment option.");
       return;
     }
     const restSeconds = restSecondsForGoal(settings.goal);
@@ -1504,6 +1831,8 @@ app.addEventListener("click", (event) => {
     setUi({
       modal: "workout-builder",
       selectedMuscleGroups: preserve ? ui.selectedMuscleGroups || [] : [],
+      muscleSearch: preserve ? ui.muscleSearch || "" : "",
+      musclePresetBase: preserve ? ui.musclePresetBase || null : null,
       workoutBuilderPreset: preserve ? ui.workoutBuilderPreset || "custom" : "custom",
       workoutBuilderFromSetup: true,
       workoutSetupPreserveSelection: false,
@@ -1511,7 +1840,6 @@ app.addEventListener("click", (event) => {
     requestAnimationFrame(() => {
       const scroller = document.querySelector(".modal-scroll-inner");
       if (scroller) scroller.scrollTop = 0;
-      document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     return;
   }
@@ -1582,6 +1910,42 @@ app.addEventListener("click", (event) => {
     return;
   }
 
+  if (action === "muscle-preset") {
+    const preset = t.dataset.preset || "";
+    const pressed =
+      t.getAttribute?.("aria-pressed") === "true" || t.classList?.contains("is-active");
+    const { active: alreadyActive, next } = toggleMusclePresetSelection(
+      ui.selectedMuscleGroups || [],
+      preset,
+      { pressed }
+    );
+    preferMusclePickerPatch = true;
+    setUi({
+      selectedMuscleGroups: next,
+      musclePresetBase: alreadyActive ? null : preset,
+      workoutBuilderPreset: alreadyActive ? "custom" : preset,
+    });
+    return;
+  }
+
+  if (action === "muscle-search-clear") {
+    preferMusclePickerPatch = true;
+    setUi({ muscleSearch: "" });
+    app.querySelector("#muscle-search")?.focus({ preventScroll: true });
+    return;
+  }
+
+  if (action === "muscle-clear-all") {
+    if (!(ui.selectedMuscleGroups || []).length) return;
+    preferMusclePickerPatch = true;
+    setUi({ selectedMuscleGroups: [], musclePresetBase: null, workoutBuilderPreset: "custom" });
+    (
+      app.querySelector("#muscle-search") ||
+      app.querySelector('[data-action="muscle-preset"][data-preset="push"]')
+    )?.focus({ preventScroll: true });
+    return;
+  }
+
   if (action === "workout-builder-preset") {
     const preset = t.dataset.preset || "custom";
     const settings = state.fitnessSettings || defaultFitnessSettings();
@@ -1598,26 +1962,56 @@ app.addEventListener("click", (event) => {
             : PPL_PRESETS;
     const groups = preset === "custom" ? ui.selectedMuscleGroups || [] : [...(map[preset] || [])];
     setUi({ workoutBuilderPreset: preset, selectedMuscleGroups: groups });
-    if (preset === "custom") {
-      requestAnimationFrame(() => {
-        const scroller = document.querySelector(".modal-scroll-inner");
-        if (scroller) scroller.scrollTop = 0;
-        document.getElementById("muscle-picker-top")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      });
-    }
     return;
   }
 
   if (action === "toggle-muscle-group") {
+    const pickSource = t.dataset.pickSource || null;
     const group = t.dataset.group;
+    if (!group) return;
     const current = ui.selectedMuscleGroups || [];
-    const next = current.includes(group) ? current.filter((g) => g !== group) : [...current, group];
-    setUi({ selectedMuscleGroups: next, workoutBuilderPreset: "custom" });
+    const removing = current.includes(group);
+    const next = removing ? current.filter((g) => g !== group) : [...current, group];
+    const matchedPreset = next.length ? findExactMusclePreset(next) : null;
+    const nextBase = !next.length ? null : matchedPreset || ui.musclePresetBase || null;
+    preferMusclePickerPatch = true;
+    setUi({
+      selectedMuscleGroups: next,
+      musclePresetBase: nextBase,
+      workoutBuilderPreset: matchedPreset || "custom",
+    });
+    if (pickSource === "chip" && removing) {
+      // The chip unmounts: land on the same group's cell, never the next
+      // chip (focus identity must not change under the user, or Enter
+      // removes a different group). Cell can be search-filtered out, so
+      // fall back to the same group's map label, then search/preset.
+      const cell = app.querySelector(
+        `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"][data-pick-source="cell"]`
+      );
+      const target =
+        (cell && !cell.hidden ? cell : null) ||
+        app.querySelector(
+          `[data-action="toggle-muscle-group"][data-group="${CSS.escape(group)}"][data-pick-source="map-label"]`
+        ) ||
+        app.querySelector("#muscle-search") ||
+        app.querySelector('[data-action="muscle-preset"][data-preset="push"]');
+      target?.focus({ preventScroll: true });
+    } else if (pickSource === "map") {
+      const exactTarget = app.querySelector(
+        `.muscle-hit-exact[role="button"][data-group="${CSS.escape(group)}"]`
+      );
+      exactTarget?.focus({ preventScroll: true });
+    }
     return;
   }
 
   if (action === "muscle-map-side") {
-    setUi({ muscleMapSide: t.dataset.side === "back" ? "back" : "front" });
+    const side = t.dataset.side === "back" ? "back" : "front";
+    preferMusclePickerPatch = true;
+    setUi({ muscleMapSide: side });
+    app
+      .querySelector(`[data-action="muscle-map-side"][data-side="${side}"]`)
+      ?.focus({ preventScroll: true });
     return;
   }
 
@@ -1675,15 +2069,16 @@ app.addEventListener("click", (event) => {
         ...(settings.goal ? { restSeconds: restSecondsForGoal(settings.goal) } : {}),
       });
       clearModalState();
-      showToast(plan.length ? `Built ${plan.length} exercises` : "No matches for your equipment");
+      showToast(plan.length ? `${plan.length} exercises added` : "No exercises match that equipment. Add gear or pick bodyweight.");
     };
     if (existing?.id) {
       const hasLoggedWork = (existing.exercises || []).some((ex) => (ex.sets || []).some((set) => set.done));
       if (hasLoggedWork) {
         openConfirm({
           title: "Replace today's workout?",
-          message: "Completed exercise logs in today's active workout will be cleared.",
-          confirmLabel: "Replace plan",
+          message: "Logged sets in the current workout clear.",
+          confirmLabel: "Replace workout",
+          cancelLabel: "Keep workout",
           danger: true,
           onConfirm: applyPlan,
         });
@@ -1835,7 +2230,7 @@ app.addEventListener("click", (event) => {
     blockExercise(name);
     deleteFitnessExercise(t.dataset.session, t.dataset.exercise);
     setUi({ openExerciseMenu: null });
-    showToast("Won't recommend again");
+    showToast(`${name} will not be suggested again`);
     return;
   }
 
@@ -1846,14 +2241,15 @@ app.addEventListener("click", (event) => {
     if (setId) {
       deleteFitnessSet(sessionId, exerciseId, setId);
       setUi({ openExerciseMenu: null });
-      showToast("Deleted");
+      showToast("Set deleted");
       return;
     }
     setUi({ openExerciseMenu: null });
     openConfirm({
       title: "Delete exercise?",
-      message: "Remove this exercise and its sets from today's session?",
-      confirmLabel: "Delete",
+      message: "Removes it and its sets from today. Undo appears after.",
+      confirmLabel: "Delete exercise",
+      cancelLabel: "Keep exercise",
       danger: true,
       onConfirm: () => {
         offerFitnessUndo(sessionId, "Exercise removed");
@@ -1881,7 +2277,7 @@ app.addEventListener("click", (event) => {
         : { name, startedAt: todayKey(), weekIndex: 1 },
     });
     setUi({ openExerciseMenu: null });
-    showToast(same ? `Focus · Week ${prev.weekIndex}` : `Focus · ${name}`);
+    showToast(same ? `Focus set: Week ${prev.weekIndex}` : `Focus set: ${name}`);
     return;
   }
 
@@ -1926,7 +2322,7 @@ app.addEventListener("click", (event) => {
     const list =
       preset === "bodyweight" ? ["bodyweight"] : EQUIPMENT_OPTIONS.map((opt) => opt.id);
     setEquipmentAvailable(list);
-    showToast(preset === "bodyweight" ? "Bodyweight only selected" : "Full gym selected");
+    showToast(preset === "bodyweight" ? "Bodyweight only" : "Full gym");
     return;
   }
 
@@ -2063,8 +2459,9 @@ app.addEventListener("click", (event) => {
     const exerciseId = t.dataset.exercise;
     openConfirm({
       title: "Delete exercise?",
-      message: "Remove this exercise and its sets from today's session?",
-      confirmLabel: "Delete",
+      message: "Removes it and its sets from today. Undo appears after.",
+      confirmLabel: "Delete exercise",
+      cancelLabel: "Keep exercise",
       danger: true,
       onConfirm: () => {
         offerFitnessUndo(sessionId, "Exercise removed");
@@ -2096,9 +2493,10 @@ app.addEventListener("click", (event) => {
       snapshot = { ...log[idx] };
     }
     openConfirm({
-      title: "Delete workout?",
-      message: "Remove this workout from your history? You can undo right after.",
-      confirmLabel: "Delete",
+      title: "Delete this workout?",
+      message: "Removes it from History. Undo appears after.",
+      confirmLabel: "Delete workout",
+      cancelLabel: "Keep workout",
       danger: true,
       onConfirm: () => {
         deleteWorkout(sessionId);
@@ -2129,14 +2527,13 @@ app.addEventListener("click", (event) => {
     loadMarcoDemo();
     syncThemeAndTextSize(state, { force: true });
     syncHashForCurrentTab({ replace: true });
-    showToast("Sample day loaded");
     return;
   }
 
   if (action === "welcome-just-start") {
     quickStartStarterDay();
     syncHashForCurrentTab({ replace: true });
-    showToast("Starter day ready. Tap Check on your first block.");
+    showToast("Starter blocks added. First block is up.");
     return;
   }
 
@@ -2227,7 +2624,7 @@ app.addEventListener("click", (event) => {
       });
       syncHashForCurrentTab({ replace: true });
       const first = String(ui.welcomeName || "").trim().split(/\s+/)[0] || "";
-      showToast(first ? `Welcome, ${first}` : "Track ready");
+      showToast(first ? `Track ready, ${first}.` : "Track ready.");
       return;
     }
     return;
@@ -2312,11 +2709,11 @@ app.addEventListener("click", (event) => {
   if (action === "welcome-challenge-length") {
     const days = Number(t.dataset.days);
     if (days === 90 && !state.settings?.premiumUnlocked) {
-      showToast("90-day challenges need beta preview. Turn it on under Profile, Beta.");
+      showToast("90-day tracks need Beta. Turn it on in Profile → Beta. Length unchanged.");
       return;
     }
     if (!setChallengeLength(days)) {
-      showToast("That length needs beta preview");
+      showToast(`${days}-day tracks need Beta. Turn it on in Profile → Beta. Length unchanged.`);
       return;
     }
     setUi({ welcomeChallengeLength: days });
@@ -2327,7 +2724,7 @@ app.addEventListener("click", (event) => {
     const focus = ui.welcomeFocus || state.settings?.welcomeFocus || "both";
     const eq = Array.isArray(ui.welcomeEquipment) ? ui.welcomeEquipment : defaultFitnessSettings().equipmentAvailable;
     if (focus !== "schedule" && !eq.length) {
-      showToast("Pick at least one equipment option");
+      showToast("Pick at least one equipment option.");
       return;
     }
     finishOnboarding({
@@ -2354,7 +2751,12 @@ app.addEventListener("click", (event) => {
     }
     syncHashForCurrentTab({ replace: true });
     const first = String(ui.welcomeName || "").trim().split(/\s+/)[0] || "";
-    showToast(first ? `Welcome, ${first}` : "Track ready");
+    showToast(first ? `Track ready, ${first}.` : "Track ready.");
+    return;
+  }
+
+  if (action === "commit-back") {
+    setUi({ modal: "welcome", welcomeStage: "onboarding", welcomeStep: 3 });
     return;
   }
 
@@ -2369,8 +2771,9 @@ app.addEventListener("click", (event) => {
     if (!sessionId) return;
     openConfirm({
       title: "Rebuild workout?",
-      message: "Current exercises stay until you save a new plan.",
-      confirmLabel: "Continue",
+      message: "Current exercises stay until you save the new plan.",
+      confirmLabel: "Start rebuild",
+      cancelLabel: "Keep current",
       onConfirm: () => {
         setUi({
           fitnessOpenExerciseId: null,
@@ -2383,7 +2786,7 @@ app.addEventListener("click", (event) => {
           fitnessRestPresetsOpen: false,
           rebuildSessionId: sessionId,
         });
-        showToast("Confirm setup, then pick muscles. Cancel keeps your plan.");
+        showToast("Save setup, then pick muscles. Cancel keeps your plan.");
       },
     });
     return;
@@ -2408,7 +2811,7 @@ app.addEventListener("click", (event) => {
   if (action === "confirm-restart-onboarding") {
     restartFromOnboarding();
     syncThemeAndTextSize(state, { force: true });
-    showToast("Welcome back to square one");
+    showToast("Setup restarted. Old track data cleared.");
     return;
   }
 
@@ -2418,7 +2821,11 @@ app.addEventListener("click", (event) => {
       enableBlockReminders().then((result) => {
         if (!result.ok) {
           updateSettings({ blockReminders: false });
-          showToast(result.reason === "unsupported" ? "Notifications not supported here" : "Permission needed for reminders");
+          showToast(
+            result.reason === "unsupported"
+              ? "Reminders stay off in this browser."
+              : "Reminders stay off. Allow notifications in browser settings to turn them on."
+          );
           return;
         }
         updateSettings({ blockReminders: true });
@@ -2434,14 +2841,14 @@ app.addEventListener("click", (event) => {
 
   if (action === "disable-premium-preview") {
     setPremiumUnlocked(false);
-    showToast("Beta preview off");
+    showToast("Beta features off");
     return;
   }
 
   if (action === "toggle-premium-beta") {
     const on = Boolean(t.checked);
     setPremiumUnlocked(on);
-    showToast(on ? "Beta preview on" : "Beta preview off");
+    showToast(on ? "Beta features on" : "Beta features off");
     return;
   }
 
@@ -2471,7 +2878,7 @@ app.addEventListener("click", (event) => {
     if (!url) return;
     navigator.clipboard?.writeText(url).then(
       () => showToast("Guest link copied"),
-      () => showToast("Could not copy link")
+      () => showToast("Link not copied. Nothing changed; try again.")
     );
     return;
   }
@@ -2483,7 +2890,7 @@ app.addEventListener("click", (event) => {
     if (!urls) return;
     navigator.clipboard?.writeText(urls).then(
       () => showToast("All beta links copied"),
-      () => showToast("Could not copy links")
+      () => showToast("Links not copied. Nothing changed; try again.")
     );
     return;
   }
@@ -2498,11 +2905,17 @@ app.addEventListener("click", (event) => {
 
   if (action === "open-fitness-today") {
     setUi({ tab: "freelance", hustleView: "fitness", fitnessTab: "today", modal: null });
+    syncHashForCurrentTab();
     return;
   }
 
   if (action === "open-hustle-flow") {
-    setUi({ tab: "freelance", hustleView: "hustle", hustleTab: "flow", modal: null });
+    if (surfaceModules(state).fitness) {
+      setUi({ tab: "freelance", hustleView: "fitness", fitnessTab: "today", modal: null });
+    } else {
+      setUi({ tab: "today", todayMode: "track", modal: null });
+    }
+    syncHashForCurrentTab();
     return;
   }
 
@@ -2578,14 +2991,14 @@ app.addEventListener("click", (event) => {
     shareProgress(state, t.dataset.scope || "day", date, celebrate || undefined)
       .then((r) => {
         if (!r?.ok) return;
-        if (r.method === "download") showToast("Card saved");
-        else if (r.method === "clipboard") showToast("Copied to clipboard");
-        else showToast("Shared");
+        if (r.method === "download") showToast("Proof card saved to downloads");
+        else if (r.method === "clipboard") showToast("Proof card copied");
+        else showToast("Share sheet closed");
         if (fromCelebrate) {
           setUi({ celebrate: null, fitnessTab: "today" });
         }
       })
-      .catch(() => showToast("Share cancelled"));
+      .catch(() => {});
     return;
   }
 
@@ -2601,14 +3014,14 @@ app.addEventListener("click", (event) => {
       setUi({ tab: "today" });
       syncHashForCurrentTab({ replace: true });
     }
-    showToast(t.dataset.mode === "full" ? "Full app unlocked" : "Simple mode on");
+    showToast(t.dataset.mode === "full" ? "Full tabs on" : "Simple tabs on");
     return;
   }
 
   if (action === "set-fitness-level") {
     const level = normalizeExperienceLevel(t.dataset.level);
     patchFitnessSettings({ experienceLevel: level });
-    showToast(`Level saved · ${level}`);
+    // Segment already shows the level; no toast.
     return;
   }
 
@@ -2650,6 +3063,7 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "cycle-theme") {
+    clearDirectionSurfaceOverride();
     const next = cycleTheme(currentTheme());
     setThemeSetting(next);
     applyTheme(next);
@@ -2657,8 +3071,9 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "set-theme") {
-    const next = t.dataset.theme;
+    const next = t.dataset.themeValue;
     if (!next) return;
+    clearDirectionSurfaceOverride();
     setThemeSetting(next);
     applyTheme(next);
     return;
@@ -2672,15 +3087,35 @@ app.addEventListener("click", (event) => {
     return;
   }
 
+  if (action === "toggle-build-day") {
+    const day = Number(t.dataset.day);
+    if (!Number.isInteger(day) || day < 0 || day > 6) return;
+    const raw =
+      Array.isArray(state.settings?.buildDays) && state.settings.buildDays.length
+        ? state.settings.buildDays
+        : defaultBuildDays();
+    const current = [
+      ...new Set(raw.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)),
+    ].sort((a, b) => a - b);
+    const has = current.includes(day);
+    if (has && current.length <= 1) {
+      showToast("Keep at least one build day.");
+      return;
+    }
+    const next = has ? current.filter((d) => d !== day) : [...current, day].sort((a, b) => a - b);
+    updateSettings({ buildDays: next });
+    return;
+  }
+
   if (action === "toggle-catchup") {
     updateSettings({ yesterdayCatchUp: Boolean(t.checked) });
     return;
   }
 
   if (action === "toggle-surface") {
-    const surface = t.dataset.surface === "hustle" ? "hustle" : "fitness";
+    if (t.dataset.surface === "hustle") return;
     updateSettings({
-      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), [surface]: Boolean(t.checked) },
+      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), fitness: Boolean(t.checked), hustle: false },
     });
     return;
   }
@@ -2719,7 +3154,8 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "open-miles") {
-    setUi({ tab: "miles", modal: null });
+    setUi({ tab: "today", todayMode: "track", modal: null });
+    syncHashForCurrentTab({ replace: true });
     return;
   }
 
@@ -2744,12 +3180,12 @@ app.addEventListener("click", (event) => {
         switchProfile(id);
         syncThemeAndTextSize(state, { force: true });
         if (prevId) {
-          offerUndo(`Switched to ${name}`, () => {
+          offerUndo(`Now on ${name}`, () => {
             switchProfile(prevId);
             syncThemeAndTextSize(state, { force: true });
           });
         } else {
-          showToast(`Switched to ${name}`);
+          showToast(`Now on ${name}`);
         }
       },
     });
@@ -2759,11 +3195,11 @@ app.addEventListener("click", (event) => {
   if (action === "create-profile") {
     const id = createProfile(t.dataset.kind || "blank");
     if (!id) {
-      showToast("Max 3 profiles on this device");
+      showToast("3 tracks max on this device. Remove one to add another.");
       return;
     }
     syncThemeAndTextSize(state, { force: true });
-    showToast(t.dataset.kind === "marco" ? "Sample profile added" : "Blank profile added");
+    showToast(t.dataset.kind === "marco" ? "Sample track added" : "Blank track added");
     return;
   }
 
@@ -2809,7 +3245,7 @@ app.addEventListener("click", (event) => {
   if (action === "delete-profile") {
     const profiles = listProfiles();
     if (profiles.length <= 1) {
-      showToast("Keep at least one profile");
+      showToast("One track must stay.");
       return;
     }
     const profile = profiles.find((p) => p.id === t.dataset.id);
@@ -2834,7 +3270,7 @@ app.addEventListener("click", (event) => {
         syncThemeAndTextSize(state, { force: true });
       });
     } else {
-      showToast(ok ? "Profile removed" : "Could not remove profile");
+      if (!ok) showToast("Track not removed. Nothing changed.");
     }
     return;
   }
@@ -2842,15 +3278,15 @@ app.addEventListener("click", (event) => {
   if (action === "set-challenge-length") {
     const days = Number(t.dataset.days);
     if (days === 90 && !state.settings?.premiumUnlocked) {
-      showToast("90-day challenges need beta preview. Turn it on under Profile, Beta.");
+      showToast("90-day tracks need Beta. Turn it on in Profile → Beta. Length unchanged.");
       return;
     }
     const ok = setChallengeLength(days);
     if (!ok) {
-      showToast("That length needs beta preview");
+      showToast(`${days}-day tracks need Beta. Turn it on in Profile → Beta. Length unchanged.`);
       return;
     }
-    showToast(`Challenge length ${days} days`);
+    showToast(`Track length: ${days} days`);
     return;
   }
 
@@ -2860,8 +3296,8 @@ app.addEventListener("click", (event) => {
     if (!text) return;
     navigator.clipboard
       ?.writeText(text)
-      .then(() => showToast("Copied"))
-      .catch(() => showToast("Copy failed"));
+      .then(() => showToast("Script copied"))
+      .catch(() => showToast("Not copied. Long-press to copy manually."));
     return;
   }
 
@@ -2886,6 +3322,7 @@ app.addEventListener("click", (event) => {
     const date = t.dataset.date;
     const id = t.dataset.id;
     if (!id || !date) return;
+    if (t.dataset.morphing === "1") return;
     const realToday = todayKey();
     const trackStart = state.challenge?.startDate;
     const isPreStart = Boolean(trackStart && date < trackStart);
@@ -2894,16 +3331,17 @@ app.addEventListener("click", (event) => {
       (date === realToday || (date === yesterdayKey() && state.settings.yesterdayCatchUp !== false));
     if (!isEditable) {
       const msg = isPreStart
-        ? `Before your track — starts ${formatDisplayDate(trackStart)}`
+        ? `Not started · starts ${formatDisplayDate(trackStart)}`
         : date > realToday
-          ? `Preview only — unlocks on ${formatDisplayDate(date)}`
-          : "Past day — view only";
+          ? `Preview only · unlocks on ${formatDisplayDate(date)}`
+          : "Past day · view only";
       showToast(msg);
       return;
     }
     const blocks = resolveBlocksForDate(state, date);
     const block = blocks.find((b) => b.id === id);
     const wasDone = Boolean(state.completions?.[date]?.[id]);
+    const wasSealedBefore = completionForDate(state, date).complete;
     const commitBlockToggle = () => {
       preferTodayPatch = true;
       toggleBlock(date, id);
@@ -2915,23 +3353,32 @@ app.addEventListener("click", (event) => {
       if (compAfter.complete && date === realToday) {
         maybeCelebrate(date);
       } else if (wasDone) {
-        showToast(`Unchecked ${block?.label || "block"}`);
+        if (wasSealedBefore && !compAfter.complete) {
+          const leftAfter = Math.max(0, compAfter.coreCount - compAfter.doneCore);
+          showToast(`Day reopened. ${leftAfter} core to seal.`);
+        } else {
+          showToast(`Unchecked ${block?.label || "block"}.`);
+        }
       } else {
         const { focus: nextFocus, mode: nextMode, missed: nextMissed = [] } = findNextCoreBlock(
           blocks,
           state.completions?.[date] || {},
           date === realToday ? nowMinutes() : null
         );
-        const missedTag = nextMissed.length ? ` · ${nextMissed.length} missed` : "";
-        if (!nextFocus) showToast(`Checked ${block?.label || "block"}`);
-        else if (nextMode === "catchup") {
-          showToast(`Checked · ${nextMissed.length} missed still open`);
+        const checkedLabel = block?.label || "block";
+        const carriedNote = nextMissed.length
+          ? ` ${nextMissed.length} carried from earlier.`
+          : "";
+        if (!nextFocus) {
+          showToast(`Checked ${checkedLabel}. Core done; optional blocks remain.`);
+        } else if (nextMode === "catchup") {
+          showToast(
+            `Checked ${checkedLabel}. Next carried: ${nextFocus.label}.${carriedNote}`
+          );
         } else if (nextMode === "now") {
-          showToast(`Checked · Now: ${nextFocus.label}${missedTag}`);
-        } else if (nextMode === "next") {
-          showToast(`Checked · Next: ${nextFocus.label}${missedTag}`);
+          showToast(`Checked ${checkedLabel}. Now: ${nextFocus.label}.${carriedNote}`);
         } else {
-          showToast(`Checked · Open: ${nextFocus.label}${missedTag}`);
+          showToast(`Checked ${checkedLabel}. Next: ${nextFocus.label}.${carriedNote}`);
         }
       }
     };
@@ -2946,17 +3393,43 @@ app.addEventListener("click", (event) => {
       if (lateCheck.late) {
         const hrs = Math.max(1, Math.round(lateCheck.minutesLate / 60));
         const lateText = hrs === 1 ? "1 hour" : `${hrs} hours`;
-        const timePart = block?.time ? ` (${formatTimeShort(block.time)})` : "";
+        const timePart = block?.time ? `, ${formatTimeShort(block.time)}` : "";
         openConfirm({
-          title: "Confirm late check?",
-          message: date < realToday ? `${block?.label || "This block"}${timePart} was yesterday. Only check it if you actually finished it. Honest streaks only.` : `${block?.label || "This block"}${timePart} ended about ${lateText} ago. Only check it if you actually finished it. Honest streaks only.`,
-          confirmLabel: "Yes, I finished it",
-          cancelLabel: "Leave missed",
+          title: `Check ${block?.label || "block"}?`,
+          message:
+            date < realToday
+              ? `It was scheduled yesterday${timePart}. Check it only if you finished it. You can uncheck anytime.`
+              : `It was scheduled${timePart}, about ${lateText} ago. Check it only if you finished it. You can uncheck anytime.`,
+          confirmLabel: "Yes, finished",
+          cancelLabel: "Leave carried",
           onConfirm: () => {
             clearModalState();
             commitBlockToggle();
           },
         });
+        return;
+      }
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      if (
+        activeDirection &&
+        t.dataset.source === "header" &&
+        !reducedMotion
+      ) {
+        const willSeal = t.dataset.willSeal === "true";
+        const isUpper = activeDirection === "b";
+        t.dataset.morphing = "1";
+        t.setAttribute("aria-busy", "true");
+        t.classList.add("is-morphing", ...(willSeal ? ["is-morphing-seal"] : []));
+        const doneLabel = willSeal
+          ? isUpper ? "DAY SEALED" : "Day sealed"
+          : isUpper ? "CHECKED" : "Checked";
+        t.textContent = doneLabel;
+        announceDirectionLive(doneLabel);
+        setTimeout(() => {
+          commitBlockToggle();
+        }, 220);
         return;
       }
     }
@@ -3023,9 +3496,10 @@ app.addEventListener("click", (event) => {
     if (idx < 0) return;
     const entry = { ...log[idx] };
     openConfirm({
-      title: "Delete session?",
-      message: "Remove this session log? You can undo right after.",
-      confirmLabel: "Delete",
+      title: "Delete this session?",
+      message: "Undo appears after.",
+      confirmLabel: "Delete session",
+      cancelLabel: "Keep session",
       danger: true,
       onConfirm: () => {
         deleteUberEntry(id);
@@ -3058,9 +3532,10 @@ app.addEventListener("click", (event) => {
     if (idx < 0) return;
     const entry = { ...log[idx] };
     openConfirm({
-      title: "Delete log?",
-      message: "Remove this outreach log? You can undo right after.",
-      confirmLabel: "Delete",
+      title: "Delete this log?",
+      message: "Undo appears after.",
+      confirmLabel: "Delete log",
+      cancelLabel: "Keep log",
       danger: true,
       onConfirm: () => {
         deleteOutreach(id);
@@ -3218,7 +3693,7 @@ app.addEventListener("click", (event) => {
         selectedDay: dow,
         planMode: "template",
       });
-      showToast("Today updated from template");
+      showToast("Today replaced with template");
     });
     return;
   }
@@ -3261,15 +3736,15 @@ app.addEventListener("change", async (event) => {
     return;
   }
   if (input?.dataset?.action === "toggle-surface") {
-    const surface = input.dataset.surface === "hustle" ? "hustle" : "fitness";
+    if (input.dataset.surface === "hustle") return;
     updateSettings({
-      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), [surface]: Boolean(input.checked) },
+      modulesUnlocked: { ...(state.settings?.modulesUnlocked || {}), fitness: Boolean(input.checked), hustle: false },
     });
     return;
   }
   if (input?.dataset?.action === "toggle-premium-beta") {
     setPremiumUnlocked(Boolean(input.checked));
-    showToast(input.checked ? "Beta preview on" : "Beta preview off");
+    showToast(input.checked ? "Beta features on" : "Beta features off");
     return;
   }
   if (input?.dataset?.action === "setup-toggle-module") {
@@ -3377,6 +3852,13 @@ app.addEventListener("input", (event) => {
   if (el?.dataset?.action === "set-body-weight") {
     return;
   }
+  if (el?.dataset?.action === "muscle-search") {
+    if (ui.muscleSearch !== el.value) {
+      preferMusclePickerPatch = true;
+      setUi({ muscleSearch: el.value });
+    }
+    return;
+  }
   if (el?.name === "query" && el.closest('[data-action="search-exercise"]')) {
     const q = el.value;
     clearTimeout(fitnessSearchTimer);
@@ -3407,6 +3889,20 @@ app.addEventListener("focusin", (event) => {
   const el = event.target;
   if (el?.id === "fitness-body-weight" || el?.dataset?.action === "fitness-set-field") {
     requestAnimationFrame(() => placeCaretAtEnd(el));
+  }
+  // Keyboard focus on a selected-muscle chip: scroll the fixed chip slot
+  // horizontally so the whole chip (and its inset focus ring) is inside it.
+  // Browsers leave a half-cut chip half-cut on Tab. :focus-visible keeps
+  // taps/clicks from moving the chip under the finger; only the slot's own
+  // scrollLeft changes, so cells/modal/window never move.
+  if (el?.dataset?.pickSource === "chip" && el.matches?.(":focus-visible")) {
+    const row = el.closest(".muscle-selected-row");
+    if (row) {
+      const rowRect = row.getBoundingClientRect();
+      const chipRect = el.getBoundingClientRect();
+      if (chipRect.left < rowRect.left) row.scrollLeft -= rowRect.left - chipRect.left + 6;
+      else if (chipRect.right > rowRect.right) row.scrollLeft += chipRect.right - rowRect.right + 6;
+    }
   }
 });
 
@@ -3744,11 +4240,15 @@ app.addEventListener("submit", (event) => {
   if (!form) return;
   event.preventDefault();
 
-  if (form.dataset.action === "uber-form") {
-    const miles = parseFloat(form.miles.value);
-    const earnings = parseFloat(form.earnings.value);
-    if (!miles || Number.isNaN(miles)) return;
-    addUberEntry(miles, Number.isNaN(earnings) ? 0 : earnings);
+  if (
+    form.dataset.action === "uber-form" ||
+    form.dataset.action === "save-uber" ||
+    form.dataset.action === "outreach-form" ||
+    form.dataset.action === "save-outreach" ||
+    form.dataset.action === "save-hustle-brief" ||
+    form.dataset.action === "hustle-flow-add" ||
+    form.dataset.action === "hustle-ramp-add"
+  ) {
     return;
   }
 
@@ -3765,7 +4265,7 @@ app.addEventListener("submit", (event) => {
     if (id) updateUberEntry(id, payload);
     else addUberEntry(payload.miles, payload.earnings, payload.date);
     clearModalState();
-    showToast(id ? "Session updated" : "Session logged");
+    showToast("Session saved");
     return;
   }
 
@@ -3794,7 +4294,7 @@ app.addEventListener("submit", (event) => {
     if (id) updateOutreach(id, payload);
     else addOutreach(payload);
     clearModalState();
-    showToast(id ? "Log updated" : "Log saved");
+    showToast("Log saved");
     return;
   }
 
@@ -3804,7 +4304,7 @@ app.addEventListener("submit", (event) => {
     if (!id || !name) return;
     const ok = renameProfile(id, name);
     clearModalState();
-    showToast(ok ? "Profile updated" : "Could not update profile");
+    showToast(ok ? "Profile saved" : "Profile not saved. Changes kept on screen; retry.");
     return;
   }
 
@@ -3819,7 +4319,7 @@ app.addEventListener("submit", (event) => {
     });
     const activeId = listProfiles().find((p) => p.active)?.id;
     if (activeId) renameProfile(activeId, name);
-    showToast("Identity saved");
+    showToast("Name saved");
     return;
   }
 
@@ -3838,20 +4338,11 @@ app.addEventListener("submit", (event) => {
       .map((q) => q.trim())
       .filter(Boolean);
     setDay30Questions(lines);
-    showToast("Day 30 questions saved");
+    showToast("Review questions saved");
     return;
   }
 
   if (form.dataset.action === "profile-miles") {
-    const soft = Number(form.uberSoftStop.value);
-    const cap = Number(form.uberCap.value);
-    const moneyLabel = form.moneyLabel?.value?.trim();
-    updateSettings({
-      uberSoftStop: Number.isFinite(soft) && soft > 0 ? soft : 400,
-      uberCap: Number.isFinite(cap) && cap > 0 ? cap : 500,
-      ...(moneyLabel ? { moneyLabel } : {}),
-    });
-    showToast(state.preset === "marco" ? "Mile limits saved" : "Money limits saved");
     return;
   }
 
@@ -3903,25 +4394,25 @@ app.addEventListener("submit", (event) => {
       blocks[index] = { ...prev, ...draft, id: prev.id || uid("custom") };
       saveBlocksContext(mode, day, date, blocks, `Edited block (${mode})`);
     }
-    if (wasSnapped) showToast("Time snapped to 15-minute increment");
+    if (wasSnapped) showToast("Rounded to the nearest 15 minutes");
     clearModalState();
     return;
   }
 
   if (form.dataset.action === "set-custom-challenge-length" || form.dataset.action === "welcome-custom-challenge") {
     if (!state.settings?.premiumUnlocked) {
-      showToast("Custom lengths need beta preview. Turn it on under Profile, Beta.");
+      showToast("Custom lengths need Beta. Turn it on in Profile → Beta. Length unchanged.");
       return;
     }
     const days = Number(form.days?.value);
     if (!setChallengeLength(days)) {
-      showToast("Use 7 to 365 days");
+      showToast("Length unchanged. Pick 7 to 365 days.");
       return;
     }
     if (form.dataset.action === "welcome-custom-challenge") {
       setUi({ welcomeChallengeLength: days });
     }
-    showToast(`Challenge length ${days} days`);
+    showToast(`Track length: ${days} days`);
     return;
   }
 
@@ -3936,7 +4427,7 @@ app.addEventListener("submit", (event) => {
     const name = form.displayName.value.trim().slice(0, 24);
     const focus = form.focus?.value || ui.welcomeFocus;
     if (!focus) {
-      showToast("Pick a starting lane");
+      showToast("Pick Schedule, Fitness, or Both.");
       return;
     }
     const modulesFromFocus = { ...modulesForFocus(focus), money: false };
@@ -4032,11 +4523,12 @@ app.addEventListener("submit", (event) => {
   }
 });
 
-applyTheme(getStoredTheme(), { force: true });
+loadState();
+initDirection(document, undefined, { explicitTheme: getExplicitStoredTheme() || state?.settings?.theme || "light" });
+applyTheme(getExplicitStoredTheme() || state?.settings?.theme || "light", { force: true, skipStorage: !getExplicitStoredTheme() });
 if (shouldInjectAnalytics()) {
   inject();
 }
-loadState();
 syncThemeAndTextSize(state, { force: true });
 resetToTodayUi();
 setUi({
@@ -4085,19 +4577,6 @@ window.visualViewport?.addEventListener("resize", syncKeyboardInset);
 window.visualViewport?.addEventListener("scroll", syncKeyboardInset);
 window.addEventListener("resize", syncKeyboardInset);
 
-/** Sunday weekly share nudge when streak ≥ 7. */
-(function maybeWeeklySharePrompt() {
-  if (!state) return;
-  if (new Date().getDay() !== 0) return;
-  if (state.settings?.weeklySharePromptedAt === todayKey()) return;
-  const streak = computeStreak(state);
-  if (streak < 7) return;
-  updateSettings({ weeklySharePromptedAt: todayKey() });
-  setTimeout(() => {
-    showToast(`Streak ${streak}. Share the week?`);
-  }, 1200);
-})();
-
 (function applyLaunchHash() {
   const rawHash = location.hash || "";
   if (rawHash.replace(/^#/, "").trim().toLowerCase() === "privacy") {
@@ -4109,15 +4588,15 @@ window.addEventListener("resize", syncKeyboardInset);
     syncHashForCurrentTab({ replace: true });
     return;
   }
-  applyHashRoute(rawHash, { replaceInvalid: true });
+  applyHashRoute(rawHash);
 })();
 
 window.addEventListener("hashchange", () => {
-  applyHashRoute(location.hash, { replaceInvalid: true });
+  applyHashRoute(location.hash);
 });
 
 window.addEventListener("popstate", () => {
-  applyHashRoute(location.hash, { replaceInvalid: true });
+  applyHashRoute(location.hash);
 });
 
 function handleEscapeKey(event) {
@@ -4129,13 +4608,56 @@ function handleEscapeKey(event) {
     open.querySelector(".date-field-trigger")?.focus();
     return true;
   }
-  if (ui.modal && ui.modal !== "welcome") {
+  if (ui.openExerciseMenu) {
+    event.preventDefault();
+    setUi({ openExerciseMenu: null });
+    return true;
+  }
+  if (ui.celebrate) {
+    event.preventDefault();
+    if (ui.celebrate.type === "fitness") {
+      setUi({ celebrate: null, fitnessTab: "today" });
+    } else {
+      const date = ui.celebrate?.date || todayKey();
+      markCelebrated(date);
+      setUi({ celebrate: null });
+    }
+    return true;
+  }
+  const commitOpen =
+    !needsWelcome &&
+    !state?.challenge?.startDate &&
+    ui.modal !== "welcome" &&
+    ui.modal !== "tips" &&
+    ui.modal !== "privacy" &&
+    !state?.settings?.onboardingCompleted;
+  if (commitOpen) {
+    event.preventDefault();
+    setUi({ modal: "welcome", welcomeStage: "onboarding", welcomeStep: 3 });
+    return true;
+  }
+  if (ui.modal === "welcome" || (needsWelcome && ui.welcomeStage === "onboarding" && !ui.modal)) {
+    event.preventDefault();
+    const step = Math.max(1, Number(ui.welcomeStep) || 1);
+    if (step > 1) {
+      setUi({ welcomeStep: step - 1 });
+    } else {
+      setUi({ welcomeStage: "entry", modal: null });
+    }
+    return true;
+  }
+  if (ui.modal) {
     event.preventDefault();
     const wasPrivacy = ui.modal === "privacy";
     clearModalState();
     if (wasPrivacy && !needsWelcome && window.location.hash === "#privacy") {
       syncHashForCurrentTab({ replace: true });
     }
+    return true;
+  }
+  if (ui.fitnessSessionMenuOpen || ui.openBlockMenuIndex != null) {
+    event.preventDefault();
+    setUi({ fitnessSessionMenuOpen: false, openBlockMenuIndex: null });
     return true;
   }
   return false;
@@ -4148,6 +4670,13 @@ document.addEventListener("keydown", (event) => {
 /** Accessible arrow-key navigation for role=tablist segments. */
 app.addEventListener("keydown", (event) => {
   if (handleEscapeKey(event)) return;
+
+  const muscleHit = event.target?.closest?.(".muscle-hit");
+  if (muscleHit && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    muscleHit.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    return;
+  }
 
   const dayBtn = event.target?.closest?.(".date-cal-day");
   if (dayBtn && app.contains(dayBtn)) {
@@ -4398,9 +4927,19 @@ window.addEventListener("appinstalled", () => {
 });
 
 if ("serviceWorker" in navigator) {
+  // A page first loaded under an old worker keeps running that stale bundle
+  // even after the new worker activates. Reload once on takeover, but only
+  // when a previous worker controlled this page (never on first install).
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadController || reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    window.location.reload();
+  });
   window.addEventListener("load", () => {
     navigator.serviceWorker
-      .register("./sw.js")
+      .register("./sw.js", { updateViaCache: "none" })
       .then((reg) => {
         reg.update().catch(() => {});
       })

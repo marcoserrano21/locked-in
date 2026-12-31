@@ -1,26 +1,18 @@
-import { visibleTabs } from "./ui/Nav.js";
-
-function hasMoneyTab(state) {
-  return visibleTabs(state).some((t) => t.id === "miles");
-}
+import { surfaceModules } from "./modules.js";
 
 /**
  * Canonical URL hash for an internal tab id.
  * Internal mapping:
  * - "today"     -> "#today"
- * - "freelance" -> "#train"
- * - "miles"     -> "#miles" (sample) or "#money" (user Full mode); fallback "#today" when hidden
+ * - "freelance" -> "#train" (fallback "#today" when fitness hidden)
+ * - "miles"     -> "#today" (gated off)
  * - "proof"     -> "#proof"
  * - "profile"   -> "#profile"
  */
-export function hashForTab(tabId, state) {
-  if (tabId === "freelance") return "#train";
+export function hashForTab(tabId, state, _ui = {}) {
+  if (tabId === "freelance") return surfaceModules(state).fitness ? "#train" : "#today";
   if (tabId === "proof") return "#proof";
   if (tabId === "profile") return "#profile";
-  if (tabId === "miles") {
-    if (!hasMoneyTab(state)) return "#today";
-    return state?.preset === "marco" ? "#miles" : "#money";
-  }
   return "#today";
 }
 
@@ -29,13 +21,20 @@ export function hashForTab(tabId, state) {
  */
 export function resolveHashRoute(rawHash, state) {
   const key = String(rawHash || "").replace(/^#/, "").trim().toLowerCase();
+  const hasFitness = surfaceModules(state).fitness;
   if (!key || key === "today" || key === "share") {
     return { tab: "today", todayMode: "track", valid: true, canonicalHash: "#today" };
   }
   if (key === "train") {
-    return { tab: "freelance", valid: true, canonicalHash: "#train" };
+    if (!hasFitness) {
+      return { tab: "today", todayMode: "track", valid: true, redirected: true, canonicalHash: "#today" };
+    }
+    return { tab: "freelance", hustleView: "fitness", valid: true, canonicalHash: "#train" };
   }
   if (key === "fitness") {
+    if (!hasFitness) {
+      return { tab: "today", todayMode: "track", valid: true, redirected: true, canonicalHash: "#today" };
+    }
     return {
       tab: "freelance",
       hustleView: "fitness",
@@ -46,7 +45,10 @@ export function resolveHashRoute(rawHash, state) {
     };
   }
   if (key === "hustle") {
-    return { tab: "freelance", hustleView: "hustle", valid: true, canonicalHash: "#train" };
+    if (hasFitness) {
+      return { tab: "freelance", hustleView: "fitness", valid: true, redirected: true, canonicalHash: "#train" };
+    }
+    return { tab: "today", todayMode: "track", valid: true, redirected: true, canonicalHash: "#today" };
   }
   if (key === "proof") {
     return { tab: "proof", valid: true, canonicalHash: "#proof" };
@@ -58,14 +60,7 @@ export function resolveHashRoute(rawHash, state) {
     return { tab: "profile", openPrivacy: true, valid: true, canonicalHash: "#privacy" };
   }
   if (key === "money" || key === "miles") {
-    if (hasMoneyTab(state)) {
-      return {
-        tab: "miles",
-        valid: true,
-        canonicalHash: state?.preset === "marco" ? "#miles" : "#money",
-      };
-    }
-    return { tab: "today", todayMode: "track", valid: false, canonicalHash: "#today" };
+    return { tab: "today", todayMode: "track", valid: true, redirected: true, canonicalHash: "#today" };
   }
   return { tab: "today", todayMode: "track", valid: false, canonicalHash: "#today" };
 }
