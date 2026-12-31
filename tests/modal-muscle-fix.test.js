@@ -50,6 +50,8 @@ const mainJs = read("src/main.js");
 const {
   MAIN_MUSCLE_GROUPS,
   MUSCLE_PRESETS,
+  isMusclePresetActive,
+  toggleMusclePresetSelection,
   PPL_PRESETS,
   UL_PRESETS,
   CALISTHENICS_PRESETS,
@@ -346,7 +348,8 @@ test("Pick muscles: Back+presets in pinned header, Cancel/Save footer, entry res
   // Entry scroll reset + preset reclick clears + chip neighbour focus.
   assert.match(mainJs, /modalJustOpened && activeModal === "workout-builder"/);
   assert.match(mainJs, /resetBuilderScroll/);
-  assert.match(mainJs, /alreadyActive \? \[\] : groups/);
+  assert.match(mainJs, /toggleMusclePresetSelection\(/);
+  assert.match(mainJs, /aria-pressed/);
   assert.match(mainJs, /alreadyActive \? "custom" : preset/);
   assert.match(mainJs, /pickSource === "chip" && removing/);
   assert.match(mainJs, /restoreMusclePickerScroll\(modalTop, chipRowScroll\)/);
@@ -356,4 +359,23 @@ test("Pick muscles: Back+presets in pinned header, Cancel/Save footer, entry res
   assert.match(styleCss, /\.workout-builder-modal \{\s*height: 100%;\s*max-height: 100%;/);
   assert.match(styleCss, /\.workout-builder-head,\s*\.workout-builder-footer \{[^}]*flex: 0 0 auto/);
   assert.match(styleCss, /\.workout-builder-modal \.modal-scroll-inner \{[^}]*overflow-y: auto/);
+});
+
+test("preset reclick clears despite order, duplicates, aliases, and pressed drift", () => {
+  for (const id of ["push", "pull", "legs", "upper", "full"]) {
+    const first = toggleMusclePresetSelection([], id);
+    assert.equal(first.active, false, id);
+    assert.deepEqual(first.next, MUSCLE_PRESETS[id], id);
+    const second = toggleMusclePresetSelection(first.next, id, { pressed: true });
+    assert.equal(second.active, true, id);
+    assert.deepEqual(second.next, [], id);
+  }
+  // Drifted selections that broke exact length+includes live:
+  assert.equal(isMusclePresetActive(["forearms", "back", "biceps", "traps", "back"], "pull"), true);
+  assert.deepEqual(toggleMusclePresetSelection(["lower back", "quads", "hamstrings", "glutes", "calves"], "legs").next, []);
+  assert.deepEqual(toggleMusclePresetSelection(["chest", "shoulders", "triceps", "core"], "push").next, []);
+  // Visibly pressed + superset still clears; unpressed superset reapplies exact.
+  assert.deepEqual(toggleMusclePresetSelection([...MUSCLE_PRESETS.pull, "abs"], "pull", { pressed: true }).next, []);
+  assert.deepEqual(toggleMusclePresetSelection([...MUSCLE_PRESETS.pull, "abs"], "pull").next, MUSCLE_PRESETS.pull);
+  assert.equal(isMusclePresetActive(["back", "biceps"], "pull", { pressed: true }), false);
 });

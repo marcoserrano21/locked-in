@@ -1,7 +1,7 @@
 import {
   MAIN_MUSCLE_GROUPS,
   ACCESSORY_MUSCLE_GROUPS,
-  MUSCLE_PRESETS,
+  isMusclePresetActive,
   muscleLabel,
   musclesHitRecently,
   normalizeMuscleGroup,
@@ -16,12 +16,6 @@ const PRESET_BUTTONS = [
   { id: "upper", label: "Upper" },
   { id: "full", label: "Full" },
 ];
-
-function matchesPreset(selected, presetIds = []) {
-  if (!Array.isArray(selected) || selected.length !== presetIds.length) return false;
-  const set = new Set(selected);
-  return presetIds.every((id) => set.has(id));
-}
 
 function matchesQuery(group, normQuery) {
   if (!normQuery) return true;
@@ -52,7 +46,7 @@ export function renderMusclePresetBar(ui) {
   return `
         <div class="segment muscle-preset-segment" role="group" aria-label="Muscle presets">
           ${PRESET_BUTTONS.map((p) => {
-            const active = matchesPreset(selected, MUSCLE_PRESETS[p.id] || []);
+            const active = isMusclePresetActive(selected, p.id);
             return `<button type="button" class="segment-btn ${active ? "is-active accent" : ""}" data-action="muscle-preset" data-preset="${p.id}" aria-pressed="${active}">${escapeHtml(p.label)}</button>`;
           }).join("")}
         </div>`;

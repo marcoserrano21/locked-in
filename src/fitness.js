@@ -55,7 +55,7 @@ const LEGACY_MUSCLE_MAP = {
 };
 
 export function normalizeMuscleGroup(id = "") {
-  const key = String(id || "").trim().toLowerCase();
+  const key = String(id || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   return LEGACY_MUSCLE_MAP[key] || key;
 }
 
@@ -953,6 +953,33 @@ export const MUSCLE_PRESETS = {
   upper: ["chest", "back", "shoulders", "biceps", "triceps"],
   full: MAIN_MUSCLE_GROUPS.map((g) => g.id),
 };
+
+/** Normalized, deduped selection ids (aliases/spacing/duplicates collapsed). */
+export function normalizeMuscleSelection(selected = []) {
+  return [...new Set((Array.isArray(selected) ? selected : []).map(normalizeMuscleGroup).filter(Boolean))];
+}
+
+/**
+ * Preset active detection that survives real-world selection drift:
+ * order, duplicates, and alias ids ("lower back", "core") never make an
+ * active preset look inactive. `pressed` (the rendered aria-pressed the
+ * user actually sees) also counts when the selection still contains every
+ * preset group, so reclicking a visibly-active preset always clears it.
+ */
+export function isMusclePresetActive(selected = [], presetId = "", { pressed = false } = {}) {
+  const groups = MUSCLE_PRESETS[presetId] || [];
+  if (!groups.length) return false;
+  const current = new Set(normalizeMuscleSelection(selected));
+  if (!groups.every((g) => current.has(normalizeMuscleGroup(g)))) return false;
+  return pressed || current.size === groups.length;
+}
+
+/** Toggle a preset: active -> cleared, otherwise the exact preset groups. */
+export function toggleMusclePresetSelection(selected = [], presetId = "", opts = {}) {
+  const groups = [...(MUSCLE_PRESETS[presetId] || [])];
+  const active = isMusclePresetActive(selected, presetId, opts);
+  return { active, groups, next: active ? [] : groups };
+}
 
 export const PPL_PRESETS = {
   push: ["chest", "shoulders", "triceps", "abs"],

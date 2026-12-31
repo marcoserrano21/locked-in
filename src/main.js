@@ -118,7 +118,7 @@ import {
   defaultFitnessSettings,
   EQUIPMENT_OPTIONS,
   effectiveRestSeconds,
-  MUSCLE_PRESETS,
+  toggleMusclePresetSelection,
   PPL_PRESETS,
   UL_PRESETS,
   CALISTHENICS_PRESETS,
@@ -1912,16 +1912,21 @@ app.addEventListener("click", (event) => {
 
   if (action === "muscle-preset") {
     const preset = t.dataset.preset || "";
-    const groups = [...(MUSCLE_PRESETS[preset] || [])];
-    const current = ui.selectedMuscleGroups || [];
-    const alreadyActive =
-      groups.length > 0 &&
-      current.length === groups.length &&
-      groups.every((g) => current.includes(g));
+    // Robust active check: normalized/deduped set equality, plus the
+    // rendered aria-pressed the user sees. Exact length+includes failed
+    // live when the selection carried duplicates/alias ids, so reclicking
+    // a visibly active preset re-applied it instead of clearing.
+    const pressed =
+      t.getAttribute?.("aria-pressed") === "true" || t.classList?.contains("is-active");
+    const { active: alreadyActive, next } = toggleMusclePresetSelection(
+      ui.selectedMuscleGroups || [],
+      preset,
+      { pressed }
+    );
     const modalTop = app.querySelector(".workout-builder-modal .modal-scroll-inner")?.scrollTop ?? null;
     const chipRowScroll = app.querySelector(".muscle-selected-row")?.scrollLeft ?? 0;
     setUi({
-      selectedMuscleGroups: alreadyActive ? [] : groups,
+      selectedMuscleGroups: next,
       workoutBuilderPreset: alreadyActive ? "custom" : preset,
     });
     app
