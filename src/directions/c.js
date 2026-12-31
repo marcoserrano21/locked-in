@@ -477,7 +477,7 @@ export function renderDaylightRail(state, ui = {}) {
         <p class="dir-c-eyebrow">On this device</p>
         <p class="dir-c-rail-note">No account. Data stays here.</p>
         <p class="dir-c-rail-note dir-tabular">Last backup: ${escapeHtml(lastBackup)}</p>
-        <p class="dir-c-rail-note">Backups live in Profile → Data.</p>
+        <p class="dir-c-rail-note">Backups live in Profile → Privacy & data.</p>
       </footer>
     </div>`;
 }

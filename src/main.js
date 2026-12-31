@@ -530,7 +530,7 @@ function renderDesktopAside(curState, curUi, opts = {}) {
       <p class="eyebrow mb-0">On this device</p>
       <p class="text-sm" style="color:var(--text-soft)">No account. Data stays here.</p>
       <p class="help-text">Last backup: ${escapeHtml(lastBackup)}</p>
-      <p class="help-text">Backups live in Profile → Data.</p>
+      <p class="help-text">Backups live in Profile → Privacy & data.</p>
     </section>`;
 }
 
@@ -3084,6 +3084,26 @@ app.addEventListener("click", (event) => {
     setTextSizeSetting(size);
     applyTextSize(size, { force: true });
     showToast(size === "default" ? "Text size default" : `Text size ${size}`);
+    return;
+  }
+
+  if (action === "toggle-build-day") {
+    const day = Number(t.dataset.day);
+    if (!Number.isInteger(day) || day < 0 || day > 6) return;
+    const raw =
+      Array.isArray(state.settings?.buildDays) && state.settings.buildDays.length
+        ? state.settings.buildDays
+        : defaultBuildDays();
+    const current = [
+      ...new Set(raw.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)),
+    ].sort((a, b) => a - b);
+    const has = current.includes(day);
+    if (has && current.length <= 1) {
+      showToast("Keep at least one build day.");
+      return;
+    }
+    const next = has ? current.filter((d) => d !== day) : [...current, day].sort((a, b) => a - b);
+    updateSettings({ buildDays: next });
     return;
   }
 

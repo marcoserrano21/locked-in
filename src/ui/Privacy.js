@@ -18,7 +18,7 @@ export function renderPrivacyContent() {
       <div class="privacy-item">
         <p class="eyebrow mb-1">Your controls</p>
         <ul class="space-y-1.5 text-sm" style="color:var(--text-soft)">
-          <li><strong>Profile -&gt; Data:</strong> Export JSON backup, Import JSON backup, Reset templates.</li>
+          <li><strong>Profile -&gt; Privacy &amp; data:</strong> Export JSON backup, Import JSON backup, Reset templates.</li>
           <li><strong>Profile -&gt; Danger:</strong> Restart from onboarding, Reset app (clears all saved data on this device).</li>
           <li><strong>Profile -&gt; Tracks:</strong> Switch or remove profiles on this device.</li>
         </ul>
