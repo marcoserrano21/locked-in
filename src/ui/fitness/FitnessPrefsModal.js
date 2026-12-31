@@ -70,8 +70,8 @@ export function renderFitnessPrefsModal(ui, state) {
             <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Body weight (optional)</p>
             <div class="flex items-center gap-2 pr-2">
               <div class="segment segment-sm shrink-0" role="group" aria-label="Weight unit">
-                <button type="button" class="segment-btn ${unit === "lb" ? "is-active accent" : ""}" data-action="set-fitness-unit" data-unit="lb">LB</button>
-                <button type="button" class="segment-btn ${unit === "kg" ? "is-active accent" : ""}" data-action="set-fitness-unit" data-unit="kg">KG</button>
+                <button type="button" class="segment-btn ${unit === "lb" ? "is-active accent" : ""}" data-action="set-fitness-unit" data-unit="lb" aria-pressed="${unit === "lb"}">LB</button>
+                <button type="button" class="segment-btn ${unit === "kg" ? "is-active accent" : ""}" data-action="set-fitness-unit" data-unit="kg" aria-pressed="${unit === "kg"}">KG</button>
               </div>
               <label class="sr-only" for="fitness-body-weight">Body weight</label>
               <input
@@ -94,7 +94,7 @@ export function renderFitnessPrefsModal(ui, state) {
             <div class="segment flex-wrap" role="group" aria-label="Session minutes">
               ${SESSION_DURATIONS.map(
                 (d) =>
-                  `<button type="button" class="segment-btn ${sessionMinutes === d.id ? "is-active accent" : ""}" data-action="set-session-minutes" data-minutes="${d.id}" title="${escapeHtml(d.detail)}">${d.label} mins</button>`
+                  `<button type="button" class="segment-btn ${sessionMinutes === d.id ? "is-active accent" : ""}" data-action="set-session-minutes" data-minutes="${d.id}" aria-pressed="${sessionMinutes === d.id}" title="${escapeHtml(d.detail)}">${d.label} mins</button>`
               ).join("")}
             </div>
             <p class="mt-2 help-text">${SESSION_DURATIONS.find((d) => d.id === sessionMinutes)?.detail || ""}</p>
@@ -114,8 +114,8 @@ export function renderFitnessPrefsModal(ui, state) {
             <div class="flex items-center justify-between gap-2 mb-2">
               <p class="text-xs font-semibold uppercase tracking-wide" style="color:var(--mute)">Equipment <span class="field-req" aria-hidden="true">*</span></p>
               <div class="flex gap-1.5">
-                <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="fitness-equipment-preset" data-preset="bodyweight">Bodyweight only</button>
-                <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="fitness-equipment-preset" data-preset="all">Full gym</button>
+                <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="fitness-equipment-preset" data-preset="bodyweight" aria-pressed="${available.size === 1 && available.has("bodyweight")}">Bodyweight only</button>
+                <button type="button" class="btn !min-h-11 !px-3 !text-xs" data-action="fitness-equipment-preset" data-preset="all" aria-pressed="${available.size >= EQUIPMENT_OPTIONS.length}">Full gym</button>
               </div>
             </div>
             <div class="flex flex-wrap gap-1.5">${equipmentChips}</div>
@@ -142,10 +142,10 @@ export function renderFitnessPrefsModal(ui, state) {
           <div>
             <p class="text-xs font-semibold uppercase tracking-wide mb-2" style="color:var(--mute)">Training style</p>
             <div class="segment" role="group" aria-label="Training style">
-              <button type="button" class="segment-btn ${splitType === "ppl" ? "is-active accent" : ""}" data-action="set-split-type" data-split="ppl">PPL</button>
-              <button type="button" class="segment-btn ${splitType === "ul" ? "is-active accent" : ""}" data-action="set-split-type" data-split="ul">Upper / Lower</button>
-              <button type="button" class="segment-btn ${splitType === "calisthenics" ? "is-active accent" : ""}" data-action="set-split-type" data-split="calisthenics">Calisthenics</button>
-              <button type="button" class="segment-btn ${splitType === "hiit" ? "is-active accent" : ""}" data-action="set-split-type" data-split="hiit">HIIT</button>
+              <button type="button" class="segment-btn ${splitType === "ppl" ? "is-active accent" : ""}" data-action="set-split-type" data-split="ppl" aria-pressed="${splitType === "ppl"}">PPL</button>
+              <button type="button" class="segment-btn ${splitType === "ul" ? "is-active accent" : ""}" data-action="set-split-type" data-split="ul" aria-pressed="${splitType === "ul"}">Upper / Lower</button>
+              <button type="button" class="segment-btn ${splitType === "calisthenics" ? "is-active accent" : ""}" data-action="set-split-type" data-split="calisthenics" aria-pressed="${splitType === "calisthenics"}">Calisthenics</button>
+              <button type="button" class="segment-btn ${splitType === "hiit" ? "is-active accent" : ""}" data-action="set-split-type" data-split="hiit" aria-pressed="${splitType === "hiit"}">HIIT</button>
             </div>
             <p class="mt-2 help-text">${splitType === "hiit" ? "Short work intervals, controlled recovery, 3-5 rounds." : splitType === "calisthenics" ? "Bodyweight progressions, rings, and skill work." : "Structured strength split."}</p>
           </div>
@@ -156,7 +156,7 @@ export function renderFitnessPrefsModal(ui, state) {
               ${[2, 3, 4, 5, 6]
                 .map(
                   (d) =>
-                    `<button type="button" class="segment-btn ${gymDays === d ? "is-active accent" : ""}" data-action="set-gym-days" data-days="${d}">${d}</button>`
+                    `<button type="button" class="segment-btn ${gymDays === d ? "is-active accent" : ""}" data-action="set-gym-days" data-days="${d}" aria-pressed="${gymDays === d}">${d}</button>`
                 )
                 .join("")}
             </div>

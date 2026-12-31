@@ -133,7 +133,7 @@ import { mergePlaybookFor } from "./hustle-playbook.js";
 import { getHustlePack, hustleModeConfig, normalizeHustleMode } from "./hustle-packs.js";
 import { backupFilename, formatBackupDate, formatBackupImportError } from "./backup.js";
 import { completionForDate } from "./streaks.js";
-import { applyTheme, applyTextSize, cycleTheme, getStoredTheme } from "./theme.js";
+import { applyTheme, applyTextSize, cycleTheme, getStoredTheme, getExplicitStoredTheme } from "./theme.js";
 import { enableBlockReminders, scheduleNextBlockReminder } from "./reminders.js";
 import { hapticCheck, hapticSuccess, playRestChime } from "./haptics.js";
 import { renderNav, visibleTabs, tabLabelFor } from "./ui/Nav.js";
@@ -532,7 +532,7 @@ function renderDesktopAside(curState, curUi, opts = {}) {
 
 function syncHashForCurrentTab({ replace = false } = {}) {
   if (typeof window === "undefined" || needsWelcome) return;
-  const nextHash = hashForTab(ui.tab, state);
+  const nextHash = hashForTab(ui.tab, state, ui);
   if (window.location.hash === nextHash) return;
   const url = buildHashUrl(window.location, nextHash);
   try {
@@ -790,7 +790,7 @@ function render() {
       /* ignore */
     }
   }
-  document.title = `${tabLabelFor(ui.tab, state)} · Locked-In`;
+  document.title = `${ui.tab === "freelance" ? ((ui.hustleView || "fitness") === "hustle" ? "Hustle" : "Fitness") : tabLabelFor(ui.tab, state)} · Locked-In`;
 
   let body = "";
   if (ui.tab === "proof") body = activeDirection ? "" : renderProof(state, ui);
@@ -1631,6 +1631,7 @@ app.addEventListener("click", (event) => {
 
   if (action === "hustle-view") {
     setUi({ hustleView: t.dataset.view });
+    syncHashForCurrentTab();
     window.scrollTo?.(0, 0);
     return;
   }
@@ -2792,11 +2793,13 @@ app.addEventListener("click", (event) => {
 
   if (action === "open-fitness-today") {
     setUi({ tab: "freelance", hustleView: "fitness", fitnessTab: "today", modal: null });
+    syncHashForCurrentTab();
     return;
   }
 
   if (action === "open-hustle-flow") {
     setUi({ tab: "freelance", hustleView: "hustle", hustleTab: "flow", modal: null });
+    syncHashForCurrentTab();
     return;
   }
 
@@ -4381,12 +4384,12 @@ app.addEventListener("submit", (event) => {
   }
 });
 
-initDirection();
-applyTheme(getStoredTheme(), { force: true });
+loadState();
+initDirection(document, undefined, { explicitTheme: getExplicitStoredTheme() || state?.settings?.theme || "light" });
+applyTheme(getExplicitStoredTheme() || state?.settings?.theme || "light", { force: true, skipStorage: !getExplicitStoredTheme() });
 if (shouldInjectAnalytics()) {
   inject();
 }
-loadState();
 syncThemeAndTextSize(state, { force: true });
 resetToTodayUi();
 setUi({

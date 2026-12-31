@@ -13,8 +13,8 @@ function hasMoneyTab(state) {
  * - "proof"     -> "#proof"
  * - "profile"   -> "#profile"
  */
-export function hashForTab(tabId, state) {
-  if (tabId === "freelance") return "#train";
+export function hashForTab(tabId, state, ui = {}) {
+  if (tabId === "freelance") return ui.hustleView === "hustle" ? "#hustle" : "#train";
   if (tabId === "proof") return "#proof";
   if (tabId === "profile") return "#profile";
   if (tabId === "miles") {
@@ -33,7 +33,7 @@ export function resolveHashRoute(rawHash, state) {
     return { tab: "today", todayMode: "track", valid: true, canonicalHash: "#today" };
   }
   if (key === "train") {
-    return { tab: "freelance", valid: true, canonicalHash: "#train" };
+    return { tab: "freelance", hustleView: "fitness", valid: true, canonicalHash: "#train" };
   }
   if (key === "fitness") {
     return {
@@ -46,7 +46,7 @@ export function resolveHashRoute(rawHash, state) {
     };
   }
   if (key === "hustle") {
-    return { tab: "freelance", hustleView: "hustle", valid: true, canonicalHash: "#train" };
+    return { tab: "freelance", hustleView: "hustle", valid: true, canonicalHash: "#hustle" };
   }
   if (key === "proof") {
     return { tab: "proof", valid: true, canonicalHash: "#proof" };

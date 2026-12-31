@@ -2,10 +2,17 @@ import { themeKeyForGuest } from "./beta.js";
 
 export function getStoredTheme(guestId) {
   try {
-    return localStorage.getItem(themeKeyForGuest(guestId)) || "dark";
+    return localStorage.getItem(themeKeyForGuest(guestId)) || "light";
   } catch {
-    return "dark";
+    return "light";
   }
+}
+
+export function getExplicitStoredTheme(guestId) {
+  try {
+    const v = localStorage.getItem(themeKeyForGuest(guestId));
+    return ["dark", "light", "high"].includes(v) ? v : null;
+  } catch { return null; }
 }
 
 export function normalizeTextSize(value) {
@@ -23,7 +30,7 @@ export function applyTextSize(size, opts = {}) {
 const THEME_BG = { dark: "#0C1712", light: "#F2ECE1", high: "#000000" };
 
 export function applyTheme(theme, opts = {}) {
-  const next = ["dark", "light", "high"].includes(theme) ? theme : "dark";
+  const next = ["dark", "light", "high"].includes(theme) ? theme : "light";
   const root = document.documentElement;
   root.setAttribute("data-theme", next);
   // Keep the page canvas itself in-theme even if a stylesheet layer or a

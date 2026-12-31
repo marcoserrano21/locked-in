@@ -328,6 +328,7 @@ export function renderProof(state, ui = {}) {
     )
     .join("");
 
+  const dotGrid = [...ctx.recentDays].reverse().map((d) => `<span class="dir-c-proof-dot is-${d.statusKey}" title="${escapeHtml(d.displayDate)}: ${escapeHtml(d.statusTag)}" aria-hidden="true"></span>`).join("");
   const shareCtaLabel =
     ctx.shareScope === "month"
       ? `Share last ${ctx.heatCount} days' proof`
@@ -361,6 +362,8 @@ export function renderProof(state, ui = {}) {
           <p class="dir-c-eyebrow mb-0">Last 14 days</p>
           <span class="dir-c-eyebrow dir-tabular mb-0">Sealed ${ctx.sealedTotal} · Streak ${ctx.streak}</span>
         </div>
+        <div class="dir-c-proof-dots" role="img" aria-label="Last 14 days: ${ctx.sealedTotal} sealed days total. Dots run oldest to newest; see list below for each day.">${dotGrid}</div>
+        <p class="dir-c-proof-legend"><span><i class="dir-c-proof-dot is-sealed"></i>Sealed</span><span><i class="dir-c-proof-dot is-rest-sealed"></i>Rest sealed</span><span><i class="dir-c-proof-dot is-carried"></i>Carried</span><span><i class="dir-c-proof-dot is-open"></i>Open</span></p>
         <ol class="dir-c-archive-list">${archiveRows}</ol>
       </section>
 
@@ -369,7 +372,8 @@ export function renderProof(state, ui = {}) {
           <div class="dir-c-summary-row"><dt>Sealed days</dt><dd class="is-accent">${ctx.sealedTotal}</dd></div>
           <div class="dir-c-summary-row"><dt>Streak</dt><dd>${ctx.streak} · longest ${ctx.longest}</dd></div>
           <div class="dir-c-summary-row"><dt>Workouts this week</dt><dd>${ctx.weekWorkouts}</dd></div>
-          <div class="dir-c-summary-row"><dt>Build / Rest sealed</dt><dd>${escapeHtml(ctx.buildPctLabel)} / ${escapeHtml(ctx.maintainPctLabel)}</dd></div>
+          <div class="dir-c-summary-row"><dt>Build core checked, last 7 days</dt><dd>${escapeHtml(ctx.buildPctLabel)} <span class="dir-c-summary-note">(${ctx.split.buildDone}/${ctx.split.buildTotal} core blocks)</span></dd></div>
+          <div class="dir-c-summary-row"><dt>Rest core checked, last 7 days</dt><dd>${escapeHtml(ctx.maintainPctLabel)} <span class="dir-c-summary-note">(${ctx.split.maintainDone}/${ctx.split.maintainTotal} core blocks)</span></dd></div>
         </dl>
       </section>
 

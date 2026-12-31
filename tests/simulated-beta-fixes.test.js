@@ -186,7 +186,7 @@ test("Defect 1: arbitrary ?guest=<id> truly isolates storage and theme keys and 
   memStorage.set("marco-theme:guest:alice", "high");
   assert.equal(theme.getStoredTheme(null), "light");
   assert.equal(theme.getStoredTheme("alice"), "high");
-  assert.equal(theme.getStoredTheme("bob"), "dark");
+  assert.equal(theme.getStoredTheme("bob"), "light"); // fresh guest defaults Daylight
 
   // index.html early theme bootstrap supports arbitrary safe guest ids
   assert.match(indexHtml, /\[a-z0-9\]\[a-z0-9_-\]\{0,31\}/);

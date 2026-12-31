@@ -32,8 +32,8 @@ export function renderMuscleGroupPicker(ui, state) {
     <div class="muscle-picker space-y-5" id="muscle-picker-top">
       <div class="muscle-body-panel">
         <div class="segment" role="group" aria-label="Body view">
-          <button type="button" class="segment-btn ${side === "front" ? "is-active accent" : ""}" data-action="muscle-map-side" data-side="front">Front</button>
-          <button type="button" class="segment-btn ${side === "back" ? "is-active accent" : ""}" data-action="muscle-map-side" data-side="back">Back</button>
+          <button type="button" class="segment-btn ${side === "front" ? "is-active accent" : ""}" data-action="muscle-map-side" data-side="front" aria-pressed="${side === "front"}">Front</button>
+          <button type="button" class="segment-btn ${side === "back" ? "is-active accent" : ""}" data-action="muscle-map-side" data-side="back" aria-pressed="${side === "back"}">Back</button>
         </div>
         <div class="muscle-body-stage mt-3">
           ${renderInteractiveBodyMap(selected, side)}

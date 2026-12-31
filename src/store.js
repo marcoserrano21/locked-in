@@ -112,7 +112,7 @@ export let ui = {
   editingBlock: null,
   editingEvent: null,
   celebrate: null,
-  theme: "dark",
+  theme: "light",
   planMode: "date",
   selectedMuscleGroups: [],
   muscleMapSide: "front",
@@ -345,7 +345,7 @@ export function defaultProfileData() {
       uberCap: CHALLENGE_META.uberCap,
       uberSoftStop: CHALLENGE_META.uberSoftStop,
       yesterdayCatchUp: true,
-      theme: "dark",
+      theme: "light",
       textSize: "default",
       displayName: "Sample profile",
       bio: "Testing daily blocks, training, and weekly proof.",
@@ -721,7 +721,7 @@ export function loadState(opts = {}) {
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("demo") === "marco";
   const rawStoredTheme = getStoredTheme(currentGuestId);
-  const storedTheme = VALID_THEMES.includes(rawStoredTheme) ? rawStoredTheme : "dark";
+  const storedTheme = VALID_THEMES.includes(rawStoredTheme) ? rawStoredTheme : "light";
   if (isDemo && !currentGuestId) {
     const sample = defaultProfileData();
     sample.settings = { ...sample.settings, theme: storedTheme };

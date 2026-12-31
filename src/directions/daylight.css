@@ -1177,3 +1177,35 @@ html[data-direction="c"] .muscle-hit:focus-visible {
   stroke: var(--focus);
   stroke-width: 3;
 }
+
+/* Live C defect round 2026-12-31 */
+html[data-direction="c"] body { font-size: 1.0625rem; line-height: 1.55; font-weight: 500; letter-spacing: .004em; }
+html[data-direction="c"] .help-text, html[data-direction="c"] .task-meta, html[data-direction="c"] .dir-c-sub { color: var(--text-soft); }
+html[data-direction="c"] .segment-btn { background: var(--surface); color: var(--control-text); border-color: var(--border); }
+html[data-direction="c"] .segment-btn:not(.is-active):hover { background: var(--control-bg); }
+html[data-direction="c"] .modal-sheet.modal-scroll-body { overflow: hidden; }
+html[data-direction="c"] .modal-scroll-inner { overflow-y: auto; overflow-x: clip; scrollbar-width: none; padding-inline: .35rem; }
+html[data-direction="c"] .modal-scroll-inner::-webkit-scrollbar, html[data-direction="c"] .modal-sheet::-webkit-scrollbar { display: none; width: 0; height: 0; }
+html[data-direction="c"] .muscle-body-stage { overflow: visible; padding-inline: .75rem; }
+html[data-direction="c"] .muscle-map-interactive { width: min(15rem, 100%); height: auto; max-height: none; }
+html[data-direction="c"] .toast-lane { bottom: calc(7.25rem + env(safe-area-inset-bottom, 0px)); z-index: 45; }
+@media (min-width: 1024px) { html[data-direction="c"] .toast-lane { bottom: 1.5rem; } }
+html[data-direction="c"] .dir-c-proof-dots { display: grid; grid-template-columns: repeat(14, minmax(0,1fr)); gap: .45rem; padding: .8rem 0 .55rem; }
+html[data-direction="c"] .dir-c-proof-dot { display: inline-block; width: .8rem; height: .8rem; border-radius: 999px; background: var(--control-track); border: 1px solid var(--border); justify-self: center; }
+html[data-direction="c"] .dir-c-proof-dot.is-sealed { background: var(--build); border-color: transparent; }
+html[data-direction="c"] .dir-c-proof-dot.is-rest-sealed { background: var(--maintain); border-color: transparent; }
+html[data-direction="c"] .dir-c-proof-dot.is-carried { background: var(--signal); border-color: transparent; }
+html[data-direction="c"] .dir-c-proof-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: 0 0 .8rem; color: var(--text-soft); font-size: .875rem; font-weight: 600; }
+html[data-direction="c"] .dir-c-proof-legend span { display: inline-flex; align-items: center; gap: .4rem; }
+html[data-direction="c"] .dir-c-summary-note { color: var(--text-soft); font-weight: 600; }
+html[data-direction="c"] .workout-builder-modal { max-height: min(94dvh, 760px); }
+html[data-direction="c"] .muscle-body-panel { padding: .65rem; }
+html[data-direction="c"] .muscle-body-stage { padding: .35rem .5rem; }
+html[data-direction="c"] .muscle-map-interactive { width: min(10.5rem, 72vw); }
+html[data-direction="c"] .workout-builder-modal { height: min(94dvh, 760px); }
+html[data-direction="c"] .workout-builder-modal h2 { font-size: 1.45rem; margin-top: .65rem; }
+html[data-direction="c"] .muscle-map-interactive { width: min(8.25rem, 58vw); }
+html[data-direction="c"] .workout-builder-modal { overflow-y: auto; scrollbar-width: none; }
+html[data-direction="c"] .workout-builder-modal::-webkit-scrollbar { display: none; }
+html[data-direction="c"] .workout-builder-modal .modal-scroll-inner { flex: none; overflow: visible; }
+html[data-direction="c"] .muscle-map-interactive { width: min(10rem, 64vw); }

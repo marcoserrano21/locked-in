@@ -567,8 +567,8 @@ function renderHistoryPanel(state, settings, ui) {
               }
             </div>
             <div class="segment mt-3" role="group" aria-label="Balance body view">
-              <button type="button" class="segment-btn ${mapSide === "front" ? "is-active accent" : ""}" data-action="muscle-map-side" data-side="front">Front</button>
-              <button type="button" class="segment-btn ${mapSide === "back" ? "is-active accent" : ""}" data-action="muscle-map-side" data-side="back">Back</button>
+              <button type="button" class="segment-btn ${mapSide === "front" ? "is-active accent" : ""}" data-action="muscle-map-side" data-side="front" aria-pressed="${mapSide === "front"}">Front</button>
+              <button type="button" class="segment-btn ${mapSide === "back" ? "is-active accent" : ""}" data-action="muscle-map-side" data-side="back" aria-pressed="${mapSide === "back"}">Back</button>
             </div>
           </div>
           <div class="proof-balance-map">${renderHighlightBodyMap(Object.keys(balance), mapSide, "w-full h-auto", balance)}</div>
@@ -583,8 +583,8 @@ function renderHistoryPanel(state, settings, ui) {
       <div class="flex items-center justify-between gap-2 mb-3">
         <p class="eyebrow mb-0">Recent sessions</p>
         <div class="segment segment-sm shrink-0" role="group" aria-label="Session sort">
-          <button type="button" class="segment-btn ${sort === "recent" ? "is-active accent" : ""}" data-action="fitness-history-sort" data-sort="recent">Recent</button>
-          <button type="button" class="segment-btn ${sort === "oldest" ? "is-active accent" : ""}" data-action="fitness-history-sort" data-sort="oldest">Oldest</button>
+          <button type="button" class="segment-btn ${sort === "recent" ? "is-active accent" : ""}" data-action="fitness-history-sort" data-sort="recent" aria-pressed="${sort === "recent"}">Recent</button>
+          <button type="button" class="segment-btn ${sort === "oldest" ? "is-active accent" : ""}" data-action="fitness-history-sort" data-sort="oldest" aria-pressed="${sort === "oldest"}">Oldest</button>
         </div>
       </div>
       <div class="plan-row-stack">
@@ -838,7 +838,7 @@ export function renderAddExerciseModal(ui, settings) {
           ${["all", "favorites", "recent"]
             .map(
               (id) =>
-                `<button type="button" class="segment-btn ${listFilter === id ? "is-active accent" : ""}" data-action="fitness-list-filter" data-filter="${id}">${id === "all" ? "All" : id === "favorites" ? "Favorites" : "Recent"}</button>`
+                `<button type="button" class="segment-btn ${listFilter === id ? "is-active accent" : ""}" data-action="fitness-list-filter" data-filter="${id}" aria-pressed="${listFilter === id}">${id === "all" ? "All" : id === "favorites" ? "Favorites" : "Recent"}</button>`
             )
             .join("")}
         </div>
@@ -851,7 +851,7 @@ export function renderAddExerciseModal(ui, settings) {
         <div class="muscle-rail scroll-touch mt-4 shrink-0" role="group" aria-label="Muscle">
           ${FILTER_GROUPS.map(
             (g) => `
-            <button type="button" class="muscle-rail-cell ${muscle === g.id ? "is-selected" : ""}" data-action="fitness-muscle" data-muscle="${g.id}">
+            <button type="button" class="muscle-rail-cell ${muscle === g.id ? "is-selected" : ""}" data-action="fitness-muscle" data-muscle="${g.id}" aria-pressed="${muscle === g.id}">
               ${g.id === "all" ? `<span class="text-sm font-semibold">All</span>` : renderMuscleThumb(g.id)}
               <span class="muscle-filter-label">${escapeHtml(g.label)}</span>
             </button>`

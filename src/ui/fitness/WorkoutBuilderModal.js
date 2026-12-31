@@ -95,7 +95,7 @@ export function renderWorkoutBuilderModal(ui, state) {
           ${presets
             .map(
               (p) =>
-                `<button type="button" class="segment-btn ${preset === p.id ? "is-active accent" : ""}" data-action="workout-builder-preset" data-preset="${p.id}">${escapeHtml(p.label)}</button>`
+                `<button type="button" class="segment-btn ${preset === p.id ? "is-active accent" : ""}" data-action="workout-builder-preset" data-preset="${p.id}" aria-pressed="${preset === p.id}">${escapeHtml(p.label)}</button>`
             )
             .join("")}
         </div>

@@ -39,7 +39,7 @@ export function renderProfile(state, ui = {}, profiles = []) {
   const daylightOverride =
     typeof document !== "undefined" &&
     document.documentElement?.dataset?.directionSurface === "daylight";
-  const theme = daylightOverride ? "light" : s.theme || "dark";
+  const theme = daylightOverride ? "light" : s.theme || "light";
   const prog = challengeProgress(state.challenge);
   const dayNum = prog.dayNumber;
   const length = state.challenge?.lengthDays || s.challengeLength || 30;
