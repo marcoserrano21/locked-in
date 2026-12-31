@@ -47,7 +47,18 @@ function renderGroupCell(group, selected, hit, visible) {
     </button>`;
 }
 
-export function renderMuscleGroupPicker(ui, state) {
+export function renderMusclePresetBar(ui) {
+  const selected = ui.selectedMuscleGroups || [];
+  return `
+        <div class="segment muscle-preset-segment" role="group" aria-label="Muscle presets">
+          ${PRESET_BUTTONS.map((p) => {
+            const active = matchesPreset(selected, MUSCLE_PRESETS[p.id] || []);
+            return `<button type="button" class="segment-btn ${active ? "is-active accent" : ""}" data-action="muscle-preset" data-preset="${p.id}" aria-pressed="${active}">${escapeHtml(p.label)}</button>`;
+          }).join("")}
+        </div>`;
+}
+
+export function renderMuscleGroupPicker(ui, state, { presetsInHeader = false } = {}) {
   const selected = ui.selectedMuscleGroups || [];
   const selectedCount = selected.length;
   const query = String(ui.muscleSearch || "");
@@ -79,12 +90,7 @@ export function renderMuscleGroupPicker(ui, state) {
           />
           <button type="button" class="btn muscle-clear-btn shrink-0" data-action="muscle-clear-all">Clear all</button>
         </div>
-        <div class="segment muscle-preset-segment" role="group" aria-label="Muscle presets">
-          ${PRESET_BUTTONS.map((p) => {
-            const active = matchesPreset(selected, MUSCLE_PRESETS[p.id] || []);
-            return `<button type="button" class="segment-btn ${active ? "is-active accent" : ""}" data-action="muscle-preset" data-preset="${p.id}" aria-pressed="${active}">${escapeHtml(p.label)}</button>`;
-          }).join("")}
-        </div>
+        ${presetsInHeader ? "" : renderMusclePresetBar(ui)}
         <p class="muscle-selected-summary" aria-live="polite" title="${escapeHtml(summaryText)}">
           <span class="muscle-selected-summary-text">${escapeHtml(summaryText)}</span>
         </p>

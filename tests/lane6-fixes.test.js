@@ -93,7 +93,7 @@ test("Lane6 P1: muscle picker focus returns to the exact tapped control", () => 
   // Never park focus on an aria-hidden second lobe.
   assert.match(main, /exactLobeEl\.getAttribute\("aria-hidden"\) !== "true"/);
   // Chip slot internal scroll survives the re-render.
-  assert.match(main, /chipRow\.scrollLeft = chipRowScroll/);
+  assert.match(main, /restoreMusclePickerScroll\(modalTop, chipRowScroll\)/);
   // Keyboard Tab to a half-cut chip scrolls it fully into the slot
   // (focus-visible only, so taps never move the chip under the finger).
   assert.match(main, /el\?\.dataset\?\.pickSource === "chip" && el\.matches\?\.\(":focus-visible"\)/);

@@ -1205,3 +1205,6 @@ html[data-direction="c"] .dir-c-proof-legend span { display: inline-flex; align-
 html[data-direction="c"] .dir-c-summary-note { color: var(--text-soft); font-weight: 600; }
 html[data-direction="c"] .muscle-body-panel { padding: .65rem; }
 html[data-direction="c"] .workout-builder-modal h2 { font-size: 1.45rem; }
+html[data-direction="c"] .workout-builder-head,
+html[data-direction="c"] .workout-builder-footer { background: var(--modal-bg); }
+html[data-direction="c"] .workout-builder-head { border-bottom: 1px solid var(--border); }

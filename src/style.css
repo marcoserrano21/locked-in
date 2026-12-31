@@ -4201,3 +4201,47 @@ body {
     gap: 1.75rem;
   }
 }
+
+/* Pick muscles entry/sticky fix (2026-12-31): header (Back + title +
+   presets) and footer (Cancel/Save) are pinned flex regions outside the
+   one scroll body, so all four are visible on entry and while scrolling.
+   Sheet takes the full backdrop height; only the body scrolls. */
+.workout-builder-modal {
+  height: 100%;
+  max-height: 100%;
+}
+.workout-builder-head,
+.workout-builder-footer {
+  position: relative;
+  z-index: 6;
+  flex: 0 0 auto;
+  background: var(--modal-bg);
+}
+.workout-builder-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--rail);
+}
+.workout-builder-title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.workout-builder-back {
+  flex: 0 0 auto;
+  min-width: 44px;
+  min-height: 44px;
+}
+.workout-builder-modal .modal-scroll-inner {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-padding-top: 0.5rem;
+}
+@media (min-width: 480px) {
+  .workout-builder-modal {
+    height: min(100%, 860px);
+  }
+}

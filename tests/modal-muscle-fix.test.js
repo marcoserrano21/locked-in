@@ -327,3 +327,33 @@ test("main.js Escape key and focus trap cover DatePicker, ExerciseMenu, Celebrat
   assert.match(mainJs, /if \(commitOpen\)/);
   assert.match(mainJs, /if \(ui\.fitnessSessionMenuOpen \|\| ui\.openBlockMenuIndex != null\)/);
 });
+
+test("Pick muscles: Back+presets in pinned header, Cancel/Save footer, entry reset, Pull toggle, chip no-jump", () => {
+  const s = makeState();
+  const direct = renderWorkoutBuilderModal({ selectedMuscleGroups: [...MUSCLE_PRESETS.pull] }, s);
+  const head = direct.slice(direct.indexOf("workout-builder-head"), direct.indexOf("modal-scroll-inner"));
+  assert.match(head, /data-action="workout-builder-back"[^>]*>Back</);
+  for (const id of ["push", "pull", "legs", "upper", "full"]) {
+    assert.match(head, new RegExp(`data-action="muscle-preset" data-preset="${id}"`));
+  }
+  assert.match(head, /data-preset="pull" aria-pressed="true"/);
+  const body = direct.slice(direct.indexOf("modal-scroll-inner"), direct.indexOf("workout-builder-footer"));
+  assert.doesNotMatch(body, /data-action="muscle-preset"/, "presets not duplicated in scroll body");
+  const footer = direct.slice(direct.indexOf("workout-builder-footer"));
+  assert.match(footer, /data-action="close-modal"[^>]*>Cancel</);
+  assert.match(footer, /data-action="save-workout-plan"/);
+
+  // Entry scroll reset + preset reclick clears + chip neighbour focus.
+  assert.match(mainJs, /modalJustOpened && activeModal === "workout-builder"/);
+  assert.match(mainJs, /resetBuilderScroll/);
+  assert.match(mainJs, /alreadyActive \? \[\] : groups/);
+  assert.match(mainJs, /alreadyActive \? "custom" : preset/);
+  assert.match(mainJs, /pickSource === "chip" && removing/);
+  assert.match(mainJs, /restoreMusclePickerScroll\(modalTop, chipRowScroll\)/);
+  assert.match(mainJs, /if \(!ui\.workoutBuilderFromSetup\) \{\s*setUi\(\{ modal: null/);
+
+  // Pinned regions + full-height sheet, one scroll body.
+  assert.match(styleCss, /\.workout-builder-modal \{\s*height: 100%;\s*max-height: 100%;/);
+  assert.match(styleCss, /\.workout-builder-head,\s*\.workout-builder-footer \{[^}]*flex: 0 0 auto/);
+  assert.match(styleCss, /\.workout-builder-modal \.modal-scroll-inner \{[^}]*overflow-y: auto/);
+});

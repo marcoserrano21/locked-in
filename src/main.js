@@ -911,6 +911,19 @@ function render() {
   trapModalFocus({
     focusFirst: modalJustOpened && Boolean(activeModal) && ui.modal !== "add-exercise",
   });
+  if (modalJustOpened && activeModal === "workout-builder") {
+    // Entry always starts at the top: header, presets, then search/map.
+    // Double rAF lands after trap-focus + sheet-enter, which could leave
+    // the body scrolled mid-content on some entry paths.
+    const resetBuilderScroll = () => {
+      const sheet = app.querySelector(".workout-builder-modal");
+      const scroller = sheet?.querySelector(".modal-scroll-inner");
+      if (sheet) sheet.scrollTop = 0;
+      if (scroller) scroller.scrollTop = 0;
+    };
+    resetBuilderScroll();
+    requestAnimationFrame(() => requestAnimationFrame(resetBuilderScroll));
+  }
   lastTrappedModal = activeModal;
 
   scheduleNextBlockReminder(state, ui.selectedDate || todayKey());
@@ -1368,6 +1381,19 @@ function restoreFocus(snap) {
   }
 }
 
+function restoreMusclePickerScroll(modalTop, chipLeft) {
+  const apply = () => {
+    const scroller = app.querySelector(".workout-builder-modal .modal-scroll-inner");
+    if (scroller && modalTop != null) scroller.scrollTop = modalTop;
+    const chipRow = app.querySelector(".muscle-selected-row");
+    if (chipRow && chipLeft != null) {
+      chipRow.scrollLeft = Math.min(chipLeft, Math.max(0, chipRow.scrollWidth - chipRow.clientWidth));
+    }
+  };
+  apply();
+  requestAnimationFrame(apply);
+}
+
 /* Muscle picker controls share data-action + data-group across the map rect,
    the selected chip, and the labelled cell, so focus must be restored by
    data-pick-source too or the first DOM match (the SVG rect) steals it.
@@ -1758,6 +1784,10 @@ app.addEventListener("click", (event) => {
   }
 
   if (action === "workout-builder-back") {
+    if (!ui.workoutBuilderFromSetup) {
+      setUi({ modal: null, workoutBuilderFromSetup: false });
+      return;
+    }
     setUi({
       modal: "workout-setup",
       fitnessPrefsMode: "build",
@@ -1883,13 +1913,21 @@ app.addEventListener("click", (event) => {
   if (action === "muscle-preset") {
     const preset = t.dataset.preset || "";
     const groups = [...(MUSCLE_PRESETS[preset] || [])];
+    const current = ui.selectedMuscleGroups || [];
+    const alreadyActive =
+      groups.length > 0 &&
+      current.length === groups.length &&
+      groups.every((g) => current.includes(g));
+    const modalTop = app.querySelector(".workout-builder-modal .modal-scroll-inner")?.scrollTop ?? null;
     const chipRowScroll = app.querySelector(".muscle-selected-row")?.scrollLeft ?? 0;
-    setUi({ selectedMuscleGroups: groups, workoutBuilderPreset: preset });
-    const chipRow = app.querySelector(".muscle-selected-row");
-    if (chipRow && chipRowScroll) chipRow.scrollLeft = chipRowScroll;
+    setUi({
+      selectedMuscleGroups: alreadyActive ? [] : groups,
+      workoutBuilderPreset: alreadyActive ? "custom" : preset,
+    });
     app
       .querySelector(`[data-action="muscle-preset"][data-preset="${CSS.escape(preset)}"]`)
       ?.focus({ preventScroll: true });
+    restoreMusclePickerScroll(modalTop, chipRowScroll);
     return;
   }
 
@@ -1947,16 +1985,31 @@ app.addEventListener("click", (event) => {
     }
     // Preserve the chip slot's internal scroll across the re-render so the
     // chips do not jump back to the start on every toggle.
+    const modalTop = app.querySelector(".workout-builder-modal .modal-scroll-inner")?.scrollTop ?? null;
     const chipRowScroll = app.querySelector(".muscle-selected-row")?.scrollLeft ?? 0;
     const current = ui.selectedMuscleGroups || [];
-    const next = current.includes(group) ? current.filter((g) => g !== group) : [...current, group];
+    const removing = current.includes(group);
+    const chipIndex = current.indexOf(group);
+    const next = removing ? current.filter((g) => g !== group) : [...current, group];
     setUi({ selectedMuscleGroups: next, workoutBuilderPreset: "custom" });
-    const chipRow = app.querySelector(".muscle-selected-row");
-    if (chipRow && chipRowScroll) chipRow.scrollLeft = chipRowScroll;
-    // Restore focus to the resolved group/lobe, not the overlapped element
-    // the tap landed on: a chest tap whose topmost rect is neck must leave
-    // focus on chest, or the next Enter adds neck instead of removing chest.
-    focusMusclePickControl(pickSource, group, resolvedLobe);
+    if (pickSource === "chip" && removing) {
+      // The removed chip unmounts. Focus its neighbour chip (or the preset
+      // bar when none remain), never the distant grid cell: that focus jump
+      // was the visible scroll jitter on chip remove.
+      const neighbour = next[Math.min(chipIndex, next.length - 1)];
+      const target = neighbour
+        ? app.querySelector(
+            `[data-action="toggle-muscle-group"][data-group="${CSS.escape(neighbour)}"][data-pick-source="chip"]`
+          )
+        : app.querySelector('[data-action="muscle-preset"][data-preset="push"]');
+      target?.focus({ preventScroll: true });
+    } else {
+      // Restore focus to the resolved group/lobe, not the overlapped element
+      // the tap landed on: a chest tap whose topmost rect is neck must leave
+      // focus on chest, or the next Enter adds neck instead of removing chest.
+      focusMusclePickControl(pickSource, group, resolvedLobe);
+    }
+    restoreMusclePickerScroll(modalTop, chipRowScroll);
     return;
   }
 
